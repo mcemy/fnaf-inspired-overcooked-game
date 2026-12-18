@@ -1,0 +1,401 @@
+import Peer from "peerjs";
+import {
+  MAX_PLAYERS,
+  MAX_PLAYERS_MOBILE,
+  NAME_CHARS,
+  NAME_LENGTH,
+} from "./config.js";
+
+// ==================== SALAS ONLINE (PeerJS) ====================
+// Quem cria a sala é o "host": o jogo roda no navegador dele e os outros se
+// conectam direto nele (WebRTC). O servidor público e gratuito do PeerJS só
+// apresenta os navegadores um ao outro; a partida não passa por ele.
+//
+// O código da sala vira o ID do host no PeerJS, com um prefixo para não
+// misturar com outros apps que usam o mesmo servidor.
+const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
+// Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
+const PROTOCOL = 1;
+
+// Sem I e O para não confundir com 1 e 0
+export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const CODE_LENGTH = 5;
+
+const CONNECT_TIMEOUT = 15000;
+// O servidor gratuito às vezes engasga (timeout, queda): tenta de novo antes de mostrar erro
+const SERVER_RETRIES = 2;
+const RETRY_DELAY = 800;
+const RETRYABLE = new Set(["network", "server-error", "socket-error", "socket-closed"]);
+const HEARTBEAT_EVERY = 2000;
+const HEARTBEAT_TIMEOUT = 10000;
+
+// Sessão aberta, para avisar os outros quando a página fecha
+let current = null;
+window.addEventListener("pagehide", () => current?.close());
+
+function randomCode() {
+  let code = "";
+  for (let i = 0; i < CODE_LENGTH; i++) {
+    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
+  return code;
+}
+
+export function normalizeCode(text = "") {
+  return [...text.toUpperCase()]
+    .filter((c) => CODE_CHARS.includes(c))
+    .join("")
+    .slice(0, CODE_LENGTH);
+}
+
+function cleanName(name = "") {
+  const clean = [...String(name).toUpperCase()]
+    .filter((c) => NAME_CHARS.includes(c))
+    .join("")
+    .slice(0, NAME_LENGTH);
+  return clean || "????";
+}
+
+function friendlyError(err) {
+  switch (err?.type) {
+    case "peer-unavailable":
+      return "Sala não encontrada. Confere o código?";
+    case "browser-incompatible":
+      return "Esse navegador não suporta o modo online.";
+    case "network":
+    case "server-error":
+    case "socket-error":
+    case "socket-closed":
+      return "Sem conexão com o servidor de salas. Verifica a internet.";
+    case "unavailable-id":
+      return "Não deu pra criar a sala. Tenta de novo.";
+    default:
+      return "A conexão falhou. Tenta de novo.";
+  }
+}
+
+class Session {
+  constructor(role, peer) {
+    this.role = role;
+    this.peer = peer;
+    this.code = "";
+    this.selfId = peer.id;
+    this.players = [];
+    // Cada cena troca os handlers: { players, message, left, closed }
+    this.handlers = {};
+    this.inGame = false;
+    this.closed = false;
+  }
+
+  emit(event, ...args) {
+    this.handlers[event]?.(...args);
+  }
+
+  // Com alguém no celular a sala vai até 2; só no computador, até 8
+  get capacity() {
+    return this.players.some((p) => p.mobile) ? MAX_PLAYERS_MOBILE : MAX_PLAYERS;
+  }
+}
+
+// ==================== HOST ====================
+export function createRoom({ name, mobile }) {
+  return new Promise((resolve, reject) => {
+    let attempts = 0;
+    let serverRetries = SERVER_RETRIES;
+    let settled = false;
+    let pending = null;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      pending?.destroy();
+      reject(new Error(friendlyError({ type: "network" })));
+    }, CONNECT_TIMEOUT);
+
+    function attempt() {
+      const code = randomCode();
+      const peer = new Peer(ID_PREFIX + code, { debug: 1 });
+      pending = peer;
+
+      peer.on("open", () => {
+        if (settled) {
+          peer.destroy();
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        resolve(startHost(peer, code, { name, mobile }));
+      });
+
+      peer.on("error", (err) => {
+        if (settled) return;
+        peer.destroy();
+        // Código já usado por outra sala: sorteia outro
+        if (err.type === "unavailable-id" && attempts++ < 4) {
+          attempt();
+          return;
+        }
+        if (RETRYABLE.has(err.type) && serverRetries-- > 0) {
+          setTimeout(() => !settled && attempt(), RETRY_DELAY);
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error(friendlyError(err)));
+      });
+    }
+
+    attempt();
+  });
+}
+
+function startHost(peer, code, { name, mobile }) {
+  const s = new Session("host", peer);
+  current = s;
+  s.code = code;
+  s.players = [
+    { id: peer.id, name: cleanName(name), color: 0, mobile: !!mobile, host: true },
+  ];
+
+  // id do jogador -> { conn, lastSeen }
+  const conns = new Map();
+
+  s.broadcast = (msg) => {
+    conns.forEach(({ conn }) => {
+      if (conn.open) conn.send(msg);
+    });
+  };
+  s.sendTo = (id, msg) => {
+    const entry = conns.get(id);
+    if (entry?.conn.open) entry.conn.send(msg);
+  };
+  s.send = () => {};
+
+  function publishPlayers() {
+    s.broadcast({ t: "players", players: s.players });
+    s.emit("players", s.players);
+  }
+
+  function drop(id) {
+    const entry = conns.get(id);
+    if (!entry) return;
+    conns.delete(id);
+    entry.conn.close();
+    s.players = s.players.filter((p) => p.id !== id);
+    s.emit("left", id);
+    publishPlayers();
+  }
+
+  function refuse(conn, reason) {
+    conn.send({ t: "reject", reason });
+    setTimeout(() => conn.close(), 400);
+  }
+
+  function admit(conn, hello) {
+    const count = s.players.length;
+    if (hello.v !== PROTOCOL) {
+      return refuse(conn, "Versão diferente do jogo. Recarrega a página.");
+    }
+    if (s.inGame) {
+      return refuse(conn, "A partida já começou. Espera voltarem pra sala.");
+    }
+    if (hello.mobile && count >= MAX_PLAYERS_MOBILE) {
+      return refuse(conn, "No celular o online é de até 2 pessoas.");
+    }
+    if (count >= s.capacity) {
+      return refuse(
+        conn,
+        s.capacity === MAX_PLAYERS_MOBILE
+          ? "Sala cheia: tem gente no celular, então o limite é 2."
+          : `Sala cheia (${MAX_PLAYERS} jogadores).`,
+      );
+    }
+
+    const used = new Set(s.players.map((p) => p.color));
+    let color = 0;
+    while (used.has(color)) color++;
+
+    s.players.push({
+      id: conn.peer,
+      name: cleanName(hello.name),
+      color,
+      mobile: !!hello.mobile,
+      host: false,
+    });
+    conns.set(conn.peer, { conn, lastSeen: Date.now() });
+    conn.send({ t: "welcome", code, selfId: conn.peer, players: s.players });
+    publishPlayers();
+  }
+
+  peer.on("connection", (conn) => {
+    conn.on("data", (msg) => {
+      if (!msg || typeof msg !== "object") return;
+      const entry = conns.get(conn.peer);
+      if (!entry) {
+        if (msg.t === "hello") admit(conn, msg);
+        return;
+      }
+      entry.lastSeen = Date.now();
+      if (msg.t !== "ping") s.emit("message", msg, conn.peer);
+    });
+    conn.on("close", () => drop(conn.peer));
+    conn.on("error", () => drop(conn.peer));
+  });
+
+  // Cair do servidor de salas não derruba quem já entrou, só impede gente nova:
+  // tenta voltar sozinho
+  peer.on("disconnected", () => {
+    setTimeout(() => {
+      if (!s.closed && !peer.destroyed && peer.disconnected) peer.reconnect();
+    }, 1500);
+  });
+  peer.on("error", (err) => console.warn("[sala]", err.type, err));
+
+  s.heartbeat = setInterval(() => {
+    const now = Date.now();
+    conns.forEach((entry, id) => {
+      if (now - entry.lastSeen > HEARTBEAT_TIMEOUT) drop(id);
+    });
+    s.broadcast({ t: "ping" });
+  }, HEARTBEAT_EVERY);
+
+  s.close = () => {
+    if (s.closed) return;
+    s.closed = true;
+    clearInterval(s.heartbeat);
+    conns.forEach(({ conn }) => conn.close());
+    conns.clear();
+    peer.destroy();
+    if (current === s) current = null;
+  };
+
+  return s;
+}
+
+// ==================== CLIENTE ====================
+export function joinRoom(code, { name, mobile }) {
+  return new Promise((resolve, reject) => {
+    let peer = null;
+    let settled = false;
+    let session = null;
+    let serverRetries = SERVER_RETRIES;
+
+    function fail(message) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      peer?.destroy();
+      reject(new Error(message));
+    }
+
+    const timer = setTimeout(
+      () => fail("A sala não respondeu. Confere o código e tenta de novo."),
+      CONNECT_TIMEOUT,
+    );
+
+    function attempt() {
+      const attemptPeer = new Peer({ debug: 1 });
+      peer = attemptPeer;
+
+      attemptPeer.on("error", (err) => {
+        if (settled) {
+          console.warn("[sala]", err.type, err);
+          return;
+        }
+        if (attemptPeer !== peer) return;
+        if (RETRYABLE.has(err.type) && serverRetries-- > 0) {
+          attemptPeer.destroy();
+          setTimeout(() => !settled && attempt(), RETRY_DELAY);
+          return;
+        }
+        fail(friendlyError(err));
+      });
+
+      attemptPeer.on("open", () => {
+        const conn = attemptPeer.connect(ID_PREFIX + code, {
+          reliable: true,
+          serialization: "json",
+        });
+
+        conn.on("open", () => {
+          conn.send({ t: "hello", name: cleanName(name), mobile: !!mobile, v: PROTOCOL });
+        });
+
+        conn.on("data", (msg) => {
+          if (!msg || typeof msg !== "object") return;
+          if (session) {
+            session.receive(msg);
+          } else if (msg.t === "welcome") {
+            settled = true;
+            clearTimeout(timer);
+            session = startClient(attemptPeer, conn, code, msg);
+            resolve(session);
+          } else if (msg.t === "reject") {
+            fail(msg.reason);
+          }
+        });
+
+        const lost = () => {
+          if (session) session.lost("O host encerrou a sala.");
+          else fail("A sala fechou a conexão.");
+        };
+        conn.on("close", lost);
+        conn.on("error", lost);
+      });
+    }
+
+    attempt();
+  });
+}
+
+function startClient(peer, conn, code, welcome) {
+  const s = new Session("client", peer);
+  current = s;
+  s.code = code;
+  s.selfId = welcome.selfId;
+  s.players = welcome.players;
+
+  let lastSeen = Date.now();
+
+  s.send = (msg) => {
+    if (conn.open) conn.send(msg);
+  };
+  s.broadcast = () => {};
+  s.sendTo = () => {};
+
+  s.receive = (msg) => {
+    lastSeen = Date.now();
+    if (msg.t === "ping") return;
+    if (msg.t === "players") {
+      s.players = msg.players;
+      s.emit("players", s.players);
+      return;
+    }
+    s.emit("message", msg);
+  };
+
+  s.lost = (reason) => {
+    if (s.closed) return;
+    s.close();
+    s.emit("closed", reason);
+  };
+
+  s.heartbeat = setInterval(() => {
+    if (Date.now() - lastSeen > HEARTBEAT_TIMEOUT) {
+      s.lost("Perdemos a conexão com a sala.");
+    } else {
+      s.send({ t: "ping" });
+    }
+  }, HEARTBEAT_EVERY);
+
+  s.close = () => {
+    if (s.closed) return;
+    s.closed = true;
+    clearInterval(s.heartbeat);
+    conn.close();
+    peer.destroy();
+    if (current === s) current = null;
+  };
+
+  return s;
+}
