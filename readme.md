@@ -19,12 +19,13 @@
 Orders show up on the right. Build each pizza at the stations, bake it, and deliver it before the order's timer runs out. Play alone with **JOGAR SOZINHO**, or [online](#-online-co-op) with up to 8 friends.
 
 ```text
-  🫓 DOUGH  →  🍅 SAUCE  →  🧀 🥓 🍄 TOPPINGS  →  🔥 OVEN  →  🍽️ DELIVERY
+  🫓 DOUGH  →  🍅 SAUCE  →  🧀 🥓 🍄 🌽 🌶️ TOPPINGS  →  🔥 OVEN  →  🍽️ DELIVERY
 ```
 
 - Always start with **dough**, then add the ingredients the order asks for.
 - The oven takes 5 seconds. When the pizza is ready, a 🔥❗ pops up over the oven. Pick it up quickly: once the burn bar passes the halfway mark, the ❗ starts blinking, and then **it burns**. Burnt pizzas go in the 🗑️ trash.
 - Deliver orders back to back to build a **combo** for bonus points.
+- There are **5 levels**. Each one has a longer shift, a higher star goal, new pizzas on the menu and more animatronics in the way.
 
 ## 🤖 ANIMATRONICS
 
@@ -37,30 +38,40 @@ You're not alone on the night shift. These animatronics wander the kitchen and g
     <th>Turbo</th>
   </tr>
   <tr>
-    <td align="center">A yellow hen carrying<br>a plate of pizza. Bump into her<br>and get <b>pecked</b>: you're stunned.</td>
+    <td align="center">A yellow hen carrying<br>a plate of pizza. Bump into her,<br>get <b>pecked</b> and a <b>jumpscare</b>.</td>
     <td align="center">Parks in front of a station<br>and <b>locks</b> it 🔒<br>for a few seconds.</td>
     <td align="center">Flashes a warning lane,<br>then dashes across.<br>Get hit and you <b>drop</b> the pizza.</td>
   </tr>
   <tr>
-    <td align="center">Levels 1–3</td>
-    <td align="center">Levels 2–3</td>
-    <td align="center">Level 3</td>
+    <td align="center">Levels 1–5</td>
+    <td align="center">Levels 2–5 (two in level 5)</td>
+    <td align="center">Levels 3–5 (two in level 5)</td>
   </tr>
 </table>
+
+From level 4 on, the **power goes out** every now and then. The lights flicker, the kitchen goes dark, and each Freddy only sees a circle of light around them... and the animatronics' glowing red eyes.
 
 ## ★ STARS
 
-Every level lasts until the clock hits zero, so the more pizzas you deliver, the better you score.
+Every level lasts until the clock hits zero, so the more pizzas you deliver, the better you score. The goals go up with each level:
 
 <table align="center">
   <tr>
-    <td align="center" width="140">⭐<br><b>2 recipes</b></td>
-    <td align="center" width="140">⭐⭐<br><b>4 recipes</b></td>
-    <td align="center" width="140">⭐⭐⭐<br><b>6+ recipes</b></td>
+    <th>Level</th>
+    <th>Shift</th>
+    <th>⭐</th>
+    <th>⭐⭐</th>
+    <th>⭐⭐⭐</th>
+    <th>What's new</th>
   </tr>
+  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">2</td><td align="center">4</td><td align="center">6</td><td>Taylor</td></tr>
+  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">3</td><td align="center">6</td><td align="center">8</td><td>🌽 Corn, Caixinha</td></tr>
+  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">4</td><td align="center">7</td><td align="center">10</td><td>Turbo</td></tr>
+  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">5</td><td align="center">8</td><td align="center">11</td><td>🌶️ Pepper, blackouts</td></tr>
+  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">6</td><td align="center">10</td><td align="center">13</td><td>Two Caixinhas, two Turbos</td></tr>
 </table>
 
-You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi. Online, the goals grow with the size of the team.
+You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi. The top bar shows how many recipes you still need for the next star, and online the goals grow with the size of the team.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">
@@ -101,6 +112,7 @@ Opening an invite link skips step 2: the room ID is already filled in.
 
 - Up to **8 players** on computers. If anyone joins from a phone, the room is capped at **2**.
 - From 3 players on, a third oven opens up, and orders come in faster.
+- Everyone who worked on a pizza (dough, toppings, oven or delivery) splits its points. At the end of each level you see the **top 3 players**, and after level 5 the **full room ranking**.
 - The match runs in the host's browser, so the host needs to keep the game tab open. If the host leaves, the room closes.
 - Online games don't pause. <kbd>Esc</kbd> opens the room menu while the kitchen keeps going.
 
@@ -108,7 +120,7 @@ Players connect straight to each other's browsers (WebRTC through [PeerJS](https
 
 ## 🏆 RANKING
 
-Before every game you type a **name of up to 4 characters** (it remembers the last one), and the top 10 runs are saved in the browser, like an arcade cabinet. Solo and online runs have separate boards.
+Before every game you type a **name of up to 4 characters** (it remembers the last one), and the top 10 are saved in the browser, like an arcade cabinet. The solo board has one row per run; the online board has one row per player, with the points that player made.
 
 Retrying a level after a game over continues the same run, so it updates its row instead of adding a new one.
 
@@ -153,29 +165,23 @@ On phones, play in landscape. Solo games pause themselves if you rotate to portr
 
 <table align="center">
   <tr>
-    <th>Margherita</th>
-    <th>Queijo Duplo</th>
-    <th>Bacon</th>
-    <th>Cogumelo</th>
-    <th>Supreme</th>
+    <th>Pizza</th>
+    <th>Ingredients</th>
+    <th>Points</th>
+    <th>From level</th>
   </tr>
-  <tr>
-    <td align="center">🫓🍅🧀</td>
-    <td align="center">🫓🍅🧀🧀</td>
-    <td align="center">🫓🍅🧀🥓</td>
-    <td align="center">🫓🍅🧀🍄</td>
-    <td align="center">🫓🍅🧀🥓🍄</td>
-  </tr>
-  <tr>
-    <td align="center"><b>100</b> pts</td>
-    <td align="center"><b>140</b> pts</td>
-    <td align="center"><b>150</b> pts</td>
-    <td align="center"><b>150</b> pts</td>
-    <td align="center"><b>200</b> pts</td>
-  </tr>
+  <tr><td>Margherita</td><td>🫓🍅🧀</td><td align="center">100</td><td align="center">1</td></tr>
+  <tr><td>Queijo Duplo</td><td>🫓🍅🧀🧀</td><td align="center">140</td><td align="center">1</td></tr>
+  <tr><td>Bacon</td><td>🫓🍅🧀🥓</td><td align="center">150</td><td align="center">1</td></tr>
+  <tr><td>Cogumelo</td><td>🫓🍅🧀🍄</td><td align="center">150</td><td align="center">2</td></tr>
+  <tr><td>Milho</td><td>🫓🍅🧀🌽</td><td align="center">150</td><td align="center">2</td></tr>
+  <tr><td>Supreme</td><td>🫓🍅🧀🥓🍄</td><td align="center">200</td><td align="center">3</td></tr>
+  <tr><td>Branca <i>(no sauce)</i></td><td>🫓🧀🍄🌽</td><td align="center">180</td><td align="center">3</td></tr>
+  <tr><td>Apimentada</td><td>🫓🍅🧀🥓🌶️</td><td align="center">210</td><td align="center">4</td></tr>
+  <tr><td>Bacon Duplo</td><td>🫓🍅🧀🥓🥓</td><td align="center">190</td><td align="center">4</td></tr>
+  <tr><td>Especial da Casa</td><td>🫓🍅🧀🧀🥓🍄🌽🌶️</td><td align="center">320</td><td align="center">5</td></tr>
+  <tr><td>Diabólica <i>(no cheese)</i></td><td>🫓🍅🌶️🌶️🥓</td><td align="center">240</td><td align="center">5</td></tr>
 </table>
-
-There are 3 levels. Each one has a shorter shift, tighter order timers, more orders at once and one more animatronic.
 
 ## 💾 RUN LOCALLY
 
