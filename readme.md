@@ -145,7 +145,7 @@ Retrying a level after a game over continues the same run, so it updates its row
   <tr>
     <td><b>Pause / room menu</b></td>
     <td><kbd>Esc</kbd> or <kbd>P</kbd></td>
-    <td>⏸️ / 🚪 button</td>
+    <td>⏸️ button</td>
   </tr>
   <tr>
     <td><b>Mute</b></td>
