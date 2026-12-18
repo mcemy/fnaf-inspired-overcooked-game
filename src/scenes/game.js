@@ -985,7 +985,7 @@ function gameScene({
     } else {
       p.stun = 1.2;
       p.hitCooldown = 2.5;
-      fx("text", { ...at, text: "⚡ ZZZT!", color: "YELLOW", size: 20 });
+      fx("text", { ...at, text: "💢 BICADA!", color: "YELLOW", size: 20 });
     }
     fxFor(p, "hurt");
   }

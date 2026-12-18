@@ -32,12 +32,12 @@ You're not alone on the night shift. These animatronics wander the kitchen and g
 
 <table align="center">
   <tr>
-    <th>Faxineiro</th>
+    <th>Taylor</th>
     <th>Caixinha</th>
     <th>Turbo</th>
   </tr>
   <tr>
-    <td align="center">Patrols the aisles.<br>Bump into it and you're<br><b>stunned</b> for a moment.</td>
+    <td align="center">A yellow hen carrying<br>a plate of pizza. Bump into her<br>and get <b>pecked</b>: you're stunned.</td>
     <td align="center">Parks in front of a station<br>and <b>locks</b> it 🔒<br>for a few seconds.</td>
     <td align="center">Flashes a warning lane,<br>then dashes across.<br>Get hit and you <b>drop</b> the pizza.</td>
   </tr>
@@ -108,7 +108,7 @@ Players connect straight to each other's browsers (WebRTC through [PeerJS](https
 
 ## 🏆 RANKING
 
-Like an arcade cabinet, the first time you play you pick a **name of up to 4 characters**, and the top 10 runs are saved in the browser. Solo and online runs have separate boards.
+Before every game you type a **name of up to 4 characters** (it remembers the last one), and the top 10 runs are saved in the browser, like an arcade cabinet. Solo and online runs have separate boards.
 
 Retrying a level after a game over continues the same run, so it updates its row instead of adding a new one.
 

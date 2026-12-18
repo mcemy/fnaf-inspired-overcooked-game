@@ -32,19 +32,12 @@ if (inviteCode) {
   window.history.replaceState(null, "", window.location.pathname);
 }
 
-// Solo: pede a conta de 4 letras só na primeira vez (é o nome do ranking).
-// Online: o nome é preenchido sempre antes de entrar ou criar a sala.
+// Jogar sozinho e criar sala passam pela tela do nome (vai pro ranking e pra
+// cima do Freddy); entrar na sala pede o nome junto com o ID.
 function goTo(next, args = {}) {
   startMusic();
-  if (next === "create") {
-    k.go("name", { next: "create" });
-  } else if (next === "join") {
-    k.go("join", args);
-  } else if (!getPlayerName()) {
-    k.go("name", { next });
-  } else {
-    continueTo(next);
-  }
+  if (next === "join") k.go("join", args);
+  else k.go("name", { next });
 }
 
 function continueTo(next) {
@@ -106,8 +99,7 @@ export function registerMenuScenes() {
     const action = (next) => () => {
       if (busy) return;
       busy = true;
-      if (next === "name") goOnce("name", { next: "menu" });
-      else if (next === "ranking") goOnce("ranking");
+      if (next === "ranking") goOnce("ranking");
       else goTo(next);
     };
 
@@ -129,14 +121,7 @@ export function registerMenuScenes() {
       color: k.rgb(52, 120, 196),
     });
 
-    const name = getPlayerName();
-    addButton("🏆 RANKING", k.vec2(510, 412), action("ranking"), {
-      width: 210,
-      height: 42,
-      size: 18,
-      color: DIM_BUTTON,
-    });
-    addButton(name ? `👤 ${name}  ✏️` : "👤 CRIAR CONTA", k.vec2(730, 412), action("name"), {
+    addButton("🏆 RANKING", k.vec2(620, 412), action("ranking"), {
       width: 210,
       height: 42,
       size: 18,
@@ -157,27 +142,31 @@ export function registerMenuScenes() {
     k.onKeyPress("enter", action("solo"));
   });
 
-  // ==================== NAME SCENE (conta de 4 letras) ====================
-  // Primeira partida solo pede a conta; "criar sala" passa sempre por aqui
-  k.scene("name", ({ next = "menu" } = {}) => {
+  // ==================== NAME SCENE ====================
+  // Antes de jogar sozinho ou criar sala: nome de até 4 letras/números,
+  // já preenchido com o último usado
+  const NAME_SCREENS = {
+    solo: {
+      title: "JOGAR SOZINHO",
+      subtitle: "Seu nome vai pro ranking",
+      confirm: "JOGAR",
+    },
+    create: {
+      title: "CRIAR SALA",
+      subtitle: "Seu nome aparece em cima do seu Freddy",
+      confirm: "CRIAR",
+    },
+  };
+
+  k.scene("name", ({ next = "solo" } = {}) => {
     enterScene({ inGame: false });
     addBackdrop({ dim: 0.55 });
     addPanel(560, 410, k.vec2(CX, 250));
 
-    const creating = next === "create";
-    addLabel(creating ? "CRIAR SALA" : "SUA CONTA", k.vec2(CX, 80), {
-      size: 34,
-      color: ORANGE,
-    });
-    addLabel(
-      creating
-        ? "Seu nome aparece em cima do seu Freddy"
-        : "Até 4 letras ou números, igual fliperama",
-      k.vec2(CX, 116),
-      { size: 16, color: GRAY },
-    );
-
-    const error = addLabel("", k.vec2(CX, 322), { size: 16, color: RED });
+    const screen = NAME_SCREENS[next] ?? NAME_SCREENS.solo;
+    addLabel(screen.title, k.vec2(CX, 80), { size: 34, color: ORANGE });
+    addLabel(screen.subtitle, k.vec2(CX, 116), { size: 16, color: GRAY });
+    const error = addLabel("", k.vec2(CX, 338), { size: 16, color: RED });
     const back = () => k.go("menu");
     const confirm = (value) => {
       if (!value) {
@@ -193,7 +182,8 @@ export function registerMenuScenes() {
       length: NAME_LENGTH,
       charset: NAME_CHARS,
       initial: getPlayerName(),
-      pos: k.vec2(CX, 222),
+      pos: k.vec2(CX, 240),
+      label: "SEU NOME",
       onSubmit: confirm,
       onCancel: back,
       onChange: () => (error.text = ""),
@@ -201,13 +191,13 @@ export function registerMenuScenes() {
     // Com nome salvo, é só confirmar ou começar a digitar por cima
     input.focus(true);
 
-    addButton("VOLTAR", k.vec2(CX - 115, 380), back, {
+    addButton("VOLTAR", k.vec2(CX - 115, 390), back, {
       width: 200,
       color: DIM_BUTTON,
     });
     addButton(
-      creating ? "CRIAR" : "CONFIRMAR",
-      k.vec2(CX + 115, 380),
+      screen.confirm,
+      k.vec2(CX + 115, 390),
       () => confirm(input.value()),
       { width: 200 },
     );

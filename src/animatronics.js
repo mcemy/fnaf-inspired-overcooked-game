@@ -5,11 +5,11 @@ import { KITCHEN_RIGHT, STATION_SIZE } from "./config.js";
 // Quem decide para onde eles vão e em quem esbarram é quem roda a partida
 // (jogo solo ou host). Os outros jogadores só recebem posição e estado.
 //
-// faxineiro: patrulha os corredores; encostou, leva choque e fica parado
+// taylor:    galinha que patrulha os corredores; encostou, leva bicada e fica parado
 // caixinha:  para na frente de uma estação e bloqueia ela por uns segundos
 // turbo:     avisa a faixa e atravessa a cozinha correndo; derruba a pizza da mão
 
-// Retângulo que o faxineiro percorre: corredor do meio e corredor de baixo
+// Retângulo que a Taylor percorre: corredor do meio e corredor de baixo
 const PATROL = [
   [725, 245],
   [60, 245],
@@ -39,7 +39,7 @@ export function createAnimatronic(spec) {
   };
 
   switch (spec.type) {
-    case "faxineiro":
+    case "taylor":
       return {
         ...base,
         speed: spec.speed ?? 80,
@@ -83,8 +83,8 @@ function stationFront(station) {
 export function updateAnimatronic(a, dt, world) {
   a.moving = false;
 
-  if (a.type === "faxineiro") {
-    // Pausa curta depois de dar choque em alguém
+  if (a.type === "taylor") {
+    // Pausa curta depois de dar uma bicada em alguém
     if (a.timer > 0) {
       a.timer -= dt;
       return;
@@ -275,120 +275,208 @@ export function drawAnimatronicOverlay(a, stations) {
 }
 
 export function drawAnimatronic(a) {
-  if (a.type === "faxineiro") drawFaxineiro(a);
+  if (a.type === "taylor") drawTaylor(a);
   else if (a.type === "caixinha") drawCaixinha(a);
   else if (a.type === "turbo") drawTurbo(a);
 }
 
-// Robô zelador de um olho só, com esfregão
-function drawFaxineiro(a) {
+// Taylor, a galinha animatrônica da cozinha: amarela, crista vermelha, fantasia gasta,
+// olhos fundos e um prato com pizza na asa. Bico abre e fecha enquanto anda; de
+// vez em quando o brilho dos olhos fica vermelho.
+function drawTaylor(a) {
   const t = k.time();
   const f = a.facing;
-  const bob = a.moving ? -Math.abs(Math.sin(t * 10)) * 1.5 : 0;
-  const steel = k.rgb(104, 118, 132);
-  const dark = k.rgb(52, 60, 70);
-  const light = k.rgb(150, 164, 178);
-  const edge = { width: 1.5, color: dark };
+  const step = a.moving ? Math.sin(t * 10) : 0;
+  const bob = a.moving ? -Math.abs(step) * 1.5 : 0;
+  const flap = a.moving ? Math.sin(t * 14) * 1.5 : 0;
+  const feathers = k.rgb(248, 206, 64);
+  const tips = k.rgb(206, 152, 36);
+  const chest = k.rgb(255, 234, 150);
+  const line = k.rgb(92, 62, 18);
+  const red = k.rgb(226, 44, 44);
+  const orange = k.rgb(242, 128, 28);
+  const metal = k.rgb(150, 158, 168);
+  const dark = k.rgb(16, 12, 20);
+  const edge = { width: 1.5, color: line };
+  const creepy = t % 5 > 4.4;
 
   k.drawEllipse({
     pos: k.vec2(0, 23),
-    radiusX: 17,
+    radiusX: 16,
     radiusY: 5,
     color: BLACK,
     opacity: 0.35,
   });
 
-  // Rodinhas e corpo
-  [-8, 8].forEach((x) => {
-    k.drawCircle({ pos: k.vec2(x, 19), radius: 4, color: dark });
+  // Pernas laranja com joelho de metal, uma de cada vez quando anda
+  [-6, 6].forEach((x, i) => {
+    const lift = Math.max(0, i === 0 ? step : -step) * 3;
+    k.drawLine({
+      p1: k.vec2(x, 12 + bob),
+      p2: k.vec2(x, 20 - lift),
+      width: 3,
+      color: orange,
+    });
+    [-3, 0, 3].forEach((dx) => {
+      k.drawLine({
+        p1: k.vec2(x, 20 - lift),
+        p2: k.vec2(x + dx + f * 1.5, 22.5 - lift),
+        width: 1.5,
+        color: orange,
+      });
+    });
+    k.drawCircle({ pos: k.vec2(x, 15 + bob), radius: 1.7, color: metal });
   });
-  k.drawRect({
-    pos: k.vec2(0, 5 + bob),
-    width: 26,
-    height: 24,
-    radius: 4,
-    anchor: "center",
-    color: steel,
+
+  // Penas do rabo
+  [
+    [-8, -10],
+    [-4, -12],
+  ].forEach(([dy, reach]) => {
+    k.drawTriangle({
+      p1: k.vec2(-f * 10, dy + 6 + bob),
+      p2: k.vec2(-f * (10 - reach), dy + bob),
+      p3: k.vec2(-f * 12, dy + 12 + bob),
+      color: tips,
+      outline: edge,
+    });
+  });
+
+  // Corpo gordinho, barriga e o rasgo na fantasia mostrando o metal
+  k.drawEllipse({
+    pos: k.vec2(0, 4 + bob),
+    radiusX: 14,
+    radiusY: 13,
+    color: feathers,
     outline: edge,
   });
-  k.drawRect({
-    pos: k.vec2(0, 7 + bob),
-    width: 16,
-    height: 9,
-    radius: 2,
-    anchor: "center",
-    color: dark,
+  k.drawEllipse({
+    pos: k.vec2(f * 4, 6 + bob),
+    radiusX: 7,
+    radiusY: 7,
+    color: chest,
   });
-  [GREEN, YELLOW, RED].forEach((color, i) => {
-    k.drawCircle({
-      pos: k.vec2(-4.5 + i * 4.5, 7 + bob),
-      radius: 1.6,
-      color,
-      opacity: Math.sin(t * 6 + i * 2) > 0 ? 1 : 0.3,
+  // Pelúcia gasta: umas penas mais escuras
+  [
+    [-3, -2],
+    [-8, 9],
+    [3, 13],
+  ].forEach(([x, y]) => {
+    k.drawEllipse({
+      pos: k.vec2(f * x, y + bob),
+      radiusX: 2.6,
+      radiusY: 1.6,
+      color: tips,
     });
   });
-
-  // Braço e esfregão
-  const handX = f * 16;
-  k.drawLine({
-    p1: k.vec2(f * 12, 1 + bob),
-    p2: k.vec2(handX, 6 + bob),
-    width: 3,
-    color: dark,
-  });
-  k.drawLine({
-    p1: k.vec2(handX - f * 2, -8 + bob),
-    p2: k.vec2(handX + f * 4, 20),
-    width: 2.5,
-    color: k.rgb(150, 100, 50),
-  });
-  for (let i = -3; i <= 3; i++) {
-    k.drawLine({
-      p1: k.vec2(handX + f * 4, 19),
-      p2: k.vec2(handX + f * 4 + i * 2.2 + Math.sin(t * 12 + i), 26),
-      width: 1.5,
-      color: k.rgb(220, 220, 210),
-    });
-  }
-
-  // Pescoço, cabeça e o olho vermelho
   k.drawRect({
-    pos: k.vec2(0, -9 + bob),
+    pos: k.vec2(-f * 7, 3 + bob),
     width: 6,
     height: 5,
+    radius: 1,
     anchor: "center",
-    color: dark,
+    color: metal,
+    outline: { width: 1, color: dark },
+  });
+  [-1.8, 1.8].forEach((x) => {
+    k.drawCircle({ pos: k.vec2(-f * 7 + x, 3 + bob), radius: 0.8, color: dark });
+  });
+
+  // Prato com uma fatia de pizza em pé
+  const plate = k.vec2(f * 20, -1 + bob + flap * 0.5);
+  k.drawLine({
+    p1: k.vec2(f * 10, 7 + bob),
+    p2: plate.add(-f * 3, 2),
+    width: 3,
+    color: tips,
+  });
+  k.drawTriangle({
+    p1: plate.add(-6, -1),
+    p2: plate.add(6, -1),
+    p3: plate.add(f * 1, -12),
+    color: k.rgb(250, 196, 92),
   });
   k.drawRect({
-    pos: k.vec2(0, -19 + bob),
-    width: 26,
-    height: 18,
-    radius: 6,
+    pos: plate.add(0, -1.8),
+    width: 12,
+    height: 2.4,
     anchor: "center",
-    color: light,
+    color: k.rgb(196, 128, 52),
+  });
+  [
+    [-2, -5],
+    [1.5, -7.5],
+    [2.5, -4],
+  ].forEach(([x, y]) => {
+    k.drawCircle({ pos: plate.add(x, y), radius: 1.2, color: red });
+  });
+  k.drawEllipse({
+    pos: plate,
+    radiusX: 9,
+    radiusY: 2.6,
+    color: k.rgb(172, 174, 182),
+    outline: { width: 1, color: line },
+  });
+  k.drawEllipse({
+    pos: k.vec2(f * 9, 4 + bob + flap * 0.4),
+    radiusX: 5,
+    radiusY: 8,
+    color: tips,
     outline: edge,
   });
-  const eyeX = f * 3;
-  k.drawCircle({
-    pos: k.vec2(eyeX, -19 + bob),
-    radius: 10,
-    color: RED,
-    opacity: 0.16 + Math.sin(t * 5) * 0.08,
-  });
-  k.drawCircle({ pos: k.vec2(eyeX, -19 + bob), radius: 5.5, color: k.rgb(20, 16, 24) });
-  k.drawCircle({ pos: k.vec2(eyeX + f, -19 + bob), radius: 2.4, color: RED });
 
-  // Antena
-  k.drawLine({
-    p1: k.vec2(0, -28 + bob),
-    p2: k.vec2(0, -36 + bob),
-    width: 2,
-    color: dark,
+  // Crista, cabeça e olho
+  const hx = f * 3;
+  const hy = -18 + bob;
+  [-4, 0, 4].forEach((x, i) => {
+    k.drawCircle({
+      pos: k.vec2(hx + x - f, hy - 10 - (i === 1 ? 1.5 : 0)),
+      radius: 3.4,
+      color: red,
+      outline: { width: 1, color: line },
+    });
   });
   k.drawCircle({
-    pos: k.vec2(0, -37 + bob),
-    radius: 2.6,
-    color: Math.sin(t * 8) > 0 ? RED : k.rgb(120, 30, 30),
+    pos: k.vec2(hx, hy),
+    radius: 10.5,
+    color: feathers,
+    outline: edge,
+  });
+
+  const ex = hx + f * 3.5;
+  const ey = hy - 2;
+  // Olho fundo: buraco preto com um pontinho de brilho (vermelho no susto)
+  k.drawEllipse({ pos: k.vec2(ex, ey), radiusX: 3.6, radiusY: 3.2, color: dark });
+  if (creepy) {
+    k.drawCircle({ pos: k.vec2(ex, ey), radius: 5, color: RED, opacity: 0.3 });
+  }
+  k.drawCircle({
+    pos: k.vec2(ex + f * 0.6, ey),
+    radius: creepy ? 1.3 : 0.9,
+    color: creepy ? RED : WHITE,
+  });
+
+  // Bico (abre e fecha andando) e barbela
+  const bx = hx + f * 8.5;
+  const by = hy + 2;
+  const open = a.moving && Math.sin(t * 6) > 0 ? 2 : 0.4;
+  k.drawTriangle({
+    p1: k.vec2(bx, by + 0.8 + open),
+    p2: k.vec2(bx, by + 3.2 + open),
+    p3: k.vec2(bx + f * 6, by + 0.8 + open),
+    color: k.rgb(228, 118, 28),
+  });
+  k.drawTriangle({
+    p1: k.vec2(bx, by - 3.5),
+    p2: k.vec2(bx, by + 0.6),
+    p3: k.vec2(bx + f * 8, by + 0.6),
+    color: orange,
+  });
+  k.drawEllipse({
+    pos: k.vec2(bx - f * 1, by + 6 + open * 0.5),
+    radiusX: 2.2,
+    radiusY: 3.2,
+    color: red,
   });
 }
 

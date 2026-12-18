@@ -26,14 +26,14 @@ export const LEVELS = [
     orderTimeFactor: 1,
     maxOrders: 3,
     spawnInterval: 10,
-    animatronics: [{ type: "faxineiro", speed: 70 }],
+    animatronics: [{ type: "taylor", speed: 70 }],
   },
   {
     maxTime: 150,
     orderTimeFactor: 0.7,
     maxOrders: 3,
     spawnInterval: 8,
-    animatronics: [{ type: "faxineiro", speed: 90 }, { type: "caixinha" }],
+    animatronics: [{ type: "taylor", speed: 90 }, { type: "caixinha" }],
   },
   {
     maxTime: 120,
@@ -41,7 +41,7 @@ export const LEVELS = [
     maxOrders: 4,
     spawnInterval: 6,
     animatronics: [
-      { type: "faxineiro", speed: 110 },
+      { type: "taylor", speed: 110 },
       { type: "caixinha" },
       { type: "turbo" },
     ],
