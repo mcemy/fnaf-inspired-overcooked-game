@@ -64,11 +64,11 @@ Every level lasts until the clock hits zero, so the more pizzas you deliver, the
     <th>⭐⭐⭐</th>
     <th>What's new</th>
   </tr>
-  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">2</td><td align="center">4</td><td align="center">6</td><td>Taylor</td></tr>
-  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">3</td><td align="center">6</td><td align="center">8</td><td>🌽 Corn, Caixinha</td></tr>
-  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">4</td><td align="center">7</td><td align="center">10</td><td>Turbo</td></tr>
-  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">5</td><td align="center">8</td><td align="center">11</td><td>🌶️ Pepper, blackouts</td></tr>
-  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">6</td><td align="center">10</td><td align="center">13</td><td>Two Caixinhas, two Turbos</td></tr>
+  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">10</td><td align="center">13</td><td align="center">16</td><td>Taylor</td></tr>
+  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>🌽 Corn, Caixinha</td></tr>
+  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo</td></tr>
+  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">16</td><td align="center">19</td><td align="center">22</td><td>🌶️ Pepper, blackouts</td></tr>
+  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">18</td><td align="center">21</td><td align="center">24</td><td>Two Caixinhas, two Turbos</td></tr>
 </table>
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi. The top bar shows how many recipes you still need for the next star, and online the goals grow with the size of the team.

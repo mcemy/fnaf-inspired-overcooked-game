@@ -3,8 +3,8 @@ export const GAME_WIDTH = 1000;
 export const GAME_HEIGHT = 500;
 export const HUD_HEIGHT = 44;
 export const KITCHEN_RIGHT = 785;
-// Receitas entregues necessárias para 1, 2 e 3 estrelas (jogando sozinho)
-export const STAR_THRESHOLDS = [2, 4, 6];
+// Receitas entregues para 1, 2 e 3 estrelas no nível 1 (jogando sozinho)
+export const STAR_THRESHOLDS = [10, 13, 16];
 export const OVEN_COOK_TIME = 5;
 export const OVEN_BURN_TIME = 8;
 export const INTERACT_RANGE = 100;
@@ -29,7 +29,7 @@ export const LEVELS = [
     orderTimeFactor: 1,
     maxOrders: 3,
     spawnInterval: 10,
-    stars: [2, 4, 6],
+    stars: [10, 13, 16],
     animatronics: [{ type: "taylor", speed: 70 }],
   },
   {
@@ -37,7 +37,7 @@ export const LEVELS = [
     orderTimeFactor: 0.9,
     maxOrders: 3,
     spawnInterval: 9,
-    stars: [3, 6, 8],
+    stars: [12, 15, 18],
     animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }],
   },
   {
@@ -45,7 +45,7 @@ export const LEVELS = [
     orderTimeFactor: 0.8,
     maxOrders: 4,
     spawnInterval: 8,
-    stars: [4, 7, 10],
+    stars: [14, 17, 20],
     animatronics: [
       { type: "taylor", speed: 100 },
       { type: "caixinha" },
@@ -57,7 +57,7 @@ export const LEVELS = [
     orderTimeFactor: 0.75,
     maxOrders: 4,
     spawnInterval: 7,
-    stars: [5, 8, 11],
+    stars: [16, 19, 22],
     // Sem acento em maiúscula: o Kaplay corta o til
     intro: "⚡ CUIDADO: AS LUZES VAO APAGAR!",
     blackout: { first: 12, every: [18, 26], duration: 5 },
@@ -72,7 +72,7 @@ export const LEVELS = [
     orderTimeFactor: 0.7,
     maxOrders: 5,
     spawnInterval: 6,
-    stars: [6, 10, 13],
+    stars: [18, 21, 24],
     intro: "🌙 NOITE FINAL: TODO MUNDO ACORDOU!",
     blackout: { first: 10, every: [14, 20], duration: 6 },
     animatronics: [
