@@ -3,7 +3,6 @@ import {
   GAME_WIDTH,
   NAME_CHARS,
   NAME_LENGTH,
-  STAR_THRESHOLDS,
 } from "../config.js";
 import { isMobile } from "../device.js";
 import { playSfx, startMusic } from "../audio.js";
@@ -87,7 +86,7 @@ export function registerMenuScenes() {
         ? "🕹️ Joystick - Mover  ·  ⚡ - Usar estação"
         : "WASD / Setas - Mover  ·  ESPAÇO - Usar estação",
       "Massa → molho → recheio → forno → entrega",
-      `${STAR_THRESHOLDS[0]} receitas ⭐  ·  ${STAR_THRESHOLDS[1]} ⭐⭐  ·  ${STAR_THRESHOLDS[2]} ⭐⭐⭐`,
+      "5 níveis: mais tempo, pizzas novas e metas maiores ⭐",
       "Desvie dos animatrônicos! 🤖",
     ];
     instructions.forEach((line, i) => {

@@ -9,6 +9,7 @@ import {
   BLUE,
   PURPLE,
   GRAY,
+  playerColor,
 } from "../engine.js";
 import {
   GAME_WIDTH,
@@ -26,7 +27,12 @@ import {
   addStars,
   addKeyHint,
 } from "../ui.js";
-import { recordRun, bestScore, getPlayerName } from "../ranking.js";
+import {
+  recordRun,
+  bestScore,
+  getPlayerName,
+  getRanking,
+} from "../ranking.js";
 import {
   enterScene,
   bindSession,
@@ -39,30 +45,100 @@ import {
 
 const CX = GAME_WIDTH / 2;
 const DIM_BUTTON = k.rgb(90, 84, 120);
+const MEDALS = ["🥇", "🥈", "🥉"];
 
-// Nome de quem está neste aparelho primeiro, depois o resto do time
-function teamNames(data) {
-  if (!data.session) return [getPlayerName() || "???"];
-  const roster = data.roster ?? [];
-  const mine = roster.find((p) => p.id === data.session.selfId);
-  const others = roster.filter((p) => p !== mine).map((p) => p.name);
-  return [mine?.name ?? (getPlayerName() || "???"), ...others];
+const sum = (list) => list.reduce((total, n) => total + n, 0);
+
+// ==================== RANKING ====================
+// Solo: uma linha por partida. Online: uma linha por pessoa da sala, com os
+// pontos que ela fez (quem ajudou numa pizza divide os pontos da entrega).
+function saveRun(data, score, stars) {
+  const totalStars = sum(stars);
+
+  if (!data.session) {
+    const position = recordRun({
+      runId: data.runId,
+      mode: "solo",
+      names: [getPlayerName() || "???"],
+      score,
+      stars: totalStars,
+    });
+    return rankingLine(position, "solo");
+  }
+
+  let mine = null;
+  (data.standings ?? []).forEach((entry) => {
+    const position = recordRun({
+      runId: `${data.runId}:${entry.id}`,
+      mode: "coop",
+      names: [entry.name],
+      score: entry.points,
+      stars: totalStars,
+    });
+    if (entry.id === data.session.selfId) mine = position;
+  });
+  return rankingLine(mine, "coop");
 }
 
-// Salva a partida no ranking deste aparelho e diz como ela ficou
-function saveRun(data, score, stars) {
-  const mode = data.session ? "coop" : "solo";
-  const position = recordRun({
-    runId: data.runId,
-    mode,
-    names: teamNames(data),
-    score,
-    stars: stars.reduce((sum, n) => sum + n, 0),
-  });
+function rankingLine(position, mode) {
   if (position === 1) return { text: "🎉 NOVO RECORDE! 🎉", color: WHITE };
-  if (position) return { text: `🏆 ${position}º lugar no ranking!`, color: YELLOW };
+  if (position) {
+    return { text: `🏆 ${position}º lugar no ranking!`, color: YELLOW };
+  }
   const best = bestScore(mode);
-  return { text: best > 0 ? `Recorde: ${best}` : "Ainda sem recorde", color: GRAY };
+  return {
+    text: best > 0 ? `Recorde: ${best}` : "Ainda sem recorde",
+    color: GRAY,
+  };
+}
+
+// Tabela de jogadores: posição (medalha no top 3), nome na cor do chapéu,
+// pizzas em que ajudou e pontos
+function addBoard(entries, { y, gap = 26, size = 18, highlight = null }) {
+  k.add([
+    k.z(12),
+    {
+      draw() {
+        entries.forEach((entry, i) => {
+          const rowY = y + i * gap;
+          const mine = highlight && highlight(entry);
+          if (mine) {
+            k.drawRect({
+              pos: k.vec2(CX, rowY),
+              width: 470,
+              height: gap - 3,
+              radius: 6,
+              anchor: "center",
+              color: YELLOW,
+              opacity: 0.12 + Math.sin(k.time() * 5) * 0.06,
+            });
+          }
+          const nameColor = playerColor(entry.color) ?? (mine ? YELLOW : WHITE);
+          const cells = [
+            [MEDALS[i] ?? `${i + 1}º`, CX - 215, "left", WHITE],
+            [entry.name, CX - 165, "left", nameColor],
+            [entry.pizzas != null ? `🍕 ${entry.pizzas}` : "", CX + 95, "right", GRAY],
+            [`${entry.points} pts`, CX + 215, "right", mine ? YELLOW : ORANGE],
+          ];
+          cells.forEach(([text, x, anchor, color]) => {
+            k.drawText({ text, pos: k.vec2(x, rowY), size, anchor, color });
+          });
+        });
+      },
+    },
+  ]);
+}
+
+// Ranking salvo no aparelho, no mesmo formato da tabela de jogadores
+function localBoard(mode, limit) {
+  return getRanking()[mode].slice(0, limit).map((entry) => {
+    const [first = "???", ...others] = entry.names ?? [];
+    return {
+      runId: entry.runId,
+      name: others.length ? `${first} +${others.length}` : first,
+      points: entry.score,
+    };
+  });
 }
 
 // Quem não é host só espera o host decidir
@@ -77,6 +153,39 @@ function addWaitingForHost(y) {
   return label;
 }
 
+function addLeaveRoom(session, y) {
+  addButton("SAIR DA SALA", k.vec2(CX, y), () => leaveRoom(session), {
+    width: 220,
+    height: 38,
+    size: 18,
+    color: DIM_BUTTON,
+  });
+  k.onKeyPress("escape", () => leaveRoom(session));
+}
+
+function addConfetti() {
+  const colors = [ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE];
+  k.loop(0.06, () => {
+    k.add([
+      k.rect(8, 12),
+      k.pos(k.rand(0, GAME_WIDTH), -10),
+      k.anchor("center"),
+      k.color(k.choose(colors)),
+      k.rotate(k.rand(0, 360)),
+      k.move(k.vec2(k.rand(-0.3, 0.3), 1), k.rand(120, 220)),
+      k.opacity(1),
+      k.lifespan(4),
+      k.z(5),
+      {
+        spin: k.rand(-360, 360),
+        update() {
+          this.angle += this.spin * k.dt();
+        },
+      },
+    ]);
+  });
+}
+
 export function registerResultScenes() {
   // ==================== LEVEL COMPLETE SCENE ====================
   k.scene("levelcomplete", (data) => {
@@ -87,37 +196,70 @@ export function registerResultScenes() {
     const role = session ? session.role : "solo";
     bindSession(session);
 
-    const thresholds = data.thresholds ?? STAR_THRESHOLDS;
-    const isFinalLevel = data.level >= LEVELS.length;
-    const goTo = makeGoOnce();
-    const ranking = saveRun(data, data.totalScore, data.stars);
+    if (data.level >= LEVELS.length) {
+      showVictory(data);
+      return;
+    }
 
-    if (!isFinalLevel) {
-      playSfx("levelComplete");
+    // Guarda o progresso no ranking (a mesma partida só atualiza a linha)
+    saveRun(data, data.totalScore, data.stars);
+
+    const thresholds = data.thresholds ?? STAR_THRESHOLDS;
+    const levelStars = data.stars[data.stars.length - 1];
+    const goTo = makeGoOnce();
+    playSfx("levelComplete");
+
+    const nextLevel = {
+      level: data.level + 1,
+      totalScore: data.totalScore,
+      stars: data.stars,
+      runId: data.runId,
+      standings: data.standings ?? [],
+    };
+
+    let buttonY = 360;
+    if (session) {
+      // Online: resumo mais curto e os 3 melhores da fase
+      addPanel(600, 450, k.vec2(CX, 250));
+      addLabel(`NÍVEL ${data.level} CONCLUÍDO!`, k.vec2(CX, 62), {
+        size: 32,
+        color: GREEN,
+      });
+      addStars(levelStars, 110, { size: 40, spacing: 60 });
+      addLabel(
+        `Receitas: ${data.completedRecipes}  ·  Pontos da fase: ${data.score}`,
+        k.vec2(CX, 154),
+        { size: 18, color: BLUE },
+      );
+      addLabel(`Total da equipe: ${data.totalScore}`, k.vec2(CX, 186), {
+        size: 24,
+        color: ORANGE,
+      });
+      addLabel("🏆 MELHORES DA FASE", k.vec2(CX, 224), {
+        size: 18,
+        color: YELLOW,
+      });
+      addBoard((data.levelBoard ?? []).slice(0, 3), {
+        y: 254,
+        highlight: (e) => e.id === session.selfId,
+      });
+      buttonY = 380;
+    } else {
       addPanel(560, 420, k.vec2(CX, 250));
       addLabel(`NÍVEL ${data.level} CONCLUÍDO!`, k.vec2(CX, 78), {
         size: 34,
         color: GREEN,
       });
-      const levelStars = data.stars[data.stars.length - 1];
       addStars(levelStars, 140);
-
-      addLabel(
-        `Receitas entregues: ${data.completedRecipes}`,
-        k.vec2(CX, 195),
-        {
-          size: 20,
-          color: BLUE,
-        },
-      );
-      addLabel(`Pontos do nível: ${data.score}`, k.vec2(CX, 228), {
+      addLabel(`Receitas entregues: ${data.completedRecipes}`, k.vec2(CX, 195), {
         size: 20,
+        color: BLUE,
       });
+      addLabel(`Pontos do nível: ${data.score}`, k.vec2(CX, 228), { size: 20 });
       addLabel(`Total: ${data.totalScore}`, k.vec2(CX, 268), {
         size: 30,
         color: ORANGE,
       });
-
       if (levelStars < STAR_THRESHOLDS.length) {
         const missing = thresholds[levelStars] - data.completedRecipes;
         addLabel(
@@ -126,148 +268,44 @@ export function registerResultScenes() {
           { size: 16 },
         );
       }
-
-      const nextLevel = {
-        level: data.level + 1,
-        totalScore: data.totalScore,
-        stars: data.stars,
-        runId: data.runId,
-      };
-
-      if (role === "client") {
-        addWaitingForHost(360);
-        addButton("SAIR DA SALA", k.vec2(CX, 420), () => leaveRoom(session), {
-          width: 220,
-          height: 40,
-          size: 18,
-          color: DIM_BUTTON,
-        });
-        k.onKeyPress("escape", () => leaveRoom(session));
-        return;
-      }
-
-      let advanced = false;
-      const goNextLevel = () => {
-        if (advanced) return;
-        advanced = true;
-        if (role === "host") startLevelForAll(session, nextLevel);
-        else goTo("game", nextLevel);
-      };
-      const leave = () =>
-        role === "host" ? backToLobby(session) : goTo("menu");
-
-      let countdown = 8;
-      const nextButton = addButton(
-        `NÍVEL ${data.level + 1} (${countdown})`,
-        k.vec2(CX, 360),
-        goNextLevel,
-        { width: 280 },
-      );
-      k.loop(1, () => {
-        countdown--;
-        nextButton.label.text = `NÍVEL ${data.level + 1} (${countdown})`;
-        if (countdown <= 0) goNextLevel();
-      });
-
-      addKeyHint(
-        role === "host"
-          ? "ESPAÇO - Continuar  ·  ESC - Voltar pra sala"
-          : "ESPAÇO - Continuar  ·  ESC - Menu",
-        425,
-      );
-
-      k.onKeyPress("space", goNextLevel);
-      k.onKeyPress("enter", goNextLevel);
-      k.onKeyPress("escape", leave);
-      return;
     }
-
-    // Completou todos os níveis!
-    playSfx("victory");
-    const CONFETTI_COLORS = [ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE];
-    k.loop(0.06, () => {
-      k.add([
-        k.rect(8, 12),
-        k.pos(k.rand(0, GAME_WIDTH), -10),
-        k.anchor("center"),
-        k.color(k.choose(CONFETTI_COLORS)),
-        k.rotate(k.rand(0, 360)),
-        k.move(k.vec2(k.rand(-0.3, 0.3), 1), k.rand(120, 220)),
-        k.opacity(1),
-        k.lifespan(4),
-        k.z(5),
-        {
-          spin: k.rand(-360, 360),
-          update() {
-            this.angle += this.spin * k.dt();
-          },
-        },
-      ]);
-    });
-
-    addPanel(600, 440, k.vec2(CX, 250));
-    addLabel(
-      session ? "🏆 A EQUIPE VENCEU! 🏆" : "🏆 VOCE VENCEU! 🏆",
-      k.vec2(CX, 70),
-      { size: 40, color: YELLOW },
-    );
-    addLabel("Todos os níveis concluídos", k.vec2(CX, 112), {
-      size: 20,
-    });
-
-    data.stars.forEach((count, i) => {
-      addLabel(`Nível ${i + 1}  ${starRow(count)}`, k.vec2(CX, 152 + i * 32), {
-        size: 20,
-      });
-    });
-
-    const earnedStars = data.stars.reduce((sum, count) => sum + count, 0);
-    const maxStars = LEVELS.length * STAR_THRESHOLDS.length;
-    addLabel(`Estrelas: ${earnedStars}/${maxStars}`, k.vec2(CX, 260), {
-      size: 18,
-      color: YELLOW,
-    });
-    addLabel(`Pontuação Total: ${data.totalScore}`, k.vec2(CX, 298), {
-      size: 32,
-      color: ORANGE,
-    });
-    addLabel(ranking.text, k.vec2(CX, 338), {
-      size: 20,
-      color: ranking.color,
-    });
 
     if (role === "client") {
-      addWaitingForHost(392);
-      addButton("SAIR DA SALA", k.vec2(CX, 440), () => leaveRoom(session), {
-        width: 220,
-        height: 40,
-        size: 18,
-        color: DIM_BUTTON,
-      });
-      k.onKeyPress("escape", () => leaveRoom(session));
+      addWaitingForHost(buttonY - 6);
+      addLeaveRoom(session, buttonY + 48);
       return;
     }
 
-    if (role === "host") {
-      const toLobby = () => backToLobby(session);
-      addButton("VOLTAR PRA SALA", k.vec2(CX, 400), toLobby, { width: 300 });
-      k.onKeyPress("space", toLobby);
-      k.onKeyPress("enter", toLobby);
-      k.onKeyPress("escape", toLobby);
-      return;
-    }
+    let advanced = false;
+    const goNextLevel = () => {
+      if (advanced) return;
+      advanced = true;
+      if (role === "host") startLevelForAll(session, nextLevel);
+      else goTo("game", nextLevel);
+    };
+    const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
-    const goMenu = () => goTo("menu");
-    const goRanking = () => goTo("ranking", { mode: "solo", highlight: data.runId });
-    addButton("MENU", k.vec2(CX - 125, 400), goMenu, { width: 220 });
-    addButton("RANKING", k.vec2(CX + 125, 400), goRanking, {
-      width: 220,
-      color: DIM_BUTTON,
+    let countdown = session ? 10 : 8;
+    const label = () => `NÍVEL ${data.level + 1} (${countdown})`;
+    const nextButton = addButton(label(), k.vec2(CX, buttonY), goNextLevel, {
+      width: 280,
+    });
+    k.loop(1, () => {
+      countdown--;
+      nextButton.label.text = label();
+      if (countdown <= 0) goNextLevel();
     });
 
-    k.onKeyPress("space", goMenu);
-    k.onKeyPress("enter", goMenu);
-    k.onKeyPress("escape", goMenu);
+    addKeyHint(
+      role === "host"
+        ? "ESPAÇO - Continuar  ·  ESC - Voltar pra sala"
+        : "ESPAÇO - Continuar  ·  ESC - Menu",
+      buttonY + 50,
+    );
+
+    k.onKeyPress("space", goNextLevel);
+    k.onKeyPress("enter", goNextLevel);
+    k.onKeyPress("escape", leave);
   });
 
   // ==================== GAME OVER SCENE (with jumpscare) ====================
@@ -323,49 +361,128 @@ export function registerResultScenes() {
   });
 }
 
+// ==================== VITÓRIA (todos os níveis) ====================
+function showVictory(data) {
+  const session = data.session ?? null;
+  const role = session ? session.role : "solo";
+  const goTo = makeGoOnce();
+
+  playSfx("victory");
+  addConfetti();
+
+  const ranking = saveRun(data, data.totalScore, data.stars);
+  const maxStars = LEVELS.length * STAR_THRESHOLDS.length;
+
+  addPanel(640, 468, k.vec2(CX, 250));
+  addLabel(
+    session ? "🏆 A EQUIPE VENCEU! 🏆" : "🏆 VOCE VENCEU! 🏆",
+    k.vec2(CX, 50),
+    { size: 36, color: YELLOW },
+  );
+  addLabel(
+    `${LEVELS.length} níveis  ·  ⭐ ${sum(data.stars)}/${maxStars}  ·  ${data.totalScore} pontos`,
+    k.vec2(CX, 90),
+    { size: 20, color: ORANGE },
+  );
+
+  if (session) {
+    // Online: ranking com todo mundo da sala
+    addLabel("🏆 RANKING DA SALA", k.vec2(CX, 128), { size: 20, color: YELLOW });
+    addBoard(data.standings ?? [], {
+      y: 160,
+      gap: 24,
+      size: 17,
+      highlight: (e) => e.id === session.selfId,
+    });
+    addLabel(ranking.text, k.vec2(CX, 360), { size: 16, color: ranking.color });
+
+    if (role === "client") {
+      addWaitingForHost(398);
+      addLeaveRoom(session, 446);
+      return;
+    }
+    const toLobby = () => backToLobby(session);
+    addButton("VOLTAR PRA SALA", k.vec2(CX, 418), toLobby, { width: 300 });
+    k.onKeyPress("space", toLobby);
+    k.onKeyPress("enter", toLobby);
+    k.onKeyPress("escape", toLobby);
+    return;
+  }
+
+  // Solo: os 5 melhores do ranking deste aparelho, com esta partida destacada
+  addLabel("🏆 RANKING", k.vec2(CX, 128), { size: 20, color: YELLOW });
+  addBoard(localBoard("solo", 5), {
+    y: 162,
+    highlight: (e) => e.runId === data.runId,
+  });
+  addLabel(ranking.text, k.vec2(CX, 316), { size: 20, color: ranking.color });
+
+  const goMenu = () => goTo("menu");
+  const goRanking = () => goTo("ranking", { mode: "solo", highlight: data.runId });
+  addButton("MENU", k.vec2(CX - 125, 400), goMenu, { width: 220 });
+  addButton("RANKING", k.vec2(CX + 125, 400), goRanking, {
+    width: 220,
+    color: DIM_BUTTON,
+  });
+
+  k.onKeyPress("space", goMenu);
+  k.onKeyPress("enter", goMenu);
+  k.onKeyPress("escape", goMenu);
+}
+
+// ==================== GAME OVER ====================
 function showGameOverResults(data) {
   const session = data.session ?? null;
   const role = session ? session.role : "solo";
   const thresholds = data.thresholds ?? STAR_THRESHOLDS;
+  const runScore = data.previousScore + data.score;
+  const ranking = saveRun(data, runScore, data.stars);
 
   addBackdrop({ dim: 0.6 });
-  addPanel(560, 400, k.vec2(CX, 250));
 
-  addLabel("⏰ TEMPO ESGOTADO! ⏰", k.vec2(CX, 90), {
-    size: 34,
-    color: RED,
-  });
-  addLabel(`NÍVEL ${data.level}`, k.vec2(CX, 140), {
-    size: 22,
-    color: PURPLE,
-  });
-  addLabel(
-    `Receitas: ${data.completedRecipes}  ·  precisa de ${thresholds[0]} para ⭐`,
-    k.vec2(CX, 178),
-    { size: 20 },
-  );
-
-  const runScore = data.previousScore + data.score;
-  addLabel(`Pontuação: ${runScore}`, k.vec2(CX, 222), {
-    size: 28,
-    color: ORANGE,
-  });
-
-  const ranking = saveRun(data, runScore, data.stars);
-  addLabel(ranking.text, k.vec2(CX, 262), {
-    size: 20,
-    color: ranking.color,
-  });
+  let buttonY = 340;
+  if (session) {
+    // Online: placar curto e os 3 melhores até aqui
+    addPanel(580, 430, k.vec2(CX, 250));
+    addLabel("⏰ TEMPO ESGOTADO! ⏰", k.vec2(CX, 66), { size: 30, color: RED });
+    addLabel(
+      `NÍVEL ${data.level}  ·  Receitas: ${data.completedRecipes}  ·  precisa de ${thresholds[0]} para ⭐`,
+      k.vec2(CX, 106),
+      { size: 17 },
+    );
+    addLabel(`Pontuação da equipe: ${runScore}`, k.vec2(CX, 142), {
+      size: 24,
+      color: ORANGE,
+    });
+    addLabel(ranking.text, k.vec2(CX, 176), { size: 16, color: ranking.color });
+    addLabel("🏆 MELHORES ATÉ AGORA", k.vec2(CX, 212), {
+      size: 18,
+      color: YELLOW,
+    });
+    addBoard((data.standings ?? []).slice(0, 3), {
+      y: 242,
+      highlight: (e) => e.id === session.selfId,
+    });
+    buttonY = 352;
+  } else {
+    addPanel(560, 400, k.vec2(CX, 250));
+    addLabel("⏰ TEMPO ESGOTADO! ⏰", k.vec2(CX, 90), { size: 34, color: RED });
+    addLabel(`NÍVEL ${data.level}`, k.vec2(CX, 140), { size: 22, color: PURPLE });
+    addLabel(
+      `Receitas: ${data.completedRecipes}  ·  precisa de ${thresholds[0]} para ⭐`,
+      k.vec2(CX, 178),
+      { size: 20 },
+    );
+    addLabel(`Pontuação: ${runScore}`, k.vec2(CX, 222), {
+      size: 28,
+      color: ORANGE,
+    });
+    addLabel(ranking.text, k.vec2(CX, 262), { size: 20, color: ranking.color });
+  }
 
   if (role === "client") {
-    addWaitingForHost(330);
-    addButton("SAIR DA SALA", k.vec2(CX, 395), () => leaveRoom(session), {
-      width: 220,
-      height: 40,
-      size: 18,
-      color: DIM_BUTTON,
-    });
-    k.onKeyPress("escape", () => leaveRoom(session));
+    addWaitingForHost(buttonY - 6);
+    addLeaveRoom(session, buttonY + 48);
     return;
   }
 
@@ -375,6 +492,7 @@ function showGameOverResults(data) {
     totalScore: data.previousScore,
     stars: data.stars,
     runId: data.runId,
+    standings: data.standingsBefore ?? [],
   };
   let retried = false;
   const retryLevel = () => {
@@ -385,10 +503,10 @@ function showGameOverResults(data) {
   };
   const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
-  addButton("TENTAR DE NOVO", k.vec2(CX - 125, 340), retryLevel, {
+  addButton("TENTAR DE NOVO", k.vec2(CX - 125, buttonY), retryLevel, {
     width: 230,
   });
-  addButton(role === "host" ? "SALA" : "MENU", k.vec2(CX + 125, 340), leave, {
+  addButton(role === "host" ? "SALA" : "MENU", k.vec2(CX + 125, buttonY), leave, {
     width: 200,
     color: DIM_BUTTON,
   });
@@ -397,7 +515,7 @@ function showGameOverResults(data) {
     role === "host"
       ? "ESPAÇO - Repetir  ·  ESC - Voltar pra sala"
       : "ESPAÇO - Repetir  ·  ESC - Menu",
-    405,
+    buttonY + 62,
   );
 
   k.onKeyPress("space", retryLevel);

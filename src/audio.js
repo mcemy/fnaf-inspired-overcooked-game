@@ -18,6 +18,10 @@ export function playSfx(name) {
     playBeep();
     return;
   }
+  if (name === "powerdown") {
+    playPowerDown();
+    return;
+  }
   k.play(name, { volume: 0.8 });
 }
 
@@ -48,11 +52,10 @@ export function toggleMute() {
 applyVolume();
 
 // Grito sintetizado do jumpscare
-export function playScreech() {
+export function playScreech(duration = 1.3) {
   if (muted) return;
 
   const ctx = k.audioCtx;
-  const duration = 1.3;
   const now = ctx.currentTime;
 
   const gain = ctx.createGain();
@@ -108,4 +111,27 @@ export function playBeep() {
     osc.start(now + offset);
     osc.stop(now + offset + 0.1);
   });
+}
+
+// Energia caindo antes do apagão
+export function playPowerDown() {
+  if (muted) return;
+
+  const ctx = k.audioCtx;
+  const now = ctx.currentTime;
+  const duration = 1.3;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  gain.connect(ctx.destination);
+
+  const osc = ctx.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(240, now);
+  osc.frequency.exponentialRampToValueAtTime(35, now + duration);
+  osc.connect(gain);
+  osc.start(now);
+  osc.stop(now + duration);
 }

@@ -19,31 +19,68 @@ export const MAX_PLAYERS_MOBILE = 2;
 export const NAME_LENGTH = 4;
 export const NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-// Tempo dos pedidos = tempo da receita * orderTimeFactor
+// Tempo dos pedidos = tempo da receita * orderTimeFactor.
+// A cada nível: turno mais longo, metas maiores, pizzas novas e mais animatrônicos.
+// stars: receitas entregues para 1, 2 e 3 estrelas (jogando sozinho).
+// blackout: as luzes apagam de tempos em tempos (segundos).
 export const LEVELS = [
   {
     maxTime: 180,
     orderTimeFactor: 1,
     maxOrders: 3,
     spawnInterval: 10,
+    stars: [2, 4, 6],
     animatronics: [{ type: "taylor", speed: 70 }],
   },
   {
-    maxTime: 150,
-    orderTimeFactor: 0.7,
+    maxTime: 210,
+    orderTimeFactor: 0.9,
     maxOrders: 3,
-    spawnInterval: 8,
-    animatronics: [{ type: "taylor", speed: 90 }, { type: "caixinha" }],
+    spawnInterval: 9,
+    stars: [3, 6, 8],
+    animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }],
   },
   {
-    maxTime: 120,
-    orderTimeFactor: 0.5,
+    maxTime: 240,
+    orderTimeFactor: 0.8,
     maxOrders: 4,
-    spawnInterval: 6,
+    spawnInterval: 8,
+    stars: [4, 7, 10],
+    animatronics: [
+      { type: "taylor", speed: 100 },
+      { type: "caixinha" },
+      { type: "turbo" },
+    ],
+  },
+  {
+    maxTime: 270,
+    orderTimeFactor: 0.75,
+    maxOrders: 4,
+    spawnInterval: 7,
+    stars: [5, 8, 11],
+    // Sem acento em maiúscula: o Kaplay corta o til
+    intro: "⚡ CUIDADO: AS LUZES VAO APAGAR!",
+    blackout: { first: 12, every: [18, 26], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 110 },
       { type: "caixinha" },
       { type: "turbo" },
+    ],
+  },
+  {
+    maxTime: 300,
+    orderTimeFactor: 0.7,
+    maxOrders: 5,
+    spawnInterval: 6,
+    stars: [6, 10, 13],
+    intro: "🌙 NOITE FINAL: TODO MUNDO ACORDOU!",
+    blackout: { first: 10, every: [14, 20], duration: 6 },
+    animatronics: [
+      { type: "taylor", speed: 120 },
+      { type: "caixinha" },
+      { type: "caixinha", x: 90, delay: 3 },
+      { type: "turbo" },
+      { type: "turbo", delay: 4 },
     ],
   },
 ];
@@ -57,7 +94,7 @@ export function levelSettings(level, playerCount) {
     ...base,
     maxOrders: base.maxOrders + Math.floor(extra / 2),
     spawnInterval: base.spawnInterval / (1 + 0.3 * extra),
-    thresholds: STAR_THRESHOLDS.map((n) => Math.round(n * (1 + 0.4 * extra))),
+    thresholds: base.stars.map((n) => Math.round(n * (1 + 0.4 * extra))),
   };
 }
 
@@ -67,41 +104,101 @@ export const INGREDIENT_ICONS = {
   cheese: "🧀",
   pepperoni: "🥓",
   mushroom: "🍄",
+  corn: "🌽",
+  pepper: "🌶️",
 };
 
+// from: a partir de qual nível a pizza aparece nos pedidos
 export const RECIPES = [
   {
     name: "Margherita",
     ingredients: ["dough", "sauce", "cheese"],
     time: 45,
     points: 100,
+    from: 1,
   },
   {
     name: "Queijo Duplo",
     ingredients: ["dough", "sauce", "cheese", "cheese"],
     time: 45,
     points: 140,
+    from: 1,
   },
   {
     name: "Bacon",
     ingredients: ["dough", "sauce", "cheese", "pepperoni"],
     time: 50,
     points: 150,
+    from: 1,
   },
   {
     name: "Cogumelo",
     ingredients: ["dough", "sauce", "cheese", "mushroom"],
     time: 50,
     points: 150,
+    from: 2,
+  },
+  {
+    name: "Milho",
+    ingredients: ["dough", "sauce", "cheese", "corn"],
+    time: 50,
+    points: 150,
+    from: 2,
   },
   {
     name: "Supreme",
     ingredients: ["dough", "sauce", "cheese", "pepperoni", "mushroom"],
     time: 60,
     points: 200,
+    from: 3,
+  },
+  {
+    name: "Branca",
+    ingredients: ["dough", "cheese", "mushroom", "corn"],
+    time: 55,
+    points: 180,
+    from: 3,
+  },
+  {
+    name: "Apimentada",
+    ingredients: ["dough", "sauce", "cheese", "pepperoni", "pepper"],
+    time: 60,
+    points: 210,
+    from: 4,
+  },
+  {
+    name: "Bacon Duplo",
+    ingredients: ["dough", "sauce", "cheese", "pepperoni", "pepperoni"],
+    time: 55,
+    points: 190,
+    from: 4,
+  },
+  {
+    name: "Especial da Casa",
+    ingredients: [
+      "dough",
+      "sauce",
+      "cheese",
+      "cheese",
+      "pepperoni",
+      "mushroom",
+      "corn",
+      "pepper",
+    ],
+    time: 80,
+    points: 320,
+    from: 5,
+  },
+  {
+    name: "Diabólica",
+    ingredients: ["dough", "sauce", "pepper", "pepper", "pepperoni"],
+    time: 60,
+    points: 240,
+    from: 5,
   },
 ];
 
+// from: a partir de qual nível a estação aparece na cozinha
 const STATIONS = [
   { x: 75, y: 110, type: "dough", name: "Massa" },
   { x: 210, y: 110, type: "sauce", name: "Molho" },
@@ -112,12 +209,18 @@ const STATIONS = [
   { x: 210, y: 310, type: "oven", name: "Forno 2" },
   { x: 480, y: 310, type: "delivery", name: "Entrega" },
   { x: 615, y: 310, type: "trash", name: "Lixo" },
+  { x: 740, y: 110, type: "corn", name: "Milho", from: 2 },
+  { x: 740, y: 310, type: "pepper", name: "Pimenta", from: 4 },
 ];
 
-// A partir de 3 jogadores entra um terceiro forno no espaço vazio
-export function stationLayout(playerCount) {
-  if (playerCount < 3) return STATIONS;
-  return [...STATIONS, { x: 345, y: 310, type: "oven", name: "Forno 3" }];
+// Mesma ordem em todos os aparelhos (o online troca estações pelo índice).
+// A partir de 3 jogadores entra um terceiro forno no espaço vazio.
+export function stationLayout(playerCount, level = 1) {
+  const list = STATIONS.filter((s) => (s.from ?? 1) <= level);
+  if (playerCount >= 3) {
+    list.push({ x: 345, y: 310, type: "oven", name: "Forno 3" });
+  }
+  return list;
 }
 
 // Cor de cada jogador online (gravata, cartola, nome e círculo no chão)

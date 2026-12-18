@@ -23,7 +23,17 @@ const OFFSCREEN = 60;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
+// spec pode trazer x/y (posição inicial) e delay (segundos extras antes de agir),
+// para dois animatrônicos iguais não andarem grudados
 export function createAnimatronic(spec) {
+  const a = makeAnimatronic(spec);
+  if (spec.x != null) a.x = spec.x;
+  if (spec.y != null) a.y = spec.y;
+  if (spec.delay) a.timer += spec.delay;
+  return a;
+}
+
+function makeAnimatronic(spec) {
   const base = {
     type: spec.type,
     x: 0,
@@ -105,9 +115,20 @@ export function updateAnimatronic(a, dt, world) {
   if (a.type === "caixinha") {
     a.timer -= dt;
     if (a.state === "rest" && a.timer <= 0) {
-      const options = world.stations.filter(
-        (s) => s.stationType !== "oven" && s.index !== a.station,
+      // Não vai atrás de uma estação que outra caixinha já pegou
+      const taken = new Set(
+        world.animatronics
+          .filter((o) => o !== a && o.type === "caixinha" && o.state !== "rest")
+          .map((o) => o.station),
       );
+      const options = world.stations.filter(
+        (s) =>
+          s.stationType !== "oven" && s.index !== a.station && !taken.has(s.index),
+      );
+      if (options.length === 0) {
+        a.timer = 1;
+        return;
+      }
       a.station = options[Math.floor(Math.random() * options.length)].index;
       a.state = "walk";
     } else if (a.state === "walk") {
@@ -158,6 +179,18 @@ export function updateAnimatronic(a, dt, world) {
       }
     }
   }
+}
+
+// Onde ficam os olhos de cada um (para brilharem no apagão)
+export function eyePositions(a) {
+  const f = a.facing;
+  if (a.type === "taylor") return [k.vec2(f * 6.5, -20)];
+  if (a.type === "turbo") return [k.vec2(f * 14, -12)];
+  if (a.type === "caixinha") {
+    const y = a.state === "block" ? -26 : -17;
+    return [k.vec2(-3.5, y), k.vec2(3.5, y)];
+  }
+  return [];
 }
 
 export function isStationBlocked(animatronics, index) {
@@ -298,7 +331,7 @@ function drawTaylor(a) {
   const metal = k.rgb(150, 158, 168);
   const dark = k.rgb(16, 12, 20);
   const edge = { width: 1.5, color: line };
-  const creepy = t % 5 > 4.4;
+  const creepy = a.scary || t % 5 > 4.4;
 
   k.drawEllipse({
     pos: k.vec2(0, 23),
@@ -459,7 +492,7 @@ function drawTaylor(a) {
   // Bico (abre e fecha andando) e barbela
   const bx = hx + f * 8.5;
   const by = hy + 2;
-  const open = a.moving && Math.sin(t * 6) > 0 ? 2 : 0.4;
+  const open = a.scary ? 5 : a.moving && Math.sin(t * 6) > 0 ? 2 : 0.4;
   k.drawTriangle({
     p1: k.vec2(bx, by + 0.8 + open),
     p2: k.vec2(bx, by + 3.2 + open),

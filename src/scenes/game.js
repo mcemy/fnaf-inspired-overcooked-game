@@ -34,7 +34,7 @@ import {
   isPortrait,
   setFocusHandlers,
 } from "../device.js";
-import { playSfx } from "../audio.js";
+import { playSfx, playScreech } from "../audio.js";
 import { drawCheckerFloor, drawVignette, drawFreddy } from "../draw.js";
 import {
   addLightFlicker,
@@ -52,6 +52,7 @@ import {
   smoothAnimatronic,
   drawAnimatronic,
   drawAnimatronicOverlay,
+  eyePositions,
 } from "../animatronics.js";
 import { getPlayerName, newRunId } from "../ranking.js";
 import {
@@ -89,6 +90,8 @@ function gameScene({
   runId = newRunId(),
   session = null,
   roster = null,
+  // Placar acumulado dos jogadores nas fases anteriores: [{ id, name, color, points, pizzas }]
+  standings = [],
 } = {}) {
   enterScene({ inGame: true });
 
@@ -126,6 +129,39 @@ function gameScene({
     hurt: () => {
       playSfx("error");
       k.shake(8);
+    },
+    // Encostou na Taylor: a cara dela pula na tela (só de quem levou)
+    scare: () => {
+      playScreech(0.7);
+      k.shake(25);
+      k.flash(RED, 0.25);
+      const layer = k.add([k.z(600)]);
+      layer.add([
+        k.rect(GAME_WIDTH, GAME_HEIGHT),
+        k.color(BLACK),
+        k.opacity(0.7),
+      ]);
+      const taylor = { type: "taylor", facing: -1, moving: false, scary: true };
+      const face = layer.add([
+        k.pos(GAME_WIDTH / 2, GAME_HEIGHT / 2),
+        k.scale(3),
+        {
+          draw() {
+            drawAnimatronic(taylor);
+          },
+        },
+      ]);
+      k.tween(
+        3,
+        9,
+        0.25,
+        (sc) => {
+          face.scale = k.vec2(sc);
+          face.pos = k.vec2(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20 * sc);
+        },
+        k.easings.easeOutQuad,
+      );
+      k.wait(0.75, () => layer.destroy());
     },
   };
 
@@ -306,7 +342,7 @@ function gameScene({
     );
   }
 
-  const stationObjects = stationLayout(team.length).map((s, index) =>
+  const stationObjects = stationLayout(team.length, level).map((s, index) =>
     k.add([
       k.pos(s.x, s.y),
       k.z(5),
@@ -413,6 +449,77 @@ function gameScene({
       },
     },
   ]);
+
+  // ==================== APAGÃO ====================
+  // on: luz normal · warn: piscando (vai apagar) · dark: só a luz em volta de cada Freddy
+  let lights = "on";
+  let lightTimer = cfg.blackout?.first ?? 0;
+
+  function updateLights(dt) {
+    if (!cfg.blackout) return;
+    lightTimer -= dt;
+    if (lightTimer > 0) return;
+    if (lights === "on") {
+      lights = "warn";
+      lightTimer = 1.5;
+      fx("sfx", { name: "powerdown" });
+    } else if (lights === "warn") {
+      lights = "dark";
+      lightTimer = cfg.blackout.duration;
+    } else {
+      lights = "on";
+      lightTimer = k.rand(...cfg.blackout.every);
+    }
+  }
+
+  if (cfg.blackout) {
+    const kitchen = {
+      pos: k.vec2(0, HUD_HEIGHT),
+      width: KITCHEN_RIGHT,
+      height: GAME_HEIGHT - HUD_HEIGHT,
+    };
+    k.add([
+      k.z(90),
+      {
+        draw() {
+          if (lights === "on") return;
+          if (lights === "warn") {
+            if (Math.sin(k.time() * 35) > 0.2) {
+              k.drawRect({ ...kitchen, color: BLACK, opacity: 0.7 });
+            }
+            return;
+          }
+          const beams = [...players.values()].map((p) => p.pos.add(0, -10));
+          k.drawSubtracted(
+            () => k.drawRect({ ...kitchen, color: BLACK, opacity: 0.94 }),
+            () => beams.forEach((pos) => k.drawCircle({ pos, radius: 112 })),
+          );
+          // Borda do facho de luz em degradê: anéis cada vez mais claros
+          [
+            [112, 100, 0.6],
+            [100, 90, 0.35],
+            [90, 82, 0.15],
+          ].forEach(([outer, inner, opacity]) => {
+            k.drawSubtracted(
+              () =>
+                beams.forEach((pos) =>
+                  k.drawCircle({ pos, radius: outer, color: BLACK, opacity }),
+                ),
+              () => beams.forEach((pos) => k.drawCircle({ pos, radius: inner })),
+            );
+          });
+          // Olhos dos animatrônicos brilhando no escuro
+          animatronics.forEach((a) => {
+            eyePositions(a).forEach((eye) => {
+              const pos = k.vec2(a.x + eye.x, a.y + eye.y);
+              k.drawCircle({ pos, radius: 5, color: RED, opacity: 0.35 });
+              k.drawCircle({ pos, radius: 1.8, color: k.rgb(255, 90, 90) });
+            });
+          });
+        },
+      },
+    ]);
+  }
 
   // ==================== PLAYERS ====================
   const actionHint = isMobile ? "⚡" : "ESPAÇO";
@@ -581,7 +688,7 @@ function gameScene({
   const scoreText = addHudText("PONTOS: 0", 16, ORANGE);
   const comboText = addHudText("COMBO: 0x", 180, GREEN);
   const recipesText = addHudText("RECEITAS: 0", 300, BLUE);
-  const starsText = addHudText(starRow(0), 430, WHITE);
+  const starsText = addHudText(starRow(0), 465, WHITE);
   const timerText = addHudText("", 610, WHITE, "center", 22);
   const levelText = addHudText("", 880, PURPLE, "right");
 
@@ -603,7 +710,11 @@ function gameScene({
     levelText.text = online ? `👥${players.size}  ${levelLabel}` : levelLabel;
     scoreText.text = `PONTOS: ${score}`;
     comboText.text = `COMBO: ${combo}x`;
-    recipesText.text = `RECEITAS: ${completedRecipes}`;
+    // Mostra quanto falta para a próxima estrela
+    const goal = cfg.thresholds.find((t) => completedRecipes < t);
+    recipesText.text = goal
+      ? `RECEITAS: ${completedRecipes}/${goal}`
+      : `RECEITAS: ${completedRecipes}`;
     starsText.text = starRow(starsFor(completedRecipes, cfg.thresholds));
 
     const timeLeft = Math.max(0, Math.ceil(gameTime));
@@ -623,12 +734,32 @@ function gameScene({
   function generateOrder() {
     if (orders.length >= cfg.maxOrders) return;
 
-    const recipeIndex = Math.floor(Math.random() * RECIPES.length);
+    const unlocked = RECIPES.map((_, i) => i).filter(
+      (i) => RECIPES[i].from <= level,
+    );
+    const recipeIndex = unlocked[Math.floor(Math.random() * unlocked.length)];
     const time = Math.round(RECIPES[recipeIndex].time * cfg.orderTimeFactor);
     orders.push({ recipeIndex, timeLeft: time, maxTime: time });
   }
 
   if (authority) generateOrder();
+
+  const newRecipes = RECIPES.filter((r) => r.from === level && level > 1);
+  const intro = [
+    `NÍVEL ${level}  ·  meta: ${cfg.thresholds[0]} receitas pra ⭐`,
+    newRecipes.length
+      ? `Pizzas novas: ${newRecipes.map((r) => r.name).join(", ")}`
+      : "",
+    cfg.intro ?? "",
+  ].filter(Boolean);
+  k.wait(0.4, () => {
+    showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 240), {
+      color: YELLOW,
+      size: 22,
+      duration: 4,
+      rise: false,
+    });
+  });
 
   k.add([
     k.z(50),
@@ -709,7 +840,9 @@ function gameScene({
           k.drawText({
             text: icons,
             pos: k.vec2(centerX, y + (compact ? 27 : 40)),
-            size: compact ? 15 : 20,
+            size:
+              (compact ? 15 : 20) *
+              Math.min(1, 6 / recipe.ingredients.length),
             anchor: "center",
           });
           k.drawRect({
@@ -770,6 +903,30 @@ function gameScene({
     });
   }
 
+  // ==================== PLACAR DOS JOGADORES ====================
+  // Quem mexeu na pizza (massa, ingrediente, forno, entrega) divide os pontos
+  const levelStats = new Map(
+    team.map((info) => [
+      info.id,
+      { id: info.id, name: info.name, color: info.color, points: 0, pizzas: 0 },
+    ]),
+  );
+
+  function touch(item, p) {
+    if (!item.by) item.by = [];
+    if (!item.by.includes(p.pid)) item.by.push(p.pid);
+  }
+
+  function credit(item, pts) {
+    const helpers = item.by?.length ? item.by : [];
+    helpers.forEach((id) => {
+      const entry = levelStats.get(id);
+      if (!entry) return;
+      entry.points += Math.round(pts / helpers.length);
+      entry.pizzas += 1;
+    });
+  }
+
   function deliver(station, p) {
     const item = p.heldItem;
 
@@ -803,6 +960,8 @@ function gameScene({
 
     const pts = RECIPES[orders[orderIndex].recipeIndex].points + combo * 10;
     const starsBefore = starsFor(completedRecipes, cfg.thresholds);
+    touch(item, p);
+    credit(item, pts);
     score += pts;
     combo++;
     completedRecipes++;
@@ -859,6 +1018,7 @@ function gameScene({
         return;
       }
 
+      touch(item, p);
       oven.item = item;
       oven.elapsed = 0;
       oven.warned = false;
@@ -880,6 +1040,7 @@ function gameScene({
 
     p.heldItem = oven.item;
     p.heldItem.cooked = status === "done";
+    touch(p.heldItem, p);
     oven.item = null;
     fxFor(p, "sfx", { name: "interaction" });
     stationFeedback(
@@ -899,7 +1060,12 @@ function gameScene({
         stationFeedback(station, "MASSA PRIMEIRO!", "ORANGE");
         return;
       }
-      p.heldItem = { ingredients: ["dough"], cooked: false, burnt: false };
+      p.heldItem = {
+        ingredients: ["dough"],
+        cooked: false,
+        burnt: false,
+        by: [p.pid],
+      };
       fxFor(p, "sfx", { name: "interaction" });
       stationFeedback(station, "✓", "GREEN", 20);
       return;
@@ -915,6 +1081,7 @@ function gameScene({
     }
 
     item.ingredients.push(type);
+    touch(item, p);
     fxFor(p, "sfx", { name: "interaction" });
     stationFeedback(station, "✓", "GREEN", 20);
   }
@@ -987,11 +1154,12 @@ function gameScene({
       p.hitCooldown = 2.5;
       fx("text", { ...at, text: "💢 BICADA!", color: "YELLOW", size: 20 });
     }
-    fxFor(p, "hurt");
+    fxFor(p, a.type === "taylor" ? "scare" : "hurt");
   }
 
   const world = {
     stations: stationObjects,
+    animatronics,
     players: () => [...players.values()],
     hit: hitPlayer,
   };
@@ -1001,6 +1169,23 @@ function gameScene({
   function goEveryone(scene, data) {
     if (online) session.broadcast({ t: "go", scene, data });
     k.go(scene, { ...data, session });
+  }
+
+  // Placar da fase e acumulado, do maior para o menor
+  const byPoints = (a, b) => b.points - a.points || b.pizzas - a.pizzas;
+
+  function boards() {
+    const levelBoard = [...levelStats.values()].sort(byPoints);
+    const total = new Map(standings.map((e) => [e.id, { ...e }]));
+    levelBoard.forEach((e) => {
+      const prev = total.get(e.id);
+      total.set(e.id, {
+        ...e,
+        points: (prev?.points ?? 0) + e.points,
+        pizzas: (prev?.pizzas ?? 0) + e.pizzas,
+      });
+    });
+    return { levelBoard, standings: [...total.values()].sort(byPoints) };
   }
 
   function endLevel() {
@@ -1013,6 +1198,9 @@ function gameScene({
       runId,
       thresholds: cfg.thresholds,
       roster: online ? session.players : team,
+      ...boards(),
+      // "Tentar de novo" volta para o placar de antes desta fase
+      standingsBefore: standings,
     };
 
     if (levelStars === 0) {
@@ -1191,6 +1379,7 @@ function gameScene({
       cb: combo,
       r: completedRecipes,
       tm: Math.round(gameTime * 100) / 100,
+      lt: lights,
     };
   }
 
@@ -1228,6 +1417,7 @@ function gameScene({
     combo = s.cb;
     completedRecipes = s.r;
     gameTime = s.tm;
+    lights = s.lt ?? "on";
   }
 
   const clampX = (x) => k.clamp(x, 30, KITCHEN_RIGHT - 20);
@@ -1291,6 +1481,7 @@ function gameScene({
 
   // ==================== UPDATE ====================
   function simulate(dt) {
+    updateLights(dt);
     animatronics.forEach((a) => updateAnimatronic(a, dt, world));
 
     // Fornos
