@@ -37,9 +37,13 @@
         background: #14121f;
       }
 
+      html,
+      body {
+        touch-action: none;
+      }
+
       body {
         font-family: system-ui, Arial, sans-serif;
-        touch-action: none;
       }
 
       #game-container {
@@ -153,6 +157,46 @@
         background: rgba(56, 142, 60, 0.9);
       }
 
+      /* Zoom (mobile): small and see-through, on the left edge.
+         Placed by src/zoom.js so it stays visible even if the page is zoomed. */
+      .zoom-controls {
+        display: none;
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 1001;
+        flex-direction: column;
+        gap: 8px;
+        transform-origin: 0 0;
+      }
+
+      .zoom-controls.active {
+        display: flex;
+      }
+
+      .zoom-button {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: rgba(20, 18, 31, 0.35);
+        border: 2px solid rgba(255, 165, 0, 0.45);
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 24px;
+        font-weight: bold;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .zoom-button:active {
+        background: rgba(255, 165, 0, 0.5);
+      }
+
+      .zoom-button.off {
+        opacity: 0.35;
+      }
+
       /* Portrait warning (mobile) */
       .orientation-overlay {
         display: none;
@@ -241,6 +285,11 @@
         <div class="joystick-stick" id="joystickStick"></div>
       </div>
       <div class="action-button" id="actionButton">⚡</div>
+    </div>
+
+    <div class="zoom-controls" id="zoomControls">
+      <div class="zoom-button" id="zoomIn" role="button" aria-label="Aumentar zoom">+</div>
+      <div class="zoom-button" id="zoomOut" role="button" aria-label="Diminuir zoom">−</div>
     </div>
 
     <div class="orientation-overlay" id="orientationOverlay">

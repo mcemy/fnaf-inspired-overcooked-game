@@ -3,6 +3,7 @@
 import { k } from "./src/engine.js";
 import { initDevice } from "./src/device.js";
 import "./src/audio.js";
+import "./src/zoom.js";
 import { registerMenuScenes } from "./src/scenes/menu.js";
 import { registerLobbyScene } from "./src/scenes/lobby.js";
 import { registerGameScene } from "./src/scenes/game.js";

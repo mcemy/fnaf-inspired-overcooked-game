@@ -6,6 +6,7 @@ import {
   setFocusHandlers,
 } from "../device.js";
 import { addSoundButton, resetTyping } from "../ui.js";
+import { applyZoom } from "../zoom.js";
 
 // ==================== SHARED SCENE HELPERS ====================
 export function enterScene({ inGame }) {
@@ -15,6 +16,7 @@ export function enterScene({ inGame }) {
   setMobileControlsVisible(inGame);
   k.setCursor("default");
   addSoundButton();
+  applyZoom();
 }
 
 export function starsFor(recipes, thresholds = STAR_THRESHOLDS) {

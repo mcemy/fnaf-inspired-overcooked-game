@@ -44,6 +44,13 @@ export function setMobileControlsVisible(visible) {
   mobileControls.classList.toggle("active", isMobile && visible);
 }
 
+// Tocar duas vezes rápido (no ⚡, por exemplo) ampliava a página no Safari e não tinha como voltar.
+// O canvas já bloqueia isso; aqui bloqueia no resto da página. Os botões usam pointer events, que continuam chegando.
+document.addEventListener("touchstart", (e) => e.preventDefault(), {
+  passive: false,
+});
+document.addEventListener("gesturestart", (e) => e.preventDefault()); // pinça no iPhone
+
 if (isMobile) {
   const joystick = document.getElementById("joystick");
   const joystickStick = document.getElementById("joystickStick");

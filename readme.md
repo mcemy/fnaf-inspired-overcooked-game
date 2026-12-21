@@ -153,6 +153,11 @@ Retrying a level after a game over continues the same run, so it updates its row
     <td>🔊 button</td>
   </tr>
   <tr>
+    <td><b>Zoom</b></td>
+    <td>—</td>
+    <td><b>+</b> and <b>−</b> buttons on the left edge</td>
+  </tr>
+  <tr>
     <td><b>Names and room IDs</b></td>
     <td>Type the letters, <kbd>Tab</kbd> to switch fields</td>
     <td>Tap to open the keyboard, or use ▲▼</td>
