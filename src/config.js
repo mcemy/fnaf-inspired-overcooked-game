@@ -10,6 +10,11 @@ export const OVEN_BURN_TIME = 8;
 export const INTERACT_RANGE = 100;
 export const PLAYER_SPEED = 280;
 export const STATION_SIZE = 85;
+// Esbarrar num animatrônico tira pontos. Esbarrar de novo antes de passar
+// HIT_STREAK_WINDOW segundos tira mais, até HIT_PENALTY_MAX.
+export const HIT_PENALTY = 30;
+export const HIT_PENALTY_MAX = 90;
+export const HIT_STREAK_WINDOW = 10;
 
 // Online: até 8 no computador; se alguém estiver no celular, a sala vai até 2
 export const MAX_PLAYERS = 8;

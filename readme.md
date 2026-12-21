@@ -49,6 +49,8 @@ You're not alone on the night shift. These animatronics wander the kitchen and g
   </tr>
 </table>
 
+Every bump also **costs points**: −30 the first time, and if you bump into one again within 10 seconds it costs −60, then −90.
+
 From level 4 on, the **power goes out** every now and then. The lights flicker, the kitchen goes dark, and each Freddy only sees a circle of light around them... and the animatronics' glowing red eyes.
 
 ## ★ STARS

@@ -22,6 +22,9 @@ import {
   INTERACT_RANGE,
   PLAYER_SPEED,
   STATION_SIZE,
+  HIT_PENALTY,
+  HIT_PENALTY_MAX,
+  HIT_STREAK_WINDOW,
   INGREDIENT_ICONS,
   RECIPES,
   LEVELS,
@@ -547,6 +550,8 @@ function gameScene({
         moving: false,
         stun: 0,
         hitCooldown: 0,
+        hitStreak: 0,
+        lastHitAt: -Infinity,
         target: null,
         draw() {
           drawPlayer(this);
@@ -1155,6 +1160,26 @@ function gameScene({
       fx("text", { ...at, text: "💢 BICADA!", color: "YELLOW", size: 20 });
     }
     fxFor(p, a.type === "taylor" ? "scare" : "hurt");
+    penalizeHit(p, at);
+  }
+
+  // Esbarrar tira pontos do time e de quem esbarrou; esbarrar seguido tira mais
+  function penalizeHit(p, at) {
+    const now = k.time();
+    p.hitStreak = now - p.lastHitAt < HIT_STREAK_WINDOW ? p.hitStreak + 1 : 1;
+    p.lastHitAt = now;
+    const penalty = Math.min(HIT_PENALTY * p.hitStreak, HIT_PENALTY_MAX);
+    score -= penalty;
+    const entry = levelStats.get(p.pid);
+    if (entry) entry.points -= penalty;
+    fx("text", {
+      x: at.x,
+      y: at.y - 26,
+      text: `-${penalty}`,
+      color: "RED",
+      size: 24,
+      duration: 1.3,
+    });
   }
 
   const world = {
