@@ -197,42 +197,6 @@ Without a database, or with `npm run dev` (which doesn't run the `/api` function
 - **[Vercel](https://vercel.com)**: hosting, plus one function for the ranking
 - **[Upstash Redis](https://upstash.com)**: ranking database
 
-<details>
-<summary><b>Project structure</b></summary>
-
-```text
-main.js              starts the game
-api/
-└── ranking.js       the world ranking (Vercel Function + Redis)
-src/
-├── config.js        levels, recipes, stations and player limits
-├── engine.js        Kaplay setup, text and sprite helpers
-├── i18n.js          English texts and the language setting
-├── palette.js       the 32 colors everything is drawn with
-├── pixel.js         tiny pixel art rasterizer (no smoothing)
-├── icons.js         10×10 icons, drawn as text
-├── font.js          the bitmap font, with the icons as extra letters
-├── sprites.js       characters, stations and backgrounds
-├── crt.js           upscaling, CRT effect and screen transitions
-├── draw.js          boxes, bars and characters
-├── animatronics.js  obstacle behavior and drawings
-├── tutorial.js      what to do next, for the level 1 tutorial
-├── music.js         the songs, written as notes
-├── audio.js         synthesizer for music and sound effects
-├── settings.js      saved options
-├── device.js        phone detection, joystick and on-screen keyboard
-├── touch.js         pixel art for the phone controls
-├── zoom.js          zoom buttons on phones
-├── net.js           creating and joining rooms
-├── ranking.js       names, local top 10 and sending scores
-├── ui.js            buttons, panels, options and the letter inputs
-└── scenes/          menu, lobby, game, results and ranking screens
-```
-
-</details>
-
-The game is drawn at 500×250 and scaled up. All of the art, the font, the music and the sound effects are generated in code when the page opens. The only recording is the honk of Freddy's nose.
-
 <h2 id="license" align="center"><img src="docs/art/title-license.png" alt="License" width="820"></h2>
 
 A fan project made for learning, not affiliated with *Overcooked* or *Five Nights at Freddy's*.
