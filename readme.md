@@ -14,21 +14,17 @@ A co-op cooking game for 1 to 8 players that runs in the browser, on computers a
 
 <h2 id="how-to-play" align="center"><img src="docs/art/title-play.png" alt="How to play" width="820"></h2>
 
-Orders show up on the right. Build each pizza at the stations, bake it, and deliver it before the order's timer runs out. Play alone with **SINGLE PLAYER**, or [online](#online) with up to 7 friends.
+Orders show up on the right. Build each pizza at the stations, starting with the **dough**, bake it, and deliver it before the order's timer runs out.
 
 <div align="center">
 <img src="docs/art/flow.gif" alt="Dough, then sauce, then toppings, then oven, then delivery" width="820">
 </div>
 
-- Always start with **dough**, then add the ingredients the order asks for.
-- The oven takes 5 seconds. When the pizza is ready, a bell rings and a <img src="docs/art/icon-pizza.png" alt="pizza" width="20">**!** pops up over the oven. Pick it up quickly: once the burn bar passes the halfway mark it turns into a blinking <img src="docs/art/icon-fire.png" alt="fire" width="20">**!**, and then **it burns**. Burnt pizzas go in the <img src="docs/art/icon-trash.png" alt="trash can" width="20"> trash.
+- The oven takes 5 seconds. A bell and a <img src="docs/art/icon-pizza.png" alt="pizza" width="20">**!** tell you the pizza is ready, and a blinking <img src="docs/art/icon-fire.png" alt="fire" width="20">**!** means it's about to **burn**. Burnt pizzas go in the <img src="docs/art/icon-trash.png" alt="trash can" width="20"> trash.
 - Deliver orders back to back to build a **combo** for bonus points.
-- The first time you play, a short **tutorial** points at each station until you deliver your first pizza. In solo games the clock waits for you. Press <kbd>T</kbd> to skip it.
-- There are **5 levels**. Each one has a longer shift, a higher star goal, new pizzas on the menu and more animatronics in the way.
+- The first time you play, a short **tutorial** guides you until you deliver your first pizza. In solo games the clock waits for you.
 
 <h2 id="animatronics" align="center"><img src="docs/art/title-animatronics.png" alt="Animatronics" width="820"></h2>
-
-You're not alone on the night shift. These animatronics wander the kitchen and get in your way:
 
 <table align="center">
   <tr>
@@ -41,16 +37,11 @@ You're not alone on the night shift. These animatronics wander the kitchen and g
     <td align="center">A jack-in-the-box that parks<br>in front of a station and<br><b>locks</b> it for a few seconds.</td>
     <td align="center">Flashes a warning lane,<br>then dashes across.<br>Get hit and you <b>drop</b> the pizza.</td>
   </tr>
-  <tr>
-    <td align="center">Levels 1–5</td>
-    <td align="center">Levels 2–5 (two in level 5)</td>
-    <td align="center">Levels 3–5 (two in level 5)</td>
-  </tr>
 </table>
 
 Every bump also **costs points**: −30 the first time, and if you bump into one again within 10 seconds it costs −60, then −90.
 
-From level 4 on, the **power goes out** every now and then. The lights flicker, the kitchen goes dark, and each Freddy only sees a circle of light around them... and the animatronics' glowing eyes. The music stops too, and something starts playing the *Toreador March*.
+From level 4 on, the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. The music stops too, and something starts playing the *Toreador March*.
 
 <div align="center">
 <img src="docs/screenshots/blackout.png" alt="The kitchen during a blackout: a circle of light around Freddy and glowing eyes in the dark" width="49%">
@@ -59,7 +50,7 @@ From level 4 on, the **power goes out** every now and then. The lights flicker, 
 
 <h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
 
-Every level lasts until the clock hits zero, so the more pizzas you deliver, the better you score. The goals go up with each level:
+There are **5 levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
 
 <table align="center">
   <tr>
@@ -77,34 +68,14 @@ Every level lasts until the clock hits zero, so the more pizzas you deliver, the
   <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">18</td><td align="center">21</td><td align="center">24</td><td>Two Caixinhas, two Turbos</td></tr>
 </table>
 
-You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi. The top bar shows how many pizzas you still need for the next star, and online the goals grow with the size of the team.
+You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
 
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
 
-Run the same kitchen with your friends, each one on their own device. Everyone plays as a Freddy wearing a top hat in their own color, with their name above their head.
+Run the same kitchen with your friends, each one on their own device and with their own hat color.
 
-<table align="center">
-  <tr>
-    <th><img src="docs/art/icon-players.png" alt="" width="20"> Create a room</th>
-    <th><img src="docs/art/icon-door.png" alt="" width="20"> Join a room</th>
-  </tr>
-  <tr>
-    <td>
-      1. Pick <b>CREATE ROOM</b><br>
-      2. Type your name<br>
-      3. Share the <b>room ID</b> or the invite link<br>
-      4. Press <b>START</b> when everyone is in
-    </td>
-    <td>
-      1. Pick <b>JOIN ROOM</b><br>
-      2. Type the <b>room ID</b><br>
-      3. Type your name<br>
-      4. Wait for the host to start
-    </td>
-  </tr>
-</table>
-
-Opening an invite link skips step 2: the room ID is already filled in.
+- <img src="docs/art/icon-players.png" alt="" width="20"> **Create a room:** pick **CREATE ROOM**, type your name and share the room ID or the invite link. Press **START** when everyone is in.
+- <img src="docs/art/icon-door.png" alt="" width="20"> **Join a room:** open the invite link, or pick **JOIN ROOM** and type the ID. Then type your name and wait for the host.
 
 <div align="center">
 <img src="docs/screenshots/online-lobby.png" alt="Online room with four players, each with a different hat color" width="49%">
@@ -112,17 +83,14 @@ Opening an invite link skips step 2: the room ID is already filled in.
 </div>
 
 - Up to **8 players** on computers. If anyone joins from a phone, the room is capped at **2**.
-- From 3 players on, a third oven opens up, and orders come in faster.
-- Everyone who worked on a pizza (dough, toppings, oven or delivery) splits its points. At the end of each level you see the **top 3 players**, and after level 5 the **full room ranking**.
-- Each player sees the game in their own language, even in the same room.
-- The match runs in the host's browser, so the host needs to keep the game tab open. If the host leaves, the room closes.
-- Online games don't pause. <kbd>Esc</kbd> opens the room menu while the kitchen keeps going.
-
-Players connect straight to each other's browsers (WebRTC through [PeerJS](https://peerjs.com)). The free PeerJS cloud server only introduces the browsers to each other, so there is no game server to host or pay for.
+- Bigger teams get orders faster and higher star goals. From 3 players on, a third oven opens up.
+- Everyone who worked on a pizza splits its points. Each level ends with the **top 3 players**, and level 5 with the **full room ranking**.
+- Each player sees the game in their own language.
+- The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
 
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
 
-Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. The top 10 is the same on every device. There is one board for solo runs and one for online games, where each player enters with the points they made.
+Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is one top 10 for solo runs and one for online games, where each player enters with the points they made.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">
@@ -130,7 +98,7 @@ Before every game you type a **name of up to 4 characters**, like on an arcade c
 </div>
 
 - Retrying a level after a game over continues the same run, so it updates its row instead of adding a new one.
-- Playing offline? The score waits in the browser and is sent the next time the game opens. Until the server answers, the ranking screen shows the games from that device.
+- Playing offline? The score is sent the next time the game opens.
 
 <h2 id="controls" align="center"><img src="docs/art/title-controls.png" alt="Controls" width="820"></h2>
 
@@ -170,16 +138,11 @@ Before every game you type a **name of up to 4 characters**, like on an arcade c
     <td>—</td>
     <td><b>+</b> and <b>−</b> buttons on the left edge</td>
   </tr>
-  <tr>
-    <td><b>Names and room IDs</b></td>
-    <td>Type the letters, <kbd>Tab</kbd> to switch fields</td>
-    <td>Tap to open the keyboard, or use the arrows</td>
-  </tr>
 </table>
 
 On phones, play in landscape. Solo games pause themselves if you rotate to portrait or switch tabs.
 
-The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the music and effects volume, the language and the CRT screen effect, and brings the tutorial back. The game starts in Portuguese if the browser is in Portuguese, and in English otherwise. The CRT effect starts on for computers and off for phones.
+The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language and the CRT screen effect, and brings the tutorial back.
 
 <h2 id="recipes" align="center"><img src="docs/art/title-recipes.png" alt="Recipes" width="820"></h2>
 
@@ -214,33 +177,28 @@ npm install
 npm run dev
 ```
 
-Then open the URL Vite prints (usually `http://localhost:5173`). To try the online mode alone, open it in two tabs: create a room in one and join it from the other.
-
-Other scripts:
-
-- `npm run build` builds the production version into `dist/`
-- `npm run preview` serves that build locally
-
-> [!NOTE]
-> Opening `index.html` directly in the browser won't work. The game imports its libraries from `node_modules`, so it needs Vite to run.
+Then open the URL Vite prints (usually `http://localhost:5173`). To try the online mode alone, open it in two tabs. `npm run build` creates the production version in `dist/`.
 
 ### Turning on the world ranking
 
-The scores live in a Redis database, outside the site, so a new deploy doesn't erase them. It only has to be connected once:
+The scores live in a Redis database that has to be connected once:
 
 1. In the project on Vercel, open **Storage** and create an **Upstash for Redis** database (the free plan is enough).
 2. Connect it to the project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` environment variables by itself.
 3. Redeploy.
 
-Without a database the game still works, and the ranking screen shows only the games from that device. The same happens with `npm run dev`, which doesn't run the `/api` function. To run the function locally, use [`vercel dev`](https://vercel.com/docs/cli/dev).
+Without a database, or with `npm run dev` (which doesn't run the `/api` function), the ranking shows only the games from that device. To run the function locally, use [`vercel dev`](https://vercel.com/docs/cli/dev).
 
 <h2 id="tech" align="center"><img src="docs/art/title-tech.png" alt="Tech stack" width="820"></h2>
 
 - **[Kaplay](https://kaplayjs.com)**: game engine (scenes, input, drawing, audio)
-- **[PeerJS](https://peerjs.com)**: online rooms, with WebRTC between the players' browsers
+- **[PeerJS](https://peerjs.com)**: online rooms. The browsers connect straight to each other (WebRTC), so there is no game server
 - **[Vite](https://vite.dev)**: dev server and build
 - **[Vercel](https://vercel.com)**: hosting, plus one function for the ranking
 - **[Upstash Redis](https://upstash.com)**: ranking database
+
+<details>
+<summary><b>Project structure</b></summary>
 
 ```text
 main.js              starts the game
@@ -271,13 +229,13 @@ src/
 └── scenes/          menu, lobby, game, results and ranking screens
 ```
 
-The game is drawn at 500×250 and scaled up, so every pixel has the same size. All of the art, the font, the music and the sound effects are generated in code when the page opens, so there are no images or fonts to load. The only recording is the honk of Freddy's nose. The pictures on this page are made from the same sprites.
+</details>
+
+The game is drawn at 500×250 and scaled up. All of the art, the font, the music and the sound effects are generated in code when the page opens. The only recording is the honk of Freddy's nose.
 
 <h2 id="license" align="center"><img src="docs/art/title-license.png" alt="License" width="820"></h2>
 
-This is a fan project made for learning and indie game development practice.
-It is not affiliated with *Overcooked* or *Five Nights at Freddy's*.
-Freddy and the honk of his nose come from *Five Nights at Freddy's*, by Scott Cawthon.
+A fan project made for learning, not affiliated with *Overcooked* or *Five Nights at Freddy's*. Freddy and the honk of his nose come from *Five Nights at Freddy's*, by Scott Cawthon.
 
 <div align="center">
 
