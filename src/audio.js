@@ -7,6 +7,10 @@ import { TRACKS, frequency, parseChannel } from "./music.js";
 // é o nariz do Freddy, que é o som do jogo original.
 const ctx = k.audioCtx;
 
+// No iPhone, a chave de silencioso cala o som de jogos na web. Como "playback"
+// (o tipo dos vídeos), ele toca mesmo assim. Só existe no Safari do iOS 17 em diante.
+if (navigator.audioSession) navigator.audioSession.type = "playback";
+
 const master = ctx.createGain();
 const musicBus = ctx.createGain();
 const sfxBus = ctx.createGain();
@@ -275,7 +279,8 @@ export function setMusicSpeed(value) {
 }
 
 // O navegador só libera áudio depois de uma interação, então tentamos de novo a cada gesto
+// (no iPhone, trocar de aba ou bloquear a tela deixa o som "interrupted", e não "suspended")
 const unlock = () => {
-  if (ctx.state === "suspended" && !document.hidden) ctx.resume();
+  if (ctx.state !== "running" && !document.hidden) ctx.resume().catch(() => {});
 };
 ["click", "touchend", "keydown"].forEach((event) => window.addEventListener(event, unlock));
