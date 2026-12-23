@@ -235,7 +235,7 @@ The game is drawn at 500×250 and scaled up. All of the art, the font, the music
 
 <h2 id="license" align="center"><img src="docs/art/title-license.png" alt="License" width="820"></h2>
 
-A fan project made for learning, not affiliated with *Overcooked* or *Five Nights at Freddy's*. Freddy and the honk of his nose come from *Five Nights at Freddy's*, by Scott Cawthon.
+A fan project made for learning, not affiliated with *Overcooked* or *Five Nights at Freddy's*.
 
 <div align="center">
 
