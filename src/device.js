@@ -6,6 +6,10 @@ export const isMobile =
   (navigator.maxTouchPoints > 0 &&
     window.matchMedia("(pointer: coarse)").matches);
 
+// O index.html usa essa classe para escolher entre o layout de celular e o de
+// computador (a largura da tela enganava: celular deitado passa de 768 px)
+document.documentElement.classList.toggle("mobile", isMobile);
+
 let portrait = false;
 // A cena de jogo registra o que fazer quando a aba some ou o celular fica em pé
 let focusHandlers = null;
@@ -44,7 +48,7 @@ export function setMobileControlsVisible(visible) {
   mobileControls.classList.toggle("active", isMobile && visible);
 }
 
-// Tocar duas vezes rápido (no ⚡, por exemplo) ampliava a página no Safari e não tinha como voltar.
+// Tocar duas vezes rápido (no botão de ação, por exemplo) ampliava a página no Safari e não tinha como voltar.
 // O canvas já bloqueia isso; aqui bloqueia no resto da página. Os botões usam pointer events, que continuam chegando.
 document.addEventListener("touchstart", (e) => e.preventDefault(), {
   passive: false,

@@ -5,6 +5,7 @@ import {
   NAME_CHARS,
   NAME_LENGTH,
 } from "./config.js";
+import { t } from "./i18n.js";
 
 // ==================== SALAS ONLINE (PeerJS) ====================
 // Quem cria a sala é o "host": o jogo roda no navegador dele e os outros se
@@ -15,7 +16,7 @@ import {
 // misturar com outros apps que usam o mesmo servidor.
 const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
 // Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
-const PROTOCOL = 1;
+const PROTOCOL = 2;
 
 // Sem I e O para não confundir com 1 e 0
 export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -59,18 +60,18 @@ function cleanName(name = "") {
 function friendlyError(err) {
   switch (err?.type) {
     case "peer-unavailable":
-      return "Sala não encontrada. Confere o código?";
+      return t("Sala não encontrada. Confere o código?");
     case "browser-incompatible":
-      return "Esse navegador não suporta o modo online.";
+      return t("Esse navegador não suporta o modo online.");
     case "network":
     case "server-error":
     case "socket-error":
     case "socket-closed":
-      return "Sem conexão com o servidor de salas. Verifica a internet.";
+      return t("Sem conexão com o servidor de salas. Verifica a internet.");
     case "unavailable-id":
-      return "Não deu pra criar a sala. Tenta de novo.";
+      return t("Não deu pra criar a sala. Tenta de novo.");
     default:
-      return "A conexão falhou. Tenta de novo.";
+      return t("A conexão falhou. Tenta de novo.");
   }
 }
 
@@ -186,6 +187,7 @@ function startHost(peer, code, { name, mobile }) {
     publishPlayers();
   }
 
+  // O motivo vai sem traduzir: quem recebe mostra no próprio idioma
   function refuse(conn, reason) {
     conn.send({ t: "reject", reason });
     setTimeout(() => conn.close(), 400);
@@ -207,7 +209,7 @@ function startHost(peer, code, { name, mobile }) {
         conn,
         s.capacity === MAX_PLAYERS_MOBILE
           ? "Sala cheia: tem gente no celular, então o limite é 2."
-          : `Sala cheia (${MAX_PLAYERS} jogadores).`,
+          : "Sala cheia ({max} jogadores).",
       );
     }
 
@@ -289,7 +291,7 @@ export function joinRoom(code, { name, mobile }) {
     }
 
     const timer = setTimeout(
-      () => fail("A sala não respondeu. Confere o código e tenta de novo."),
+      () => fail(t("A sala não respondeu. Confere o código e tenta de novo.")),
       CONNECT_TIMEOUT,
     );
 
@@ -331,13 +333,13 @@ export function joinRoom(code, { name, mobile }) {
             session = startClient(attemptPeer, conn, code, msg);
             resolve(session);
           } else if (msg.t === "reject") {
-            fail(msg.reason);
+            fail(t(msg.reason, { max: MAX_PLAYERS }));
           }
         });
 
         const lost = () => {
-          if (session) session.lost("O host encerrou a sala.");
-          else fail("A sala fechou a conexão.");
+          if (session) session.lost(t("O host encerrou a sala."));
+          else fail(t("A sala fechou a conexão."));
         };
         conn.on("close", lost);
         conn.on("error", lost);
@@ -382,7 +384,7 @@ function startClient(peer, conn, code, welcome) {
 
   s.heartbeat = setInterval(() => {
     if (Date.now() - lastSeen > HEARTBEAT_TIMEOUT) {
-      s.lost("Perdemos a conexão com a sala.");
+      s.lost(t("Perdemos a conexão com a sala."));
     } else {
       s.send({ t: "ping" });
     }

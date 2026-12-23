@@ -1,47 +1,32 @@
 import { k } from "./engine.js";
+import { settings, onSettingChange, VOLUME_MAX } from "./settings.js";
+import { TRACKS, frequency, parseChannel } from "./music.js";
 
 // ==================== AUDIO ====================
-k.loadMusic("bgm", "/audio/musica-de-fundo.mp3");
-k.loadSound("start", "/audio/botao-iniciar.mp3");
-k.loadSound("interaction", "/audio/interacao-item-forno.mp3");
-k.loadSound("error", "/audio/erro-receita.mp3");
-k.loadSound("levelComplete", "/audio/level-complete.wav");
-k.loadSound("victory", "/audio/kids-cheering.mp3");
+// Música e efeitos são gerados na hora, como num console antigo. A única gravação
+// é o nariz do Freddy, que é o som do jogo original.
+const ctx = k.audioCtx;
+
+const master = ctx.createGain();
+const musicBus = ctx.createGain();
+const sfxBus = ctx.createGain();
+// Segura o volume quando muitos efeitos tocam juntos
+const limiter = ctx.createDynamicsCompressor();
+musicBus.connect(master);
+sfxBus.connect(master);
+master.connect(limiter).connect(ctx.destination);
 
 let muted = k.getData("muted", false);
-let music = null;
-
 export const isMuted = () => muted;
 
-export function playSfx(name) {
-  if (name === "beep") {
-    playBeep();
-    return;
-  }
-  if (name === "powerdown") {
-    playPowerDown();
-    return;
-  }
-  k.play(name, { volume: 0.8 });
-}
-
-// O navegador só libera áudio depois de uma interação, então tentamos de novo a cada gesto
-export function startMusic() {
-  k.audioCtx.resume();
-  if (!music) {
-    music = k.play("bgm", { loop: true, volume: 0.35 });
-  } else if (music.paused) {
-    music.paused = false;
-  }
-}
-
-window.addEventListener("click", startMusic);
-window.addEventListener("touchend", startMusic);
-window.addEventListener("keydown", startMusic);
-
 function applyVolume() {
-  k.setVolume(muted ? 0 : 1);
+  const curve = (v) => (v / VOLUME_MAX) ** 1.6;
+  master.gain.value = muted ? 0 : 0.9;
+  musicBus.gain.value = curve(settings.music);
+  sfxBus.gain.value = curve(settings.sfx);
 }
+applyVolume();
+onSettingChange(applyVolume);
 
 export function toggleMute() {
   muted = !muted;
@@ -49,89 +34,248 @@ export function toggleMute() {
   applyVolume();
 }
 
-applyVolume();
+// ==================== SINTETIZADOR ====================
+// Onda de pulso fina (25%), o som mais "videogame antigo" que existe
+const pulseWave = (() => {
+  const size = 32;
+  const real = new Float32Array(size);
+  const imag = new Float32Array(size);
+  for (let n = 1; n < size; n++) {
+    imag[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25);
+  }
+  return ctx.createPeriodicWave(real, imag);
+})();
+
+const noiseBuffer = (() => {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  // Segura cada valor por algumas amostras: chiado grosso, de 8 bits
+  let value = 0;
+  for (let i = 0; i < samples.length; i++) {
+    if (i % 4 === 0) value = Math.random() * 2 - 1;
+    samples[i] = value;
+  }
+  return buffer;
+})();
+
+function envelope(bus, at, length, gain) {
+  const node = ctx.createGain();
+  node.gain.setValueAtTime(0.0001, at);
+  node.gain.exponentialRampToValueAtTime(gain, at + 0.006);
+  node.gain.setValueAtTime(gain, at + Math.max(0.007, length * 0.55));
+  node.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  node.connect(bus);
+  return node;
+}
+
+// to: frequência final, para sons que sobem ou descem
+function tone(bus, { at, freq, to, length, gain, wave = "square" }) {
+  const osc = ctx.createOscillator();
+  if (wave === "pulse") osc.setPeriodicWave(pulseWave);
+  else osc.type = wave;
+  osc.frequency.setValueAtTime(freq, at);
+  if (to) osc.frequency.exponentialRampToValueAtTime(to, at + length);
+  osc.connect(envelope(bus, at, length, gain));
+  osc.start(at);
+  osc.stop(at + length + 0.02);
+  return osc;
+}
+
+function noise(bus, { at, length, gain, highpass = 0 }) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  let out = src;
+  if (highpass) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = highpass;
+    out = src.connect(filter);
+  }
+  out.connect(envelope(bus, at, length, gain));
+  src.start(at, Math.random() * 0.5);
+  src.stop(at + length + 0.02);
+}
+
+// ==================== EFEITOS ====================
+// Notas em sequência: [["C5", 0.08], ...]
+function jingle(at, notes, { wave = "pulse", gain = 0.2 } = {}) {
+  notes.forEach(([note, length]) => {
+    if (note !== ".") tone(sfxBus, { at, freq: frequency(note), length: length * 1.1, gain, wave });
+    at += length;
+  });
+}
+
+let noseSound = null;
+fetch("/audio/freddy-nose.mp3")
+  .then((res) => res.arrayBuffer())
+  .then((data) => ctx.decodeAudioData(data))
+  .then((sound) => (noseSound = sound))
+  // Sem internet para baixar: o nariz só amassa, sem barulho
+  .catch(() => {});
+
+const SFX = {
+  // Botões
+  blip: (at) => tone(sfxBus, { at, freq: 660, length: 0.05, gain: 0.1 }),
+  start: (at) =>
+    jingle(at, [["C5", 0.07], ["E5", 0.07], ["G5", 0.07], ["C6", 0.2]]),
+  // Pegar ingrediente e mexer no forno
+  interaction: (at) => tone(sfxBus, { at, freq: 420, to: 840, length: 0.09, gain: 0.16 }),
+  oven: (at) => {
+    noise(sfxBus, { at, length: 0.25, gain: 0.14, highpass: 900 });
+    tone(sfxBus, { at, freq: 140, to: 300, length: 0.2, gain: 0.18, wave: "triangle" });
+  },
+  ding: (at) => jingle(at, [["E6", 0.08], ["B6", 0.22]], { wave: "triangle", gain: 0.3 }),
+  deliver: (at) => jingle(at, [["B5", 0.07], ["E6", 0.3]], { gain: 0.18 }),
+  error: (at) => {
+    tone(sfxBus, { at, freq: 196, length: 0.13, gain: 0.2 });
+    tone(sfxBus, { at: at + 0.14, freq: 131, length: 0.26, gain: 0.2 });
+  },
+  trash: (at) => {
+    tone(sfxBus, { at, freq: 320, to: 90, length: 0.16, gain: 0.18 });
+    noise(sfxBus, { at: at + 0.1, length: 0.12, gain: 0.16 });
+  },
+  hurt: (at) => {
+    noise(sfxBus, { at, length: 0.22, gain: 0.3 });
+    tone(sfxBus, { at, freq: 280, to: 50, length: 0.3, gain: 0.24 });
+  },
+  star: (at) =>
+    jingle(at, [["G5", 0.06], ["C6", 0.06], ["E6", 0.06], ["G6", 0.24]]),
+  nose: (at) => {
+    if (!noseSound) return;
+    const src = ctx.createBufferSource();
+    const volume = ctx.createGain();
+    src.buffer = noseSound;
+    volume.gain.value = 0.5;
+    src.connect(volume).connect(sfxBus);
+    // Pula o silêncio do começo do arquivo, para apitar na hora do clique
+    src.start(at, 0.07);
+  },
+  tick: (at) => tone(sfxBus, { at, freq: 990, length: 0.04, gain: 0.12 }),
+  // Pizza começando a queimar
+  beep: (at) =>
+    [0, 0.14].forEach((d) => tone(sfxBus, { at: at + d, freq: 1320, length: 0.09, gain: 0.14 })),
+  // Energia caindo antes do apagão
+  powerdown: (at) => {
+    tone(sfxBus, { at, freq: 240, to: 35, length: 1.3, gain: 0.2, wave: "sawtooth" });
+    noise(sfxBus, { at, length: 0.3, gain: 0.08, highpass: 2000 });
+  },
+  levelComplete: (at) =>
+    jingle(at, [
+      ["C5", 0.1], ["E5", 0.1], ["G5", 0.1], ["C6", 0.2],
+      ["A5", 0.1], ["C6", 0.1], ["E6", 0.45],
+    ]),
+  victory: (at) =>
+    jingle(at, [
+      ["G5", 0.12], ["G5", 0.12], ["G5", 0.12], ["C6", 0.36], ["G5", 0.24], ["A5", 0.12],
+      ["A5", 0.12], ["A5", 0.12], ["D6", 0.36], ["B5", 0.24], ["C6", 0.12], ["E6", 0.12],
+      ["G6", 0.7],
+    ]),
+};
+
+export function playSfx(name) {
+  if (muted) return;
+  SFX[name]?.(ctx.currentTime + 0.005);
+}
 
 // Grito sintetizado do jumpscare
 export function playScreech(duration = 1.3) {
   if (muted) return;
-
-  const ctx = k.audioCtx;
-  const now = ctx.currentTime;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.35, now + 0.03);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  gain.connect(ctx.destination);
-
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(900, now);
-  osc.frequency.exponentialRampToValueAtTime(160, now + duration);
-
+  const at = ctx.currentTime + 0.005;
+  const osc = tone(sfxBus, {
+    at, freq: 900, to: 160, length: duration, gain: 0.4, wave: "sawtooth",
+  });
   const wobble = ctx.createOscillator();
+  const depth = ctx.createGain();
   wobble.frequency.value = 38;
-  const wobbleGain = ctx.createGain();
-  wobbleGain.gain.value = 260;
-  wobble.connect(wobbleGain).connect(osc.frequency);
+  depth.gain.value = 260;
+  wobble.connect(depth).connect(osc.frequency);
+  wobble.start(at);
+  wobble.stop(at + duration);
+  noise(sfxBus, { at, length: duration, gain: 0.22 });
+}
 
-  const noise = ctx.createBufferSource();
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  noise.buffer = buffer;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.value = 0.4;
+// ==================== TOCADOR DE MÚSICA ====================
+const LOOKAHEAD = 0.25;
+const parsed = Object.fromEntries(
+  Object.entries(TRACKS).map(([name, track]) => {
+    const channels = track.channels.map((c) => ({ ...c, ...parseChannel(c) }));
+    return [name, { ...track, channels, total: Math.max(...channels.map((c) => c.total)) }];
+  }),
+);
 
-  osc.connect(gain);
-  noise.connect(noiseGain).connect(gain);
-  [osc, wobble, noise].forEach((node) => {
-    node.start(now);
-    node.stop(now + duration);
+let track = null;
+let trackName = "";
+let trackBus = null;
+let speed = 1;
+let step = 0;
+let nextStepAt = 0;
+
+const DRUMS = {
+  k: (bus, at, gain) =>
+    tone(bus, { at, freq: 150, to: 45, length: 0.12, gain: gain * 2.2, wave: "triangle" }),
+  s: (bus, at, gain) => noise(bus, { at, length: 0.12, gain, highpass: 700 }),
+  h: (bus, at, gain) => noise(bus, { at, length: 0.04, gain: gain * 0.5, highpass: 5000 }),
+};
+
+function scheduleStep(at, stepLength) {
+  track.channels.forEach(({ notes, total, wave, gain }) => {
+    const local = step % total;
+    const hit = notes.find((n) => n.step === local);
+    if (!hit) return;
+    if (wave === "noise") {
+      DRUMS[hit.note](trackBus, at, gain);
+      return;
+    }
+    tone(trackBus, {
+      at,
+      freq: frequency(hit.note),
+      length: hit.length * stepLength * 0.95,
+      gain,
+      wave,
+    });
   });
 }
 
-// Bipe duplo de alerta (pizza começando a queimar)
-export function playBeep() {
-  if (muted) return;
-
-  const ctx = k.audioCtx;
+function pump() {
+  // Parado até o primeiro toque na tela: o navegador ainda não liberou o som
+  if (!track || ctx.state !== "running") return;
   const now = ctx.currentTime;
-  [0, 0.14].forEach((offset) => {
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now + offset);
-    gain.gain.exponentialRampToValueAtTime(0.12, now + offset + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.09);
-    gain.connect(ctx.destination);
+  // Ficou para trás (aba escondida, travada): recomeça daqui, sem atropelar notas
+  if (nextStepAt < now) nextStepAt = now + 0.05;
+  while (nextStepAt < now + LOOKAHEAD) {
+    const stepLength = 60 / (track.bpm * speed) / 4;
+    scheduleStep(nextStepAt, stepLength);
+    nextStepAt += stepLength;
+    step = (step + 1) % track.total;
+  }
+}
+setInterval(pump, 60);
 
-    const osc = ctx.createOscillator();
-    osc.type = "square";
-    osc.frequency.value = 1320;
-    osc.connect(gain);
-    osc.start(now + offset);
-    osc.stop(now + offset + 0.1);
-  });
+// Pedir a trilha que já está tocando não recomeça ela; null para a música
+export function playMusic(name) {
+  speed = 1;
+  if (name === trackName) return;
+  trackName = name;
+  track = name ? parsed[name] : null;
+  step = 0;
+  nextStepAt = 0;
+  // Cala as notas já agendadas da trilha anterior
+  if (trackBus) {
+    const old = trackBus;
+    old.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    setTimeout(() => old.disconnect(), 400);
+  }
+  trackBus = ctx.createGain();
+  trackBus.connect(musicBus);
 }
 
-// Energia caindo antes do apagão
-export function playPowerDown() {
-  if (muted) return;
-
-  const ctx = k.audioCtx;
-  const now = ctx.currentTime;
-  const duration = 1.3;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.05);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  gain.connect(ctx.destination);
-
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(240, now);
-  osc.frequency.exponentialRampToValueAtTime(35, now + duration);
-  osc.connect(gain);
-  osc.start(now);
-  osc.stop(now + duration);
+export function setMusicSpeed(value) {
+  speed = value;
 }
+
+// O navegador só libera áudio depois de uma interação, então tentamos de novo a cada gesto
+const unlock = () => {
+  if (ctx.state === "suspended" && !document.hidden) ctx.resume();
+};
+["click", "touchend", "keydown"].forEach((event) => window.addEventListener(event, unlock));

@@ -1,27 +1,33 @@
-import { k, ORANGE, RED, YELLOW, GRAY } from "../engine.js";
+import { k, C, PX, ORANGE, RED, YELLOW, GRAY, drawText, drawSpriteAt, frameAt } from "../engine.js";
 import {
   GAME_WIDTH,
   NAME_CHARS,
   NAME_LENGTH,
 } from "../config.js";
 import { isMobile } from "../device.js";
-import { playSfx, startMusic } from "../audio.js";
-import { drawFreddy } from "../draw.js";
+import { playSfx, playMusic } from "../audio.js";
+import { ICON } from "../icons.js";
+import { t } from "../i18n.js";
+import { STAGE, LIDS, NOSE } from "../sprites.js";
+import { setSetting } from "../settings.js";
 import {
   addBackdrop,
   addLightFlicker,
   addPanel,
   addLabel,
   addButton,
+  addCornerButton,
   addCodeInput,
   createInputGroup,
+  openOptions,
+  closeModal,
+  isModalOpen,
 } from "../ui.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
-const DIM_BUTTON = k.rgb(90, 84, 120);
 
 // Link de convite: ?sala=ABCDE já abre a tela de entrar com o código
 let inviteCode = normalizeCode(
@@ -34,7 +40,6 @@ if (inviteCode) {
 // Jogar sozinho e criar sala passam pela tela do nome (vai pro ranking e pra
 // cima do Freddy); entrar na sala pede o nome junto com o ID.
 function goTo(next, args = {}) {
-  startMusic();
   if (next === "join") k.go("join", args);
   else k.go("name", { next });
 }
@@ -52,8 +57,9 @@ function continueTo(next) {
 
 export function registerMenuScenes() {
   // ==================== MENU SCENE ====================
-  k.scene("menu", ({ notice = "" } = {}) => {
+  k.scene("menu", ({ notice = "", options = false } = {}) => {
     enterScene({ inGame: false });
+    playMusic("menu");
 
     if (inviteCode) {
       const code = inviteCode;
@@ -62,84 +68,138 @@ export function registerMenuScenes() {
       return;
     }
 
-    addBackdrop({ dim: 0.45 });
+    addBackdrop("spotlight");
     addLightFlicker();
+    addFreddy();
 
-    // Freddy grandão balançando
+    // Letreiro; de vez em quando falha, como neon velho
+    const TX = 680;
     k.add([
-      k.pos(200, 300),
-      k.scale(4.2),
-      k.z(5),
+      k.z(11),
       {
         draw() {
-          drawFreddy({ bob: Math.sin(k.time() * 2) * 1.5 });
+          const color = k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
+          drawText({ text: "FNAF", pos: k.vec2(TX, 100), scale: 4, color, outline: true });
+          drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 160), scale: 3, color, outline: true });
         },
       },
     ]);
 
-    addLabel("FNAF PIZZA KITCHEN", k.vec2(620, 60), { size: 46, color: ORANGE });
-    addLabel("🍕 Estilo Overcooked! 🐻", k.vec2(620, 102), { size: 22 });
-
-    addPanel(500, 124, k.vec2(620, 184));
-    const instructions = [
-      isMobile
-        ? "🕹️ Joystick - Mover  ·  ⚡ - Usar estação"
-        : "WASD / Setas - Mover  ·  ESPAÇO - Usar estação",
-      "Massa → molho → recheio → forno → entrega",
-      "5 níveis: mais tempo, pizzas novas e metas maiores ⭐",
-      "Desvie dos animatrônicos! 🤖",
-    ];
-    instructions.forEach((line, i) => {
-      addLabel(line, k.vec2(620, 145 + i * 26), { size: 16 });
-    });
-
     const goOnce = makeGoOnce();
     let busy = false;
     const action = (next) => () => {
-      if (busy) return;
+      if (busy || isModalOpen()) return;
       busy = true;
       if (next === "ranking") goOnce("ranking");
       else goTo(next);
     };
 
-    addButton("JOGAR SOZINHO", k.vec2(620, 290), action("solo"), {
-      width: 320,
-      height: 54,
-      size: 26,
+    addButton(t("JOGAR SOZINHO"), k.vec2(TX, 254), action("solo"), {
+      width: 424,
+      height: 64,
+      scale: 2,
     });
-    addButton("CRIAR SALA", k.vec2(510, 354), action("create"), {
-      width: 210,
-      height: 48,
-      size: 20,
-      color: k.rgb(214, 128, 20),
+    addButton(t("CRIAR SALA"), k.vec2(TX - 108, 328), action("create"), {
+      width: 208,
+      height: 52,
+      tone: "orange",
     });
-    addButton("ENTRAR NA SALA", k.vec2(730, 354), action("join"), {
-      width: 210,
-      height: 48,
-      size: 20,
-      color: k.rgb(52, 120, 196),
+    addButton(t("ENTRAR NA SALA"), k.vec2(TX + 108, 328), action("join"), {
+      width: 208,
+      height: 52,
+      tone: "blue",
     });
-
-    addButton("🏆 RANKING", k.vec2(620, 412), action("ranking"), {
-      width: 210,
-      height: 42,
-      size: 18,
-      color: DIM_BUTTON,
+    addButton(`${ICON.trophy} RANKING`, k.vec2(TX, 394), action("ranking"), {
+      width: 208,
+      height: 44,
+      tone: "dim",
     });
+    addCornerButton(ICON.gear, 1, showOptions);
+    if (options) showOptions();
 
     if (notice) {
-      const label = addLabel(notice, k.vec2(620, 465), { size: 16, color: RED });
+      const label = addLabel(notice, k.vec2(TX, 448), { color: RED, outline: true });
       k.wait(6, () => label.destroy());
-    } else if (!isMobile) {
-      addLabel("ESPAÇO - Jogar sozinho", k.vec2(620, 465), {
-        size: 15,
-        color: GRAY,
-      });
     }
 
     k.onKeyPress("space", action("solo"));
     k.onKeyPress("enter", action("solo"));
+    k.onKeyPress("escape", closeModal);
   });
+
+  function showOptions() {
+    openOptions({
+      // Remonta a tela no outro idioma, com as opções ainda abertas
+      onLanguage: () => k.go("menu", { options: true }),
+      extra: [{
+        label: `${ICON.warn}  Tutorial`,
+        button: t("VER DE NOVO"),
+        onPress: () => {
+          setSetting("tutorialDone", false);
+          return t("LIGADO");
+        },
+      }],
+    });
+  }
+
+  // Freddy de corpo inteiro: respira, pisca e acompanha o mouse com os olhos.
+  // De vez em quando, por um instante, o olhar muda...
+  // Apertar o nariz dele apita, como o do pôster no jogo original.
+  function addFreddy() {
+    const left = 106;
+    const top = 38;
+    const look = k.vec2(0);
+    let squeeze = 0;
+
+    const nose = k.add([
+      k.rect(NOSE.width * PX, NOSE.height * PX),
+      k.pos(left + NOSE.x * PX, top + NOSE.y * PX),
+      k.opacity(0),
+      k.area(),
+    ]);
+    nose.onHover(() => !isModalOpen() && k.setCursor("pointer"));
+    nose.onHoverEnd(() => k.setCursor("default"));
+    nose.onClick(() => {
+      if (isModalOpen()) return;
+      squeeze = 0.2;
+      playSfx("nose");
+    });
+
+    k.add([
+      k.z(5),
+      {
+        update() {
+          squeeze = Math.max(0, squeeze - k.dt());
+          const target = k.mousePos().sub(left + 130, top + 124).scale(1 / 60);
+          target.x = k.clamp(target.x, -4, 4);
+          target.y = k.clamp(target.y, -2, 3);
+          const ease = Math.min(1, k.dt() * 10);
+          look.x += (target.x - look.x) * ease;
+          look.y += (target.y - look.y) * ease;
+        },
+        draw() {
+          const breath = frameAt(1.6, 2) * PX;
+          const headY = top + breath;
+          drawSpriteAt("stage-body", left, top);
+          drawSpriteAt("stage-face", left, headY);
+          if (squeeze > 0) drawSpriteAt("stage-nose", left + NOSE.x * PX, headY + NOSE.y * PX);
+
+          const time = k.time();
+          const blink = squeeze > 0 || time % 4.3 > 4.15;
+          const lids = blink ? 1 : time % 13 > 12.75 ? 2 : 0;
+          STAGE.eyes.forEach(([x, y]) => {
+            drawSpriteAt(
+              "stage-iris",
+              left + (x + 5 + Math.round(look.x)) * PX,
+              headY + (y + 4 + Math.round(look.y)) * PX,
+            );
+          });
+          drawSpriteAt("stage-lids", left + LIDS.x * PX, headY + LIDS.y * PX, { frame: lids });
+          drawSpriteAt("stage-mic", left, headY);
+        },
+      },
+    ]);
+  }
 
   // ==================== NAME SCENE ====================
   // Antes de jogar sozinho ou criar sala: nome de até 4 letras/números,
@@ -159,17 +219,17 @@ export function registerMenuScenes() {
 
   k.scene("name", ({ next = "solo" } = {}) => {
     enterScene({ inGame: false });
-    addBackdrop({ dim: 0.55 });
+    addBackdrop();
     addPanel(560, 410, k.vec2(CX, 250));
 
     const screen = NAME_SCREENS[next] ?? NAME_SCREENS.solo;
-    addLabel(screen.title, k.vec2(CX, 80), { size: 34, color: ORANGE });
-    addLabel(screen.subtitle, k.vec2(CX, 116), { size: 16, color: GRAY });
-    const error = addLabel("", k.vec2(CX, 338), { size: 16, color: RED });
+    addLabel(t(screen.title), k.vec2(CX, 80), { scale: 2, color: ORANGE });
+    addLabel(t(screen.subtitle), k.vec2(CX, 116), { color: GRAY });
+    const error = addLabel("", k.vec2(CX, 338), { color: RED });
     const back = () => k.go("menu");
     const confirm = (value) => {
       if (!value) {
-        error.text = "Escolhe pelo menos 1 letra";
+        error.text = t("Escolhe pelo menos 1 letra");
         return;
       }
       setPlayerName(value);
@@ -182,7 +242,7 @@ export function registerMenuScenes() {
       charset: NAME_CHARS,
       initial: getPlayerName(),
       pos: k.vec2(CX, 240),
-      label: "SEU NOME",
+      label: t("SEU NOME"),
       onSubmit: confirm,
       onCancel: back,
       onChange: () => (error.text = ""),
@@ -190,38 +250,37 @@ export function registerMenuScenes() {
     // Com nome salvo, é só confirmar ou começar a digitar por cima
     input.focus(true);
 
-    addButton("VOLTAR", k.vec2(CX - 115, 390), back, {
+    addButton(t("VOLTAR"), k.vec2(CX - 115, 390), back, {
       width: 200,
-      color: DIM_BUTTON,
+      tone: "dim",
     });
     addButton(
-      screen.confirm,
+      t(screen.confirm),
       k.vec2(CX + 115, 390),
       () => confirm(input.value()),
       { width: 200 },
     );
     addLabel(
       isMobile
-        ? "Toque na tela pra abrir o teclado, ou use ▲▼"
-        : "Digite no teclado  ·  ENTER - Confirmar  ·  ESC - Voltar",
+        ? t("Toque na tela pra abrir o teclado, ou use as setas")
+        : t("ENTER: confirmar · ESC: voltar"),
       k.vec2(CX, 432),
-      { size: 14, color: GRAY },
+      { color: GRAY },
     );
   });
 
   // ==================== JOIN SCENE (ID da sala + nome) ====================
   k.scene("join", ({ code = "" } = {}) => {
     enterScene({ inGame: false });
-    addBackdrop({ dim: 0.55 });
+    addBackdrop();
     addPanel(760, 430, k.vec2(CX, 250));
 
-    addLabel("ENTRAR NA SALA", k.vec2(CX, 66), { size: 34, color: ORANGE });
-    addLabel("Coloque o ID que o host passou e o seu nome", k.vec2(CX, 102), {
-      size: 16,
+    addLabel(t("ENTRAR NA SALA"), k.vec2(CX, 66), { scale: 2, color: ORANGE });
+    addLabel(t("Coloque o ID que o host passou e o seu nome"), k.vec2(CX, 102), {
       color: GRAY,
     });
 
-    const status = addLabel("", k.vec2(CX, 338), { size: 16, color: RED });
+    const status = addLabel("", k.vec2(CX, 338), { color: RED });
     let connecting = false;
     let left = false;
     k.onSceneLeave(() => {
@@ -244,12 +303,12 @@ export function registerMenuScenes() {
       const name = nameInput.value();
       if (roomCode.length < CODE_LENGTH) {
         codeInput.focus();
-        fail(`O ID da sala tem ${CODE_LENGTH} letras`);
+        fail(t("O ID da sala tem {n} letras", { n: CODE_LENGTH }));
         return;
       }
       if (!name) {
         nameInput.focus();
-        fail("Coloca seu nome (até 4 letras)");
+        fail(t("Coloca seu nome (até 4 letras)"));
         return;
       }
 
@@ -257,7 +316,7 @@ export function registerMenuScenes() {
       connecting = true;
       codeInput.setEnabled(false);
       nameInput.setEnabled(false);
-      status.text = "Conectando...";
+      status.text = t("Conectando...");
       status.color = YELLOW;
 
       joinRoom(roomCode, { name, mobile: isMobile })
@@ -280,14 +339,14 @@ export function registerMenuScenes() {
 
     // Lado a lado: primeiro o ID, depois o nome
     const group = createInputGroup();
-    const slot = { slotWidth: 56, slotHeight: 66, textSize: 40 };
+    const slot = { slotWidth: 56, slotHeight: 66 };
     const codeInput = addCodeInput({
       ...slot,
       length: CODE_LENGTH,
       charset: CODE_CHARS,
       initial: normalizeCode(code),
       pos: k.vec2(CX - 150, 220),
-      label: "ID DA SALA",
+      label: t("ID DA SALA"),
       group,
       onSubmit: connect,
       onCancel: back,
@@ -301,7 +360,7 @@ export function registerMenuScenes() {
       charset: NAME_CHARS,
       initial: getPlayerName(),
       pos: k.vec2(CX + 210, 220),
-      label: "SEU NOME",
+      label: t("SEU NOME"),
       group,
       onSubmit: connect,
       onCancel: back,
@@ -311,17 +370,17 @@ export function registerMenuScenes() {
     // Veio pelo link de convite: o ID já está pronto, falta o nome
     if (codeInput.value().length === CODE_LENGTH) nameInput.focus(true);
 
-    addButton("VOLTAR", k.vec2(CX - 115, 396), back, {
+    addButton(t("VOLTAR"), k.vec2(CX - 115, 396), back, {
       width: 200,
-      color: DIM_BUTTON,
+      tone: "dim",
     });
-    addButton("ENTRAR", k.vec2(CX + 115, 396), connect, { width: 200 });
+    addButton(t("ENTRAR"), k.vec2(CX + 115, 396), connect, { width: 200 });
     addLabel(
       isMobile
-        ? "Toque num campo pra abrir o teclado, ou use ▲▼"
-        : "Digite no teclado  ·  TAB - Trocar campo  ·  ENTER - Entrar  ·  ESC - Voltar",
+        ? t("Toque num campo pra abrir o teclado, ou use as setas")
+        : t("TAB: trocar campo · ENTER: entrar · ESC: voltar"),
       k.vec2(CX, 448),
-      { size: 14, color: GRAY },
+      { color: GRAY },
     );
   });
 }

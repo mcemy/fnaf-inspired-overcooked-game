@@ -1,19 +1,21 @@
 import {
   k,
+  C,
   WHITE,
-  BLACK,
   ORANGE,
-  GREEN,
   RED,
   YELLOW,
   GRAY,
-  fontFor,
   playerColor,
+  drawText,
+  frameAt,
 } from "../engine.js";
+import { ICON } from "../icons.js";
+import { t } from "../i18n.js";
 import { GAME_WIDTH, MAX_PLAYERS, MAX_PLAYERS_MOBILE } from "../config.js";
 import { isMobile } from "../device.js";
-import { playSfx } from "../audio.js";
-import { drawFreddyAt } from "../draw.js";
+import { playSfx, playMusic } from "../audio.js";
+import { drawBox, drawFreddyHead } from "../draw.js";
 import {
   addBackdrop,
   addLightFlicker,
@@ -32,13 +34,13 @@ import {
 } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
-const DIM_BUTTON = k.rgb(90, 84, 120);
 
 export function registerLobbyScene() {
   // ==================== LOBBY SCENE (sala de espera) ====================
   k.scene("lobby", ({ session = null, create = false } = {}) => {
     enterScene({ inGame: false });
-    addBackdrop({ dim: 0.55 });
+    playMusic("menu");
+    addBackdrop();
     addLightFlicker();
 
     if (session) {
@@ -53,14 +55,13 @@ export function registerLobbyScene() {
 
 function createNewRoom() {
   addPanel(500, 220, k.vec2(CX, 250));
-  addLabel("CRIAR SALA", k.vec2(CX, 180), { size: 30, color: ORANGE });
-  const status = addLabel("Criando sala...", k.vec2(CX, 236), {
-    size: 20,
+  addLabel(t("CRIAR SALA"), k.vec2(CX, 180), { scale: 2, color: ORANGE });
+  const status = addLabel(t("Criando sala..."), k.vec2(CX, 236), {
     color: YELLOW,
   });
-  addButton("VOLTAR", k.vec2(CX, 305), () => k.go("menu"), {
+  addButton(t("VOLTAR"), k.vec2(CX, 305), () => k.go("menu"), {
     width: 200,
-    color: DIM_BUTTON,
+    tone: "dim",
   });
   k.onKeyPress("escape", () => k.go("menu"));
 
@@ -97,35 +98,29 @@ function showRoom(session) {
     },
   });
 
-  addLabel("SALA ONLINE", k.vec2(CX, 44), { size: 30, color: ORANGE });
+  addLabel(t("SALA ONLINE"), k.vec2(CX, 40), { scale: 2, color: ORANGE, outline: true });
 
   // Código grandão para passar para os amigos
   k.add([
     k.z(11),
     {
       draw() {
-        k.drawText({
-          text: "ID DA SALA",
-          pos: k.vec2(CX, 80),
-          size: 14,
-          anchor: "center",
-          color: GRAY,
-        });
-        k.drawText({
+        drawText({ text: t("ID DA SALA"), pos: k.vec2(CX, 74), color: GRAY, outline: true });
+        drawText({
           text: session.code.split("").join(" "),
-          pos: k.vec2(CX, 118),
-          size: 52,
-          font: "pixel",
-          anchor: "center",
+          pos: k.vec2(CX, 114),
+          scale: 4,
           color: YELLOW,
+          outline: true,
         });
       },
     },
   ]);
 
   const link = `${window.location.origin}${window.location.pathname}?sala=${session.code}`;
+  const copyText = t("{clipboard} COPIAR LINK DE CONVITE");
   const copyButton = addButton(
-    "📋 COPIAR LINK DE CONVITE",
+    copyText,
     k.vec2(CX, 166),
     () => {
       // Sem HTTPS o navegador não deixa copiar: aí mostra o link na tela
@@ -134,21 +129,21 @@ function showRoom(session) {
         : Promise.reject(new Error("sem clipboard"));
       copy
         .then(() => {
-          copyButton.label.text = "✓ LINK COPIADO!";
-          k.wait(2, () => (copyButton.label.text = "📋 COPIAR LINK DE CONVITE"));
+          copyButton.label.text = t("{check} LINK COPIADO!");
+          k.wait(2, () => (copyButton.label.text = copyText));
         })
         .catch(() => {
-          showFeedback(link, k.vec2(CX, 196), { size: 14, duration: 4, rise: false });
+          showFeedback(link, k.vec2(CX, 196), { duration: 4, rise: false });
         });
     },
-    { width: 300, height: 34, size: 16, color: DIM_BUTTON },
+    { width: 320, height: 36, tone: "dim" },
   );
 
   // Lista de jogadores: 2 colunas de 4
   const SLOT_W = 330;
-  const SLOT_H = 44;
+  const SLOT_H = 50;
   const slotPos = (i) =>
-    k.vec2(CX + (i % 2 === 0 ? -175 : 175), 222 + Math.floor(i / 2) * 52);
+    k.vec2(CX + (i % 2 === 0 ? -175 : 175), 220 + Math.floor(i / 2) * 54);
 
   k.add([
     k.z(11),
@@ -161,54 +156,38 @@ function showRoom(session) {
           const open = i < capacity;
           const accent = player ? playerColor(player.color) : null;
 
-          k.drawRect({
-            pos,
-            width: SLOT_W,
-            height: SLOT_H,
-            radius: 10,
-            anchor: "center",
-            color: player ? k.rgb(36, 30, 52) : BLACK,
-            opacity: player ? 0.95 : open ? 0.35 : 0.15,
-            outline: {
-              width: player ? 3 : 1,
-              color: accent ?? k.rgb(70, 64, 92),
-            },
+          drawBox(pos.x, pos.y, SLOT_W, SLOT_H, {
+            fill: player ? C.dusk : C.night,
+            border: accent ?? (open ? C.haze : C.dusk),
+            line: player ? 4 : 2,
           });
 
           if (!player) {
-            k.drawText({
-              text: open ? "esperando..." : "—",
+            const dots = ".".repeat(1 + frameAt(2, 3, i));
+            drawText({
+              text: open ? t("esperando") + dots : "—",
               pos,
-              size: 15,
-              anchor: "center",
-              color: GRAY,
-              opacity: open ? 0.5 + Math.sin(k.time() * 3 + i) * 0.2 : 0.25,
+              color: open ? C.haze : C.plum,
             });
             continue;
           }
 
-          drawFreddyAt(pos.add(-SLOT_W / 2 + 26, 4), 0.55, {
-            accent,
-            bob: Math.sin(k.time() * 3 + i) * 1,
-          });
-          k.drawText({
+          drawFreddyHead(player.color, pos.x - SLOT_W / 2 + 38, pos.y, i);
+          drawText({
             text: player.name,
-            pos: pos.add(-SLOT_W / 2 + 52, 1),
-            size: 24,
-            font: fontFor(24),
+            pos: pos.add(-SLOT_W / 2 + 74, 0),
+            scale: 2,
             anchor: "left",
             color: WHITE,
           });
 
           const tags = [];
-          // Minúsculo: o Kaplay corta o acento de letras maiúsculas como Ê
-          if (player.id === session.selfId) tags.push("você");
+          if (player.id === session.selfId) tags.push(t("VOCÊ"));
           if (player.host) tags.push("HOST");
-          if (player.mobile) tags.push("📱");
-          k.drawText({
+          if (player.mobile) tags.push(ICON.phone);
+          drawText({
             text: tags.join("  "),
-            pos: pos.add(SLOT_W / 2 - 12, 1),
-            size: 13,
+            pos: pos.add(SLOT_W / 2 - 14, 0),
             anchor: "right",
             color: accent ?? GRAY,
           });
@@ -216,15 +195,19 @@ function showRoom(session) {
 
         const count = session.players.length;
         const mobileLimit = capacity === MAX_PLAYERS_MOBILE;
-        k.drawText({
+        if (!isHost && frameAt(2, 3) === 0) return;
+        drawText({
           text: isHost
-            ? `${count}/${capacity} jogadores${mobileLimit ? "  ·  📱 com celular na sala o limite é 2" : ""}`
-            : "Esperando o host começar...",
-          pos: k.vec2(CX, 424),
-          size: 16,
-          anchor: "center",
+            ? t(
+                mobileLimit
+                  ? "{n}/{max} jogadores · {phone} com celular na sala o limite é 2"
+                  : "{n}/{max} jogadores",
+                { n: count, max: capacity },
+              )
+            : t("Esperando o host começar..."),
+          pos: k.vec2(CX, 426),
           color: isHost ? GRAY : YELLOW,
-          opacity: isHost ? 1 : 0.6 + Math.sin(k.time() * 4) * 0.4,
+          outline: true,
         });
       },
     },
@@ -233,11 +216,10 @@ function showRoom(session) {
   const leave = () => leaveRoom(session);
 
   if (!isHost) {
-    addButton("SAIR DA SALA", k.vec2(CX, 466), leave, {
+    addButton(t("SAIR DA SALA"), k.vec2(CX, 466), leave, {
       width: 240,
       height: 44,
-      size: 20,
-      color: DIM_BUTTON,
+      tone: "dim",
     });
     k.onKeyPress("escape", leave);
     return;
@@ -246,9 +228,8 @@ function showRoom(session) {
   const start = () => {
     if (session.players.length < 2) {
       playSfx("error");
-      showFeedback("Chama pelo menos mais 1 pessoa! 👥", k.vec2(CX, 400), {
+      showFeedback(t("Chama pelo menos mais 1 pessoa! {players}"), k.vec2(CX, 400), {
         color: "ORANGE",
-        size: 18,
         rise: false,
         duration: 1.6,
       });
@@ -263,20 +244,18 @@ function showRoom(session) {
     });
   };
 
-  addButton("ENCERRAR", k.vec2(CX - 130, 466), leave, {
+  addButton(t("ENCERRAR"), k.vec2(CX - 130, 466), leave, {
     width: 220,
     height: 44,
-    size: 20,
-    color: DIM_BUTTON,
+    tone: "dim",
   });
-  const startButton = addButton("INICIAR", k.vec2(CX + 130, 466), start, {
+  const startButton = addButton(t("INICIAR"), k.vec2(CX + 130, 466), start, {
     width: 220,
     height: 44,
-    size: 22,
   });
   // Apagado até ter pelo menos 2 pessoas
   startButton.onUpdate(() => {
-    startButton.color = session.players.length < 2 ? DIM_BUTTON : GREEN;
+    startButton.tone = session.players.length < 2 ? "dim" : "green";
   });
 
   k.onKeyPress("enter", start);

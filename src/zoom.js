@@ -1,7 +1,7 @@
 // ==================== ZOOM (celular) ====================
-// Botões "+" e "−" na lateral: aproximam a câmera do jogo.
+// Botões "+" e "−" na lateral: aumentam o quadro do jogo além da tela, mantendo
+// o centro. Os pixels crescem todos iguais, o que não acontece mexendo na câmera.
 // Se o navegador tiver ampliado a página mesmo assim, o "−" desfaz isso primeiro.
-import { k } from "./engine.js";
 import { isMobile } from "./device.js";
 
 const LEVELS = [1, 1.25, 1.5, 1.75, 2];
@@ -18,9 +18,8 @@ let viewportToggle = false;
 const pageScale = () => window.visualViewport?.scale ?? 1;
 const pageZoomed = () => pageScale() > 1.01;
 
-// O Kaplay zera a câmera a cada troca de cena, então toda cena chama de novo
-export function applyZoom() {
-  k.setCamScale(LEVELS[level]);
+function applyZoom() {
+  document.getElementById("game-frame").style.setProperty("--zoom", LEVELS[level]);
 }
 
 // O Safari ignora user-scalable=no; reescrever a meta viewport faz ele voltar a escala para 1

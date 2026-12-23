@@ -1,4 +1,7 @@
-import { k, WHITE, ORANGE, GREEN, YELLOW, GRAY } from "../engine.js";
+import { k, C, WHITE, ORANGE, YELLOW, GRAY, drawText, frameAt, snap } from "../engine.js";
+import { ICON } from "../icons.js";
+import { t } from "../i18n.js";
+import { box } from "../draw.js";
 import { GAME_WIDTH } from "../config.js";
 import {
   addBackdrop,
@@ -6,29 +9,33 @@ import {
   addLabel,
   addButton,
 } from "../ui.js";
-import { getRanking } from "../ranking.js";
+import { getRanking, fetchGlobal, syncGlobal } from "../ranking.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
-const DIM_BUTTON = k.rgb(90, 84, 120);
 const TABS = [
   { mode: "solo", label: "SOLO" },
   { mode: "coop", label: "ONLINE" },
 ];
 
-function entryName(entry) {
-  const [first = "???", ...others] = entry.names ?? [];
-  return others.length ? `${first} +${others.length}` : first;
+// Partidas deste aparelho, no mesmo formato das que vêm do servidor
+function localEntries(mode, highlight) {
+  return getRanking()[mode].map((entry) => ({
+    name: entry.names?.[0] ?? "???",
+    score: entry.score,
+    stars: entry.stars,
+    mine: entry.runId === highlight,
+  }));
 }
 
 export function registerRankingScene() {
   // ==================== RANKING SCENE ====================
   k.scene("ranking", ({ mode = "solo", highlight = null } = {}) => {
     enterScene({ inGame: false });
-    addBackdrop({ dim: 0.6 });
-    addPanel(640, 460, k.vec2(CX, 250));
+    addBackdrop();
+    addPanel(640, 470, k.vec2(CX, 252));
 
-    addLabel("🏆 RANKING", k.vec2(CX, 54), { size: 36, color: ORANGE });
+    addLabel(`${ICON.trophy} RANKING ${ICON.trophy}`, k.vec2(CX, 54), { scale: 2, color: ORANGE });
 
     const goTo = makeGoOnce();
     const switchTab = (next) => {
@@ -38,12 +45,27 @@ export function registerRankingScene() {
       addButton(tab.label, k.vec2(CX + (i === 0 ? -90 : 90), 98), () => switchTab(tab.mode), {
         width: 160,
         height: 34,
-        size: 18,
-        color: tab.mode === mode ? GREEN : DIM_BUTTON,
+        tone: tab.mode === mode ? "green" : "dim",
       });
     });
 
-    const entries = getRanking()[mode];
+    // Primeiro manda o que ficou na fila, para a lista já vir com as suas partidas
+    let entries = null;
+    let left = false;
+    k.onSceneLeave(() => (left = true));
+    syncGlobal()
+      .catch(() => {})
+      .then(() => fetchGlobal(mode))
+      .then((list) => {
+        if (left) return;
+        entries = list;
+        footer.text = t("{trophy} Os melhores do mundo todo");
+      })
+      .catch(() => {
+        if (left) return;
+        entries = localEntries(mode, highlight);
+        footer.text = t("{wifi} Sem o ranking global: só partidas deste aparelho");
+      });
     const columns = { pos: CX - 260, name: CX - 210, score: CX + 150, stars: CX + 270 };
     const firstRow = 166;
     const rowHeight = 25;
@@ -54,26 +76,27 @@ export function registerRankingScene() {
         draw() {
           const header = [
             ["#", columns.pos, "left"],
-            ["NOME", columns.name, "left"],
-            ["PONTOS", columns.score, "right"],
-            ["⭐", columns.stars, "right"],
+            [t("NOME"), columns.name, "left"],
+            [t("PONTOS"), columns.score, "right"],
+            [ICON.star, columns.stars, "right"],
           ];
           header.forEach(([text, x, anchor]) => {
-            k.drawText({
-              text,
-              pos: k.vec2(x, 136),
-              size: 14,
-              anchor,
-              color: GRAY,
-            });
+            drawText({ text, pos: k.vec2(x, 136), anchor, color: GRAY });
           });
 
-          if (entries.length === 0) {
-            k.drawText({
-              text: "Ninguém aqui ainda. Bora jogar! 🍕",
+          if (!entries) {
+            drawText({
+              text: t("Buscando") + ".".repeat(1 + frameAt(3, 3)),
               pos: k.vec2(CX, 260),
-              size: 18,
-              anchor: "center",
+              color: YELLOW,
+            });
+            return;
+          }
+
+          if (entries.length === 0) {
+            drawText({
+              text: t("Ninguém aqui ainda. Bora jogar! {pizza}"),
+              pos: k.vec2(CX, 260),
               color: GRAY,
             });
             return;
@@ -81,46 +104,32 @@ export function registerRankingScene() {
 
           entries.forEach((entry, i) => {
             const y = firstRow + i * rowHeight;
-            const mine = highlight && entry.runId === highlight;
+            const { mine } = entry;
             const color = mine ? YELLOW : i === 0 ? ORANGE : WHITE;
 
-            if (mine) {
-              k.drawRect({
-                pos: k.vec2(CX, y),
-                width: 580,
-                height: rowHeight - 3,
-                radius: 6,
-                anchor: "center",
-                color: YELLOW,
-                opacity: 0.12 + Math.sin(k.time() * 5) * 0.06,
-              });
-            }
+            if (mine) box(CX - 290, snap(y) - 12, 580, 24, frameAt(3, 2) ? C.plum : C.dusk);
 
             const cells = [
-              [`${i + 1}º`, columns.pos, "left"],
-              [entryName(entry), columns.name, "left"],
+              [t("{n}º", { n: i + 1 }), columns.pos, "left"],
+              [entry.name, columns.name, "left"],
               [String(entry.score), columns.score, "right"],
               [entry.stars == null ? "-" : String(entry.stars), columns.stars, "right"],
             ];
             cells.forEach(([text, x, anchor]) => {
-              k.drawText({ text, pos: k.vec2(x, y), size: 17, anchor, color });
+              drawText({ text, pos: k.vec2(x, y), anchor, color });
             });
           });
         },
       },
     ]);
 
-    addLabel("Salvo neste aparelho, igual fliperama 🕹️", k.vec2(CX, 424), {
-      size: 14,
-      color: GRAY,
-    });
+    const footer = addLabel("", k.vec2(CX, 424), { color: GRAY });
 
     const goMenu = () => goTo("menu");
-    addButton("VOLTAR", k.vec2(CX, 460), goMenu, {
+    addButton(t("VOLTAR"), k.vec2(CX, 460), goMenu, {
       width: 200,
       height: 40,
-      size: 20,
-      color: DIM_BUTTON,
+      tone: "dim",
     });
 
     const other = () => switchTab(mode === "solo" ? "coop" : "solo");

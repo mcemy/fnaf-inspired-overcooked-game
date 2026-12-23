@@ -1,7 +1,8 @@
 import { k } from "./engine.js";
 
-// ==================== RANKING (salvo no navegador, estilo fliperama) ====================
-// Cada aparelho tem o seu ranking, como uma máquina de fliperama.
+// ==================== RANKING ====================
+// O de todo mundo fica no servidor (api/ranking.js). Cada aparelho também guarda
+// as próprias partidas, para mostrar quando não dá para falar com o servidor.
 const MAX_ENTRIES = 10;
 
 // O getData do Kaplay devolve null (e não o padrão) quando o padrão é vazio
@@ -64,4 +65,92 @@ export function recordRun({ runId, mode, names, score, stars }) {
 
 export function bestScore(mode = "solo") {
   return getRanking()[mode][0]?.score ?? 0;
+}
+
+// ==================== RANKING GLOBAL ====================
+const API = "/api/ranking";
+const TIMEOUT = 6000;
+const MAX_PENDING = 20;
+const MAX_MINE = 50;
+
+async function request(url, options) {
+  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT) });
+  // Sem a função no ar (npm run dev), a resposta é uma página, e não JSON
+  const body = await res.json();
+  return { ok: res.ok, status: res.status, body };
+}
+
+// Partidas deste aparelho que já estão no ranking global: { runId: id público }
+const myRuns = () => k.getData("globalRuns", null) ?? {};
+const pendingRuns = () => k.getData("globalPending", null) ?? [];
+
+function rememberRun(runId, id) {
+  const runs = Object.entries({ ...myRuns(), [runId]: id }).slice(-MAX_MINE);
+  k.setData("globalRuns", Object.fromEntries(runs));
+}
+
+function enqueue(run) {
+  const others = pendingRuns().filter((p) => p.runId !== run.runId);
+  k.setData("globalPending", [...others, run].slice(-MAX_PENDING));
+}
+
+// Quem já jogava antes do ranking global leva as partidas solo junto
+function enqueueOldRuns() {
+  if (k.getData("globalMigrated", false)) return;
+  k.setData("globalMigrated", true);
+  getRanking().solo.forEach(({ runId, names, score, stars }) => {
+    const name = names?.[0] ?? "";
+    if (/^[A-Z0-9]{1,4}$/.test(name)) enqueue({ mode: "solo", runId, name, score, stars: stars ?? 0 });
+  });
+}
+
+// Manda o que está na fila. O que falhar por causa da rede fica para a próxima.
+async function sendPending() {
+  const positions = {};
+  for (const run of pendingRuns()) {
+    const { ok, status, body } = await request(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(run),
+    });
+    if (!ok && status !== 400) throw new Error(body.error);
+    if (ok) {
+      rememberRun(run.runId, body.id);
+      positions[run.runId] = body.position;
+    }
+    // Se a pontuação subiu durante o envio, a versão nova continua na fila
+    k.setData(
+      "globalPending",
+      pendingRuns().filter((p) => p.runId !== run.runId || p.score !== run.score),
+    );
+  }
+  return positions;
+}
+
+// Um envio de cada vez
+let sending = Promise.resolve();
+export function syncGlobal() {
+  enqueueOldRuns();
+  const next = sending.catch(() => {}).then(sendPending);
+  sending = next;
+  return next;
+}
+
+// Registra a partida e devolve a posição no mundo, ou null se não deu
+export async function submitGlobal(run) {
+  if (run.score <= 0 || !run.name) return null;
+  enqueue(run);
+  try {
+    return (await syncGlobal())[run.runId] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Os 10 melhores do mundo: [{ id, name, score, stars, mine }]
+export async function fetchGlobal(mode) {
+  const { ok, body } = await request(`${API}?mode=${mode}`);
+  if (!ok) throw new Error(body.error);
+  const mine = new Set(Object.values(myRuns()));
+  return body.entries.map((entry) => ({ ...entry, mine: mine.has(entry.id) }));
 }

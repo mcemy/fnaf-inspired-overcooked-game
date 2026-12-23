@@ -1,3 +1,5 @@
+import { ICON } from "./icons.js";
+
 // ==================== CONFIG ====================
 export const GAME_WIDTH = 1000;
 export const GAME_HEIGHT = 500;
@@ -9,7 +11,7 @@ export const OVEN_COOK_TIME = 5;
 export const OVEN_BURN_TIME = 8;
 export const INTERACT_RANGE = 100;
 export const PLAYER_SPEED = 280;
-export const STATION_SIZE = 85;
+export const STATION_SIZE = 84;
 // Esbarrar num animatrônico tira pontos. Esbarrar de novo antes de passar
 // HIT_STREAK_WINDOW segundos tira mais, até HIT_PENALTY_MAX.
 export const HIT_PENALTY = 30;
@@ -63,8 +65,7 @@ export const LEVELS = [
     maxOrders: 4,
     spawnInterval: 7,
     stars: [16, 19, 22],
-    // Sem acento em maiúscula: o Kaplay corta o til
-    intro: "⚡ CUIDADO: AS LUZES VAO APAGAR!",
+    intro: "{bolt} CUIDADO: AS LUZES VÃO APAGAR!",
     blackout: { first: 12, every: [18, 26], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 110 },
@@ -78,7 +79,7 @@ export const LEVELS = [
     maxOrders: 5,
     spawnInterval: 6,
     stars: [18, 21, 24],
-    intro: "🌙 NOITE FINAL: TODO MUNDO ACORDOU!",
+    intro: "{moon} NOITE FINAL: TODO MUNDO ACORDOU!",
     blackout: { first: 10, every: [14, 20], duration: 6 },
     animatronics: [
       { type: "taylor", speed: 120 },
@@ -104,13 +105,13 @@ export function levelSettings(level, playerCount) {
 }
 
 export const INGREDIENT_ICONS = {
-  dough: "🫓",
-  sauce: "🍅",
-  cheese: "🧀",
-  pepperoni: "🥓",
-  mushroom: "🍄",
-  corn: "🌽",
-  pepper: "🌶️",
+  dough: ICON.dough,
+  sauce: ICON.sauce,
+  cheese: ICON.cheese,
+  pepperoni: ICON.pepperoni,
+  mushroom: ICON.mushroom,
+  corn: ICON.corn,
+  pepper: ICON.pepper,
 };
 
 // from: a partir de qual nível a pizza aparece nos pedidos
@@ -228,14 +229,14 @@ export function stationLayout(playerCount, level = 1) {
   return list;
 }
 
-// Cor de cada jogador online (gravata, cartola, nome e círculo no chão)
+// Cor de cada jogador online (cartola, nome e círculo no chão), da src/palette.js
 export const PLAYER_COLORS = [
-  [255, 165, 0],
-  [80, 170, 255],
-  [90, 205, 90],
-  [255, 105, 180],
-  [255, 221, 87],
-  [190, 120, 255],
-  [60, 220, 210],
-  [235, 64, 52],
+  "orange",
+  "sky",
+  "lime",
+  "pink",
+  "yellow",
+  "purple",
+  "cyan",
+  "tomato",
 ];

@@ -1,42 +1,55 @@
 import {
   k,
-  fontFor,
+  C,
   WHITE,
-  BLACK,
-  INK,
   ORANGE,
-  GREEN,
   YELLOW,
   GRAY,
+  RED,
   toColor,
+  snap,
+  drawText,
+  drawSpriteAt,
+  frameAt,
 } from "./engine.js";
 import { GAME_WIDTH, GAME_HEIGHT } from "./config.js";
-import { drawCheckerFloor, drawVignette } from "./draw.js";
+import { ICON } from "./icons.js";
+import { t, language, toggleLanguage } from "./i18n.js";
+import { box, drawBox, drawShade } from "./draw.js";
 import { isMuted, toggleMute, playSfx } from "./audio.js";
 import { isMobile, setNativeKeyboardTarget } from "./device.js";
+import { toggleCrt, isCrtOn } from "./crt.js";
+import { settings, setSetting, VOLUME_MAX } from "./settings.js";
 
 // Enquanto alguém digita um nome/código, a tecla M não pode mutar o jogo
 const typing = { active: false };
 
 export function resetTyping() {
   typing.active = false;
+  modal = null;
   setNativeKeyboardTarget(null);
 }
 
+// ==================== JANELA POR CIMA ====================
+// Com uma janela aberta (opções), só os botões dela respondem
+let modal = null;
+export const isModalOpen = () => modal !== null;
+
+export function closeModal() {
+  if (!modal) return false;
+  modal.destroy();
+  modal = null;
+  return true;
+}
+
 // ==================== UI HELPERS ====================
-export function addBackdrop({ dim = 0.5 } = {}) {
+// scene: "spotlight" (menu) ou "backroom" (outras telas)
+export function addBackdrop(scene = "backroom") {
   return k.add([
     k.z(0),
     {
       draw() {
-        drawCheckerFloor(0, 0, GAME_WIDTH, GAME_HEIGHT);
-        k.drawRect({
-          width: GAME_WIDTH,
-          height: GAME_HEIGHT,
-          color: BLACK,
-          opacity: dim,
-        });
-        drawVignette(0, 0, GAME_WIDTH, GAME_HEIGHT, 0.6);
+        drawSpriteAt(scene, 0, 0);
       },
     },
   ]);
@@ -50,7 +63,7 @@ export function addLightFlicker(
   let flickerTime = 0;
 
   return k.add([
-    k.z(300),
+    k.z(80),
     {
       update() {
         nextFlicker -= k.dt();
@@ -62,13 +75,7 @@ export function addLightFlicker(
       },
       draw() {
         if (flickerTime > 0 && Math.sin(flickerTime * 60) > 0) {
-          k.drawRect({
-            pos: k.vec2(area.x, area.y),
-            width: area.width,
-            height: area.height,
-            color: BLACK,
-            opacity: 0.4,
-          });
+          drawShade(area.x, area.y, area.width, area.height, 1);
         }
       },
     },
@@ -77,81 +84,124 @@ export function addLightFlicker(
 
 export function addPanel(width, height, pos, parent = k) {
   return parent.add([
-    k.rect(width, height, { radius: 16 }),
-    k.pos(pos),
-    k.anchor("center"),
-    k.color(22, 18, 34),
-    k.opacity(0.94),
-    k.outline(4, ORANGE),
     k.z(10),
+    {
+      draw() {
+        drawBox(pos.x, pos.y, width, height, {
+          fill: C.night,
+          border: ORANGE,
+          shadow: 8,
+        });
+      },
+    },
   ]);
 }
 
+// scale: 1 (texto) ou 2, 3... (títulos)
 export function addLabel(
   text,
   pos,
-  { size = 20, color = WHITE, parent = k } = {},
+  { scale = 1, color = WHITE, outline = false, parent = k } = {},
 ) {
   return parent.add([
-    k.text(text, { size, font: fontFor(size) }),
-    k.pos(pos),
-    k.anchor("center"),
-    k.color(color),
     k.z(11),
+    {
+      text,
+      color,
+      draw() {
+        drawText({ text: this.text, pos, scale, color: this.color, outline });
+      },
+    },
   ]);
 }
+
+// Cada tom de botão: frente, brilho em cima e sombra embaixo
+const TONES = {
+  green: [C.green, C.lime, C.forest],
+  orange: [C.orange, C.yellow, C.wood],
+  blue: [C.blue, C.sky, C.navy],
+  red: [C.red, C.tomato, C.maroon],
+  dim: [C.plum, C.haze, C.dusk],
+};
+const PRESS_TIME = 0.07;
+const DEPTH = 4;
 
 export function addButton(
   text,
   pos,
   onPress,
-  { width = 240, height = 54, size = 24, color = GREEN, parent = k } = {},
+  { width = 240, height = 54, scale = 1, tone = "green", parent = k } = {},
 ) {
   const button = parent.add([
-    k.rect(width, height, { radius: 12 }),
-    k.pos(pos),
+    k.rect(width, height),
+    k.pos(snap(pos.x), snap(pos.y)),
     k.anchor("center"),
-    k.color(color),
-    k.outline(3, INK),
+    k.opacity(0),
     k.area(),
-    k.scale(1),
     k.z(20),
+    {
+      tone,
+      label: { text },
+      pressed: false,
+      draw() {
+        const [face, light, dark] = TONES[this.tone];
+        const hover = this.isHovering() && canPress();
+        const sink = this.pressed ? DEPTH : 0;
+        drawBox(0, sink, width, height, {
+          fill: hover ? light : face,
+          border: hover ? WHITE : C.ink,
+          shadow: DEPTH - sink,
+          light: hover ? null : light,
+          dark,
+        });
+        drawText({
+          text: this.label.text,
+          pos: k.vec2(0, sink - 1),
+          scale,
+          outline: true,
+        });
+      },
+    },
   ]);
 
-  button.label = button.add([
-    k.text(text, { size, font: fontFor(size) }),
-    k.anchor("center"),
-  ]);
+  const canPress = () => modal === null || button.parent === modal;
 
-  button.onHover(() => {
-    button.scale = k.vec2(1.06);
-    k.setCursor("pointer");
-  });
-  button.onHoverEnd(() => {
-    button.scale = k.vec2(1);
-    k.setCursor("default");
-  });
+  button.onHover(() => canPress() && k.setCursor("pointer"));
+  button.onHoverEnd(() => k.setCursor("default"));
+  // Afunda primeiro, age logo depois: dá tempo de ver o botão descer
   button.onClick(() => {
-    if (!button.hidden) onPress();
+    if (button.hidden || button.pressed || !canPress()) return;
+    button.pressed = true;
+    playSfx("blip");
+    k.wait(PRESS_TIME, () => {
+      if (!button.exists()) return;
+      button.pressed = false;
+      onPress();
+    });
   });
 
   return button;
 }
 
+// Botão pequeno da faixa de cima, contando da direita para a esquerda
+export function addCornerButton(icon, slot, onPress) {
+  const button = addButton(icon, k.vec2(968 - slot * 46, 16), onPress, {
+    width: 40,
+    height: 28,
+    tone: "dim",
+  });
+  button.z = 150;
+  return button;
+}
+
 export function addSoundButton() {
-  const icon = () => (isMuted() ? "🔇" : "🔊");
+  const icon = () => (isMuted() ? ICON.soundOff : ICON.soundOn);
   const toggle = () => {
     toggleMute();
     button.label.text = icon();
   };
 
-  const button = addButton(icon(), k.vec2(962, 22), toggle, {
-    width: 40,
-    height: 32,
-    size: 18,
-    color: k.rgb(60, 54, 80),
-  });
-  button.z = 150;
+  const button = addCornerButton(icon(), 0, toggle);
   k.onKeyPress("m", () => {
     if (!typing.active) toggle();
   });
@@ -162,53 +212,173 @@ export function addSoundButton() {
 export function showFeedback(
   text,
   pos,
-  { color = WHITE, size = 16, duration = 0.9, rise = true } = {},
+  { color = WHITE, scale = 1, duration = 0.9, rise = true } = {},
 ) {
-  const label = k.add([
-    k.text(text, { size, font: fontFor(size) }),
-    k.pos(pos),
-    k.anchor("center"),
-    k.color(toColor(color)),
-    k.opacity(1),
-    k.scale(0.4),
-    ...(rise ? [k.move(k.UP, 30)] : []),
-    k.lifespan(duration, { fade: 0.3 }),
+  let age = 0;
+  const lines = String(text).split("\n").length;
+  return k.add([
     k.z(200),
+    {
+      update() {
+        age += k.dt();
+        if (age >= duration) this.destroy();
+      },
+      draw() {
+        // No fim pisca em vez de ficar transparente
+        if (duration - age < 0.3 && Math.floor(age * 20) % 2) return;
+        const jump = age < 0.06 ? 6 : age < 0.12 ? -4 : 0;
+        drawText({
+          text,
+          pos: k.vec2(pos.x, pos.y + jump - (rise ? age * 34 : 0)),
+          scale,
+          color: toColor(color),
+          outline: true,
+          align: lines > 1 ? "center" : "left",
+        });
+      },
+    },
   ]);
-  k.tween(0.4, 1, 0.2, (s) => (label.scale = k.vec2(s)), k.easings.easeOutBack);
-  return label;
 }
 
-export function addStars(count, y, { size = 48, spacing = 70 } = {}) {
+export function addStars(count, y, { spacing = 92 } = {}) {
+  const half = 38;
   [-1, 0, 1].forEach((offset, i) => {
     const earned = i < count;
+    const x = GAME_WIDTH / 2 + offset * spacing - half;
     const star = k.add([
-      k.text("⭐", { size, font: fontFor(size) }),
-      k.pos(GAME_WIDTH / 2 + offset * spacing, y),
-      k.anchor("center"),
-      k.opacity(earned ? 1 : 0.18),
-      k.scale(earned ? 0 : 1),
       k.z(11),
+      {
+        shown: false,
+        age: 0,
+        update() {
+          if (this.shown) this.age += k.dt();
+        },
+        draw() {
+          drawSpriteAt("star-big", x, y - half, { frame: 1 });
+          if (!this.shown) return;
+          // Cai em cima da vazia e quica
+          const drop = [-40, -16, 0, -8, -2, 0][Math.min(5, Math.floor(this.age * 24))];
+          drawSpriteAt("star-big", x, y - half + drop, { frame: 0 });
+        },
+      },
     ]);
-
-    if (earned) {
-      k.wait(0.3 + i * 0.25, () => {
-        playSfx("interaction");
-        k.tween(
-          0,
-          1,
-          0.3,
-          (s) => (star.scale = k.vec2(s)),
-          k.easings.easeOutBack,
-        );
-      });
-    }
+    if (!earned) return;
+    k.wait(0.5 + i * 0.3, () => {
+      star.shown = true;
+      playSfx("star");
+    });
   });
+}
+
+// ==================== OPÇÕES ====================
+// extra: linhas a mais no fim, cada uma { label, button, onPress }
+// onLanguage: trocou o idioma; quem abriu refaz os textos e abre as opções de novo
+export function openOptions({ extra = [], onLanguage } = {}) {
+  if (modal) return;
+  const cx = GAME_WIDTH / 2;
+  const height = 338 + extra.length * 48;
+  const top = GAME_HEIGHT / 2 - height / 2;
+  modal = k.add([k.z(500)]);
+  const parent = modal;
+
+  parent.add([
+    k.z(1),
+    {
+      draw() {
+        drawShade(0, 0, GAME_WIDTH, GAME_HEIGHT, 2);
+      },
+    },
+  ]);
+  addPanel(560, height, k.vec2(cx, GAME_HEIGHT / 2), parent);
+  addLabel(t("{gear} OPÇÕES"), k.vec2(cx, top + 38), { scale: 2, color: ORANGE, parent });
+
+  let y = top + 92;
+  const row = (label) => {
+    const rowY = y;
+    parent.add([
+      k.z(11),
+      {
+        draw() {
+          drawText({ text: label, pos: k.vec2(cx - 240, rowY), anchor: "left" });
+        },
+      },
+    ]);
+    y += 48;
+    return rowY;
+  };
+
+  const volume = (label, name) => {
+    const rowY = row(label);
+    const change = (step) => () => {
+      setSetting(name, k.clamp(settings[name] + step, 0, VOLUME_MAX));
+      playSfx("interaction");
+    };
+    addButton(ICON.left, k.vec2(cx - 60, rowY), change(-1), { width: 44, height: 36, tone: "dim", parent });
+    addButton(ICON.right, k.vec2(cx + 216, rowY), change(1), { width: 44, height: 36, tone: "dim", parent });
+    parent.add([
+      k.z(11),
+      {
+        draw() {
+          for (let i = 0; i < VOLUME_MAX; i++) {
+            const on = i < settings[name];
+            const color = on ? (i > 7 ? RED : i > 5 ? YELLOW : C.lime) : C.plum;
+            box(cx - 28 + i * 22, rowY - 12, 16, 24, color);
+          }
+        },
+      },
+    ]);
+  };
+  volume(t("{note}  Música"), "music");
+  volume(t("{soundOn}  Efeitos"), "sfx");
+
+  const crtY = row(t("{tv}  Tela de tubo (CRT)"));
+  const crtText = () => t(isCrtOn() ? "LIGADA" : "DESLIGADA");
+  const crt = addButton(
+    crtText(),
+    k.vec2(cx + 160, crtY),
+    () => {
+      toggleCrt();
+      refresh();
+    },
+    { width: 156, height: 36, parent },
+  );
+  const refresh = () => {
+    crt.label.text = crtText();
+    crt.tone = isCrtOn() ? "green" : "dim";
+  };
+  refresh();
+
+  // Com o nome nos dois idiomas, para quem não entende o que está na tela
+  const english = language() === "en";
+  const languageY = row(`${english ? ICON.flagUS : ICON.flagBR}  ${t("Idioma / Language")}`);
+  addButton(
+    english ? "ENGLISH" : "PORTUGUÊS",
+    k.vec2(cx + 160, languageY),
+    () => {
+      toggleLanguage();
+      onLanguage?.();
+    },
+    { width: 156, height: 36, tone: "blue", parent },
+  );
+
+  extra.forEach(({ label, button, onPress }) => {
+    const rowY = row(label);
+    const b = addButton(
+      button,
+      k.vec2(cx + 160, rowY),
+      () => {
+        b.label.text = onPress() ?? button;
+      },
+      { width: 156, height: 36, tone: "blue", parent },
+    );
+  });
+
+  addButton(t("PRONTO"), k.vec2(cx, y + 8), closeModal, { width: 200, height: 44, parent });
 }
 
 // ==================== CODE INPUT (estilo fliperama) ====================
 // Casinhas de letras: digita direto no teclado, ou ↑↓ troca a letra e ←→ muda de casinha.
-// No toque tem ▲▼ em cada casinha e, tocando na tela, abre o teclado do celular.
+// No toque tem setas em cada casinha e, tocando na tela, abre o teclado do celular.
 //
 // Vários campos na mesma tela (ID da sala + nome) formam um grupo: o teclado
 // vai só para o campo ativo, TAB troca de campo, e tocar num campo ativa ele.
@@ -257,7 +427,7 @@ export function addCodeInput({
   group = createInputGroup(),
   slotWidth = 64,
   slotHeight = 76,
-  textSize = 48,
+  textScale = 3,
 }) {
   typing.active = true;
 
@@ -271,7 +441,7 @@ export function addCodeInput({
 
   const gap = slotWidth + Math.round(slotWidth * 0.22);
   const startX = pos.x - ((length - 1) * gap) / 2;
-  const slotX = (i) => startX + i * gap;
+  const slotX = (i) => snap(startX + i * gap);
   const arrowHeight = Math.round(slotHeight * 0.38);
   const arrowOffset = slotHeight / 2 + arrowHeight / 2 + 6;
 
@@ -364,45 +534,26 @@ export function addCodeInput({
       draw() {
         const active = enabled && isActive();
         if (label) {
-          k.drawText({
+          drawText({
             text: label,
-            pos: k.vec2(pos.x, pos.y - slotHeight / 2 - arrowHeight - 24),
-            size: 16,
-            anchor: "center",
+            pos: k.vec2(pos.x, pos.y - slotHeight / 2 - arrowHeight - 26),
             color: active ? YELLOW : GRAY,
           });
         }
         slots.forEach((ch, i) => {
           const selected = active && i === cursor;
-          k.drawRect({
-            pos: k.vec2(slotX(i), pos.y),
-            width: slotWidth,
-            height: slotHeight,
-            radius: 10,
-            anchor: "center",
-            color: fresh && active ? k.rgb(52, 44, 80) : k.rgb(30, 26, 46),
-            outline: {
-              width: selected ? 4 : 2,
-              color: selected ? YELLOW : k.rgb(90, 84, 120),
-            },
+          drawBox(slotX(i), pos.y, slotWidth, slotHeight, {
+            fill: fresh && active ? C.plum : C.ink,
+            border: selected ? YELLOW : C.haze,
           });
-          k.drawText({
+          drawText({
             text: ch || "_",
-            pos: k.vec2(slotX(i), pos.y + 2),
-            size: textSize,
-            font: "pixel",
-            anchor: "center",
-            color: ch ? ORANGE : GRAY,
-            opacity: ch ? (active ? 1 : 0.75) : 0.4,
+            pos: k.vec2(slotX(i), pos.y - 6),
+            scale: textScale,
+            color: ch ? (active ? ORANGE : C.tan) : C.plum,
           });
-          if (selected && Math.sin(k.time() * 8) > 0) {
-            k.drawRect({
-              pos: k.vec2(slotX(i), pos.y + slotHeight / 2 - 10),
-              width: slotWidth - 20,
-              height: 4,
-              anchor: "center",
-              color: YELLOW,
-            });
+          if (selected && frameAt(3, 2) === 0) {
+            box(snap(slotX(i) - slotWidth / 2) + 12, snap(pos.y + slotHeight / 2) - 12, slotWidth - 24, 4, YELLOW);
           }
         });
       },
@@ -428,16 +579,15 @@ export function addCodeInput({
     const arrow = {
       width: slotWidth - 8,
       height: arrowHeight,
-      size: Math.min(16, arrowHeight - 10),
-      color: k.rgb(60, 54, 80),
+      tone: "dim",
     };
     const press = (step) => () => {
       if (!enabled) return;
       activate();
       cycle(i, step);
     };
-    addButton("▲", k.vec2(slotX(i), pos.y - arrowOffset), press(1), arrow);
-    addButton("▼", k.vec2(slotX(i), pos.y + arrowOffset), press(-1), arrow);
+    addButton(ICON.up, k.vec2(slotX(i), pos.y - arrowOffset), press(1), arrow);
+    addButton(ICON.down, k.vec2(slotX(i), pos.y + arrowOffset), press(-1), arrow);
   });
 
   group.inputs.push(input);
@@ -457,5 +607,5 @@ export function addCodeInput({
 // Texto que só aparece no computador (atalhos de teclado)
 export function addKeyHint(text, y) {
   if (isMobile) return null;
-  return addLabel(text, k.vec2(GAME_WIDTH / 2, y), { size: 15, color: GRAY });
+  return addLabel(text, k.vec2(GAME_WIDTH / 2, y), { color: GRAY });
 }

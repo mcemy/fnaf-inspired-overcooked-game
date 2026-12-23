@@ -1,8 +1,7 @@
 import {
   k,
+  C,
   WHITE,
-  BLACK,
-  INK,
   ORANGE,
   GREEN,
   RED,
@@ -10,7 +9,13 @@ import {
   BLUE,
   PURPLE,
   GRAY,
+  PX,
   playerColor,
+  atPixel,
+  drawText,
+  drawSpriteAt,
+  frameAt,
+  snap,
 } from "../engine.js";
 import {
   GAME_WIDTH,
@@ -37,14 +42,24 @@ import {
   isPortrait,
   setFocusHandlers,
 } from "../device.js";
-import { playSfx, playScreech } from "../audio.js";
-import { drawCheckerFloor, drawVignette, drawFreddy } from "../draw.js";
+import { ICON } from "../icons.js";
+import { t } from "../i18n.js";
+import { playSfx, playScreech, playMusic, setMusicSpeed } from "../audio.js";
+import { burstStatic } from "../crt.js";
+import { settings, setSetting } from "../settings.js";
+import { BELT, BEAM } from "../sprites.js";
+import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
+import { tutorialStep } from "../tutorial.js";
 import {
   addLightFlicker,
   addPanel,
   addLabel,
   addButton,
+  addCornerButton,
   showFeedback,
+  openOptions,
+  closeModal,
+  isModalOpen,
 } from "../ui.js";
 import {
   createAnimatronic,
@@ -71,11 +86,9 @@ const SNAPSHOT_EVERY = 1 / 15;
 const INPUT_EVERY = 1 / 20;
 const PLAYER_MIN_Y = HUD_HEIGHT + 40;
 
-const STATION_STYLES = {
-  oven: { body: k.rgb(72, 72, 86), icon: "🔥" },
-  delivery: { body: k.rgb(46, 104, 72), icon: "🍽️" },
-  trash: { body: k.rgb(64, 64, 70), icon: "🗑️" },
-};
+// Últimos segundos do turno: relógio vermelho, música acelerada e tique-taque
+const HURRY_TIME = 30;
+const TICK_TIME = 10;
 
 export function registerGameScene() {
   k.scene("game", gameScene);
@@ -97,6 +110,7 @@ function gameScene({
   standings = [],
 } = {}) {
   enterScene({ inGame: true });
+  playMusic("kitchen");
 
   const role = session ? session.role : "solo";
   const online = role !== "solo";
@@ -122,49 +136,46 @@ function gameScene({
   let lastSnapshotAt = k.time();
 
   // ==================== EFEITOS ====================
-  // O host executa o efeito e repassa para a sala
+  // O host executa o efeito e repassa para a sala. O texto vai em português, com
+  // os valores à parte, e cada aparelho traduz.
   const FX = {
-    text: ({ text, x, y, color, size, duration, rise }) =>
-      showFeedback(text, k.vec2(x, y), { color, size, duration, rise }),
+    text: ({ text, vars, x, y, color, scale, duration, rise }) =>
+      showFeedback(t(text, vars), k.vec2(x, y), { color, scale, duration, rise }),
     sfx: ({ name }) => playSfx(name),
     shake: ({ n }) => k.shake(n),
     ring: ({ x, y }) => addRing(x, y),
     hurt: () => {
-      playSfx("error");
+      playSfx("hurt");
       k.shake(8);
+      burstStatic(0.4, 0.3);
     },
     // Encostou na Taylor: a cara dela pula na tela (só de quem levou)
     scare: () => {
       playScreech(0.7);
       k.shake(25);
-      k.flash(RED, 0.25);
-      const layer = k.add([k.z(600)]);
-      layer.add([
-        k.rect(GAME_WIDTH, GAME_HEIGHT),
-        k.color(BLACK),
-        k.opacity(0.7),
-      ]);
-      const taylor = { type: "taylor", facing: -1, moving: false, scary: true };
-      const face = layer.add([
-        k.pos(GAME_WIDTH / 2, GAME_HEIGHT / 2),
-        k.scale(3),
+      burstStatic(1.2, 0.7);
+      let age = 0;
+      k.add([
+        k.z(600),
         {
+          update() {
+            age += k.dt();
+            if (age > 0.75) this.destroy();
+          },
           draw() {
-            drawAnimatronic(taylor);
+            box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 16) % 2 ? C.maroon : C.ink);
+            // Pula em saltos secos, sem deslizar
+            const scale = [0.5, 1, 1.5, 2][Math.min(3, Math.floor(age * 20))];
+            const jitter = () => snap(k.rand(-8, 8));
+            drawSpriteAt(
+              "taylor-scare",
+              GAME_WIDTH / 2 - 130 * scale + jitter(),
+              GAME_HEIGHT / 2 - 130 * scale + jitter(),
+              { scale },
+            );
           },
         },
       ]);
-      k.tween(
-        3,
-        9,
-        0.25,
-        (sc) => {
-          face.scale = k.vec2(sc);
-          face.pos = k.vec2(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20 * sc);
-        },
-        k.easings.easeOutQuad,
-      );
-      k.wait(0.75, () => layer.destroy());
     },
   };
 
@@ -179,15 +190,25 @@ function gameScene({
     else if (role === "host") session.sendTo(p.pid, { t: "fx", kind, args });
   }
 
+  // Quadrado que abre em volta de quem apertou o botão
   function addRing(x, y) {
+    let age = 0;
     k.add([
-      k.circle(12),
-      k.pos(x, y),
-      k.anchor("center"),
-      k.color(YELLOW),
-      k.opacity(0.8),
-      k.lifespan(0.2, { fade: 0.2 }),
-      k.z(200),
+      k.z(9),
+      {
+        update() {
+          age += k.dt();
+          if (age > 0.18) this.destroy();
+        },
+        draw() {
+          const r = 16 + Math.floor(age * 30) * 6;
+          const [left, top] = [snap(x) - r, snap(y) + 12 - r / 2];
+          box(left + 4, top, r * 2 - 8, 2, YELLOW);
+          box(left + 4, top + r, r * 2 - 8, 2, YELLOW);
+          box(left, top + 4, 2, r - 6, YELLOW);
+          box(left + r * 2 - 2, top + 4, 2, r - 6, YELLOW);
+        },
+      },
     ]);
   }
 
@@ -196,43 +217,13 @@ function gameScene({
     k.z(0),
     {
       draw() {
-        drawCheckerFloor(
-          0,
-          HUD_HEIGHT,
-          KITCHEN_RIGHT,
-          GAME_HEIGHT - HUD_HEIGHT,
-        );
-
-        // Balcão entre as estações de ingredientes e os fornos
-        k.drawRect({
-          pos: k.vec2(20, 200),
-          width: KITCHEN_RIGHT - 40,
-          height: 16,
-          radius: 4,
-          color: k.rgb(120, 66, 30),
-          outline: { width: 2, color: INK },
-        });
-        k.drawRect({
-          pos: k.vec2(22, 201),
-          width: KITCHEN_RIGHT - 44,
-          height: 4,
-          color: k.rgb(170, 104, 56),
-        });
-      },
-    },
-  ]);
-
-  k.add([
-    k.z(150),
-    {
-      draw() {
-        drawVignette(
-          0,
-          HUD_HEIGHT,
-          KITCHEN_RIGHT,
-          GAME_HEIGHT - HUD_HEIGHT,
-          0.45,
-        );
+        drawSpriteAt("kitchen", 0, HUD_HEIGHT);
+        // Esteira de pedidos, entre os ingredientes e os fornos
+        const frame = frameAt(8, BELT.frames);
+        const tile = BELT.width * PX;
+        for (let x = 0; x < KITCHEN_RIGHT; x += tile) {
+          drawSpriteAt("belt", x, 200, { frame });
+        }
       },
     },
   ]);
@@ -251,98 +242,46 @@ function gameScene({
     return oven.elapsed < OVEN_COOK_TIME ? "cooking" : "done";
   }
 
-  // 🔥 e ❗ em cima do forno quando a pizza fica pronta.
-  // Passou da metade da barra de queimar, o ❗ começa a piscar (e acelera no fim).
-  function drawBurnAlert(burnProgress) {
-    const y = -STATION_SIZE / 2 - 36;
+  // Aviso em cima do forno quando a pizza fica pronta.
+  // Passou da metade da barra de queimar, ele começa a piscar (e acelera no fim).
+  function drawBurnAlert(x, y, burnProgress) {
     const urgent = burnProgress > 0.5;
-    const speed = burnProgress > 0.8 ? 26 : 14;
-    k.drawText({ text: "🔥", pos: k.vec2(-12, y), size: 20, anchor: "center" });
-
-    if (urgent && Math.sin(k.time() * speed) < 0) return;
-    const s = urgent ? 1 + Math.abs(Math.sin((k.time() * speed) / 2)) * 0.15 : 1;
-    const x = 13;
-    k.drawCircle({
-      pos: k.vec2(x, y),
-      radius: 11 * s,
+    if (urgent && frameAt(burnProgress > 0.8 ? 16 : 8, 2)) return;
+    const hop = frameAt(4, 2) * 2;
+    drawText({
+      text: urgent ? `${ICON.fire}!` : `${ICON.pizza}!`,
+      pos: k.vec2(x, y - hop),
+      scale: 2,
       color: urgent ? RED : YELLOW,
-      outline: { width: 2, color: INK },
-    });
-    k.drawRect({
-      pos: k.vec2(x, y - 2.5 * s),
-      width: 3.6 * s,
-      height: 9 * s,
-      radius: 1.5,
-      anchor: "center",
-      color: urgent ? WHITE : INK,
-    });
-    k.drawCircle({
-      pos: k.vec2(x, y + 5 * s),
-      radius: 1.9 * s,
-      color: urgent ? WHITE : INK,
+      outline: true,
     });
   }
 
-  function drawOvenBar(oven) {
+  function drawOvenBar(oven, x, y) {
     const status = ovenStatus(oven);
     if (status === "empty") return;
 
-    const width = 70;
-    const pos = k.vec2(-width / 2, -STATION_SIZE / 2 - 14);
-    k.drawRect({
-      pos,
-      width,
-      height: 8,
-      radius: 4,
-      color: BLACK,
-      opacity: 0.6,
-    });
-
+    const width = 72;
+    const left = x - width / 2;
     if (status === "cooking") {
-      k.drawRect({
-        pos,
-        width: width * (oven.elapsed / OVEN_COOK_TIME),
-        height: 8,
-        radius: 4,
-        color: ORANGE,
-      });
+      drawBar(left, y, width, 6, oven.elapsed / OVEN_COOK_TIME, ORANGE);
     } else if (status === "done") {
       const burnProgress = Math.min(
         1,
         (oven.elapsed - OVEN_COOK_TIME) / OVEN_BURN_TIME,
       );
-      const blinking = burnProgress > 0.5 && Math.sin(k.time() * 18) > 0;
-      k.drawRect({ pos, width, height: 8, radius: 4, color: GREEN });
-      k.drawRect({
-        pos,
-        width: width * burnProgress,
-        height: 8,
-        radius: 4,
-        color: blinking ? YELLOW : RED,
-      });
-      drawBurnAlert(burnProgress);
+      const blinking = burnProgress > 0.5 && frameAt(6, 2) === 0;
+      drawBar(left, y, width, 6, 1, GREEN);
+      box(left, y, snap(width * burnProgress), 6, blinking ? YELLOW : RED);
+      drawBurnAlert(x, y - 24, burnProgress);
     } else {
-      k.drawRect({
-        pos,
-        width,
-        height: 8,
-        radius: 4,
-        color: k.rgb(60, 60, 60),
-      });
+      drawBar(left, y, width, 6, 1, C.haze);
     }
   }
 
-  function stationIcon(station) {
-    if (station.oven) {
-      const status = ovenStatus(station.oven);
-      if (status === "done") return "🍕";
-      if (status === "burnt") return "💨";
-      return "🔥";
-    }
-    return (
-      INGREDIENT_ICONS[station.stationType] ??
-      STATION_STYLES[station.stationType].icon
-    );
+  const OVEN_FRAMES = { empty: 0, done: 4, burnt: 5 };
+  function ovenFrame(oven, offset) {
+    return OVEN_FRAMES[ovenStatus(oven)] ?? 1 + frameAt(9, 3, offset);
   }
 
   const stationObjects = stationLayout(team.length, level).map((s, index) =>
@@ -360,66 +299,17 @@ function gameScene({
         highlighted: false,
         draw() {
           const half = STATION_SIZE / 2;
-          const body =
-            STATION_STYLES[this.stationType]?.body ?? k.rgb(122, 80, 48);
-
-          k.drawRect({
-            pos: k.vec2(0, 6),
-            width: STATION_SIZE,
-            height: STATION_SIZE,
-            radius: 10,
-            anchor: "center",
-            color: BLACK,
-            opacity: 0.35,
-          });
-          k.drawRect({
-            width: STATION_SIZE,
-            height: STATION_SIZE,
-            radius: 10,
-            anchor: "center",
-            color: body,
-            outline: this.highlighted
-              ? { width: 4, color: YELLOW }
-              : { width: 2, color: INK },
-          });
-
-          // Brilho do forno ligado
-          if (this.oven && ovenStatus(this.oven) === "cooking") {
-            k.drawCircle({
-              pos: k.vec2(0, -8),
-              radius: 26,
-              color: ORANGE,
-              opacity: 0.25 + Math.sin(k.time() * 8) * 0.1,
+          const frame = this.oven ? ovenFrame(this.oven, index) : 0;
+          atPixel(this.pos, () => {
+            drawSpriteAt(`station-${this.stationType}`, -half, -half, { frame });
+            if (this.highlighted) drawSpriteAt("station-frame", -half - 4, -half - 4);
+            drawText({
+              text: t(this.name),
+              pos: k.vec2(0, half - 14),
+              outline: true,
             });
-          }
-
-          const idleOven = this.oven && !this.oven.item;
-          k.drawText({
-            text: stationIcon(this),
-            pos: k.vec2(0, -8),
-            size: 36,
-            font: "pixel",
-            anchor: "center",
-            opacity: idleOven ? 0.45 : 1,
+            if (this.oven) drawOvenBar(this.oven, 0, -half - 12);
           });
-
-          k.drawRect({
-            pos: k.vec2(0, half - 12),
-            width: STATION_SIZE - 10,
-            height: 18,
-            radius: 5,
-            anchor: "center",
-            color: BLACK,
-            opacity: 0.5,
-          });
-          k.drawText({
-            text: this.name,
-            pos: k.vec2(0, half - 12),
-            size: 15,
-            anchor: "center",
-          });
-
-          if (this.oven) drawOvenBar(this.oven);
         },
       },
     ]),
@@ -438,7 +328,7 @@ function gameScene({
           this.z = 10 + a.y / 20;
         },
         draw() {
-          drawAnimatronic(a);
+          atPixel(this.pos, () => drawAnimatronic(a));
         },
       },
     ]);
@@ -486,37 +376,35 @@ function gameScene({
       {
         draw() {
           if (lights === "on") return;
+          const area = [0, HUD_HEIGHT, KITCHEN_RIGHT, GAME_HEIGHT - HUD_HEIGHT];
           if (lights === "warn") {
-            if (Math.sin(k.time() * 35) > 0.2) {
-              k.drawRect({ ...kitchen, color: BLACK, opacity: 0.7 });
-            }
+            if (Math.sin(k.time() * 35) > 0.2) drawShade(...area, 2);
             return;
           }
-          const beams = [...players.values()].map((p) => p.pos.add(0, -10));
-          k.drawSubtracted(
-            () => k.drawRect({ ...kitchen, color: BLACK, opacity: 0.94 }),
-            () => beams.forEach((pos) => k.drawCircle({ pos, radius: 112 })),
+          const beams = [...players.values()].map((p) =>
+            k.vec2(snap(p.pos.x), snap(p.pos.y) - 10),
           );
-          // Borda do facho de luz em degradê: anéis cada vez mais claros
-          [
-            [112, 100, 0.6],
-            [100, 90, 0.35],
-            [90, 82, 0.15],
-          ].forEach(([outer, inner, opacity]) => {
-            k.drawSubtracted(
-              () =>
-                beams.forEach((pos) =>
-                  k.drawCircle({ pos, radius: outer, color: BLACK, opacity }),
-                ),
-              () => beams.forEach((pos) => k.drawCircle({ pos, radius: inner })),
-            );
-          });
+          const outer = BEAM * PX / 2;
+          k.drawSubtracted(
+            () => k.drawRect({ ...kitchen, color: C.ink }),
+            () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 3 })),
+          );
+          // Borda do facho em pontilhado; não desenha dentro da luz dos outros
+          k.drawSubtracted(
+            () =>
+              beams.forEach((pos) =>
+                drawSpriteAt("beam", pos.x - outer, pos.y - outer, { frame: frameAt(6, 2) }),
+              ),
+            () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 36 })),
+          );
           // Olhos dos animatrônicos brilhando no escuro
           animatronics.forEach((a) => {
             eyePositions(a).forEach((eye) => {
-              const pos = k.vec2(a.x + eye.x, a.y + eye.y);
-              k.drawCircle({ pos, radius: 5, color: RED, opacity: 0.35 });
-              k.drawCircle({ pos, radius: 1.8, color: k.rgb(255, 90, 90) });
+              const x = snap(a.x + eye.x);
+              const y = snap(a.y + eye.y);
+              box(x - 4, y - 2, 8, 4, C.wine);
+              box(x - 2, y - 4, 4, 8, C.wine);
+              box(x - 2, y - 2, 4, 4, frameAt(3, 7) ? RED : YELLOW);
             });
           });
         },
@@ -525,12 +413,22 @@ function gameScene({
   }
 
   // ==================== PLAYERS ====================
-  const actionHint = isMobile ? "⚡" : "ESPAÇO";
+  const actionHint = isMobile ? ICON.bolt : "ESPAÇO";
 
+  // Linhas de ícones em cima da cabeça: até 4 por linha
   function heldItemLabel(item) {
-    if (item.burnt) return "🍕💨";
-    if (item.cooked) return "🍕✨";
-    return item.ingredients.map((ing) => INGREDIENT_ICONS[ing]).join("");
+    if (item.burnt) return ICON.burnt;
+    if (item.cooked) return `${ICON.pizza}${ICON.check}`;
+    const icons = item.ingredients.map((ing) => INGREDIENT_ICONS[ing]);
+    const rows = [];
+    while (icons.length) rows.push(icons.splice(0, 4).join(""));
+    return rows.join("\n");
+  }
+
+  function heldTray(item) {
+    if (!item) return "none";
+    if (item.burnt) return "burnt";
+    return item.cooked ? "cooked" : "raw";
   }
 
   const players = new Map();
@@ -544,6 +442,7 @@ function gameScene({
         pid: info.id,
         nick: info.name,
         accent: online ? playerColor(info.color) : null,
+        hat: online ? info.color : -1,
         isLocal: info.id === selfId,
         heldItem: null,
         facing: 1,
@@ -554,7 +453,7 @@ function gameScene({
         lastHitAt: -Infinity,
         target: null,
         draw() {
-          drawPlayer(this);
+          atPixel(this.pos, () => drawPlayer(this));
         },
       },
     ]);
@@ -564,83 +463,53 @@ function gameScene({
 
   function drawPlayer(p) {
     // Círculo no chão só embaixo do próprio Freddy, para se achar no meio da bagunça
-    if (p.accent && p.isLocal) {
-      k.drawEllipse({
-        pos: k.vec2(0, 23),
-        radiusX: 21,
-        radiusY: 7,
-        color: p.accent,
-        opacity: 0.5,
-      });
-    }
+    if (p.accent && p.isLocal) drawSpriteAt("ring", -36, 10, { frame: p.hat });
 
-    const bob = p.moving ? -Math.abs(Math.sin(k.time() * 14)) * 2 : 0;
     const stunned = p.stun > 0;
-    k.pushTransform();
-    if (stunned) k.pushTranslate(Math.sin(k.time() * 50) * 1.5, 0);
-    drawFreddy({ facing: p.facing, bob, accent: p.accent });
-    k.popTransform();
+    drawFreddy({
+      facing: p.facing,
+      moving: p.moving,
+      hat: p.hat,
+      tray: heldTray(p.heldItem),
+      x: stunned && frameAt(20, 2) ? 2 : 0,
+    });
 
     if (stunned) {
-      k.drawText({
-        text: "💫",
-        pos: k.vec2(-18, -36),
-        size: 18,
-        anchor: "center",
+      drawText({
+        text: ICON.stun,
+        pos: k.vec2(frameAt(6, 2) ? -22 : 22, -44),
+        outline: true,
       });
     }
 
     // Online: nome em cima da cartola, na cor do jogador
+    const headY = -64;
     if (online) {
-      const tag = k.formatText({
-        text: p.nick,
-        size: 13,
-        pos: k.vec2(0, -50),
-        anchor: "center",
-        color: p.isLocal ? INK : p.accent,
+      const tag = p.nick.length * 12 + 12;
+      drawBox(0, headY, tag, 24, {
+        fill: p.isLocal ? p.accent : C.ink,
+        border: C.ink,
+        line: PX,
       });
-      k.drawRect({
-        pos: k.vec2(0, -50),
-        width: tag.width + 12,
-        height: 17,
-        radius: 5,
-        anchor: "center",
-        color: p.isLocal ? p.accent : BLACK,
-        opacity: p.isLocal ? 0.95 : 0.7,
-      });
-      k.drawFormattedText(tag);
+      drawText({ text: p.nick, pos: k.vec2(0, headY), color: p.isLocal ? C.ink : p.accent });
     }
 
     // O que está na mão fica acima da cabeça (acima do nome, no online)
     if (p.heldItem) {
-      const itemY = online ? -76 : -56;
-      const label = k.formatText({
-        text: heldItemLabel(p.heldItem),
-        size: 16,
-        pos: k.vec2(0, itemY),
-        anchor: "center",
+      const text = heldItemLabel(p.heldItem);
+      const rows = text.split("\n");
+      const height = rows.length * 26 + 6;
+      const itemY = (online ? headY - 12 : headY + 10) - height / 2;
+      drawBox(0, itemY, rows[0].length * 22 + 10, height, {
+        fill: C.dusk,
+        border: C.steel,
+        line: PX,
       });
-      k.drawRect({
-        pos: k.vec2(0, itemY),
-        width: label.width + 14,
-        height: 26,
-        radius: 8,
-        anchor: "center",
-        color: BLACK,
-        opacity: 0.65,
-      });
-      k.drawFormattedText(label);
+      drawText({ text, pos: k.vec2(1, itemY + 2) });
     }
 
-    if (p.isLocal && nearestStation && !paused) {
-      k.drawText({
-        text: actionHint,
-        pos: k.vec2(0, 38),
-        size: 13,
-        anchor: "center",
-        color: YELLOW,
-        opacity: Math.sin(k.time() * 5) * 0.4 + 0.6,
-      });
+    if (p.isLocal && nearestStation && !paused && frameAt(3, 3)) {
+      drawText({ text: t(actionHint), pos: k.vec2(0, 36), color: YELLOW, outline: true });
     }
   }
 
@@ -653,9 +522,8 @@ function gameScene({
     const p = players.get(id);
     if (!p) return;
     players.delete(id);
-    showFeedback(`${p.nick} saiu`, p.pos.add(0, -40), {
+    showFeedback(t("{name} saiu", { name: p.nick }), p.pos.add(0, -40), {
       color: GRAY,
-      size: 16,
     });
     p.destroy();
   }
@@ -665,75 +533,64 @@ function gameScene({
     k.z(100),
     {
       draw() {
-        k.drawRect({
-          width: GAME_WIDTH,
-          height: HUD_HEIGHT,
-          color: k.rgb(14, 12, 22),
+        box(0, 0, GAME_WIDTH, HUD_HEIGHT, C.ink);
+        box(0, HUD_HEIGHT - 6, GAME_WIDTH, 4, ORANGE);
+        box(0, HUD_HEIGHT - 2, GAME_WIDTH, 2, C.wood);
+
+        const y = 18;
+        const at = (x) => k.vec2(x, y);
+        drawText({ text: t("PONTOS"), pos: at(16), anchor: "left", color: C.steel });
+        drawText({ text: score, pos: at(98), anchor: "left", color: ORANGE });
+
+        // O combo chama atenção quando está rolando
+        const hot = combo > 1;
+        drawText({
+          text: hot ? `${ICON.fire} COMBO ${combo}x` : "COMBO -",
+          pos: at(188),
+          anchor: "left",
+          color: hot ? (frameAt(4, 2) ? YELLOW : GREEN) : C.haze,
         });
-        k.drawRect({
-          pos: k.vec2(0, HUD_HEIGHT - 3),
-          width: GAME_WIDTH,
-          height: 3,
-          color: ORANGE,
+
+        // Mostra quanto falta para a próxima estrela
+        const goal = cfg.thresholds.find((needed) => completedRecipes < needed);
+        drawText({
+          text: `${ICON.pizza} ${completedRecipes}${goal ? `/${goal}` : ""}`,
+          pos: at(338),
+          anchor: "left",
+          color: BLUE,
+        });
+        drawText({
+          text: starRow(starsFor(completedRecipes, cfg.thresholds)),
+          pos: at(430),
+          anchor: "left",
+        });
+
+        const timeLeft = Math.max(0, Math.ceil(gameTime));
+        const hurry = gameTime <= HURRY_TIME;
+        const clock = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`;
+        drawText({ text: ICON.clock, pos: at(552) });
+        drawText({
+          text: clock,
+          pos: at(570),
+          anchor: "left",
+          scale: 2,
+          color: hurry ? (frameAt(4, 2) ? RED : WHITE) : WHITE,
+        });
+
+        const levelLabel = t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
+        drawText({
+          text: online ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
+          pos: at(890),
+          anchor: "right",
+          color: PURPLE,
         });
       },
     },
   ]);
 
-  const addHudText = (text, x, color, anchor = "left", size = 18) =>
-    k.add([
-      k.text(text, { size }),
-      k.pos(x, 21),
-      k.anchor(anchor),
-      k.color(color),
-      k.scale(1),
-      k.z(101),
-    ]);
-
-  const scoreText = addHudText("PONTOS: 0", 16, ORANGE);
-  const comboText = addHudText("COMBO: 0x", 180, GREEN);
-  const recipesText = addHudText("RECEITAS: 0", 300, BLUE);
-  const starsText = addHudText(starRow(0), 465, WHITE);
-  const timerText = addHudText("", 610, WHITE, "center", 22);
-  const levelText = addHudText("", 880, PURPLE, "right");
-
-  const menuButton = addButton(
-    online ? "🚪" : "⏸️",
-    k.vec2(916, 22),
-    () => (online ? toggleRoomMenu() : setPaused(!paused)),
-    {
-      width: 40,
-      height: 32,
-      size: 18,
-      color: k.rgb(60, 54, 80),
-    },
+  addCornerButton(online ? ICON.door : ICON.pause, 1, () =>
+    online ? toggleRoomMenu() : setPaused(!paused),
   );
-  menuButton.z = 150;
-
-  function updateHud() {
-    const levelLabel = `NÍVEL ${level}/${LEVELS.length}`;
-    levelText.text = online ? `👥${players.size}  ${levelLabel}` : levelLabel;
-    scoreText.text = `PONTOS: ${score}`;
-    comboText.text = `COMBO: ${combo}x`;
-    // Mostra quanto falta para a próxima estrela
-    const goal = cfg.thresholds.find((t) => completedRecipes < t);
-    recipesText.text = goal
-      ? `RECEITAS: ${completedRecipes}/${goal}`
-      : `RECEITAS: ${completedRecipes}`;
-    starsText.text = starRow(starsFor(completedRecipes, cfg.thresholds));
-
-    const timeLeft = Math.max(0, Math.ceil(gameTime));
-    const min = Math.floor(timeLeft / 60);
-    const sec = timeLeft % 60;
-    timerText.text = `⏱️ ${min}:${sec.toString().padStart(2, "0")}`;
-
-    if (gameTime <= 30) {
-      timerText.color = RED;
-      timerText.scale = k.vec2(1 + Math.abs(Math.sin(k.time() * 4)) * 0.12);
-    }
-  }
-
-  updateHud();
 
   // ==================== ORDERS ====================
   function generateOrder() {
@@ -751,129 +608,82 @@ function gameScene({
 
   const newRecipes = RECIPES.filter((r) => r.from === level && level > 1);
   const intro = [
-    `NÍVEL ${level}  ·  meta: ${cfg.thresholds[0]} receitas pra ⭐`,
+    t("NÍVEL {level} · meta: {n} receitas pra {star}", { level, n: cfg.thresholds[0] }),
     newRecipes.length
-      ? `Pizzas novas: ${newRecipes.map((r) => r.name).join(", ")}`
+      ? t("Pizzas novas: {names}", { names: newRecipes.map((r) => t(r.name)).join(", ") })
       : "",
-    cfg.intro ?? "",
+    t(cfg.intro ?? ""),
   ].filter(Boolean);
   k.wait(0.4, () => {
-    showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 240), {
+    showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 242), {
       color: YELLOW,
-      size: 22,
       duration: 4,
       rise: false,
     });
   });
 
   k.add([
-    k.z(50),
+    // Por cima da escuridão do apagão
+    k.z(95),
     {
       draw() {
-        const panelX = KITCHEN_RIGHT + 10;
-        const panelWidth = GAME_WIDTH - panelX - 10;
+        const panelX = KITCHEN_RIGHT + 9;
+        const panelWidth = GAME_WIDTH - panelX - 4;
         const centerX = panelX + panelWidth / 2;
 
-        k.drawRect({
-          pos: k.vec2(panelX, HUD_HEIGHT + 6),
-          width: panelWidth,
-          height: GAME_HEIGHT - HUD_HEIGHT - 12,
-          radius: 10,
-          color: k.rgb(16, 14, 26),
-          outline: { width: 2, color: ORANGE },
+        box(KITCHEN_RIGHT - 1, HUD_HEIGHT, GAME_WIDTH - KITCHEN_RIGHT + 1, GAME_HEIGHT - HUD_HEIGHT, C.ink);
+        drawBox(centerX, (GAME_HEIGHT + HUD_HEIGHT) / 2, panelWidth, GAME_HEIGHT - HUD_HEIGHT - 8, {
+          fill: C.night,
+          border: ORANGE,
         });
-        k.drawText({
-          text: "PEDIDOS",
+        drawText({
+          text: t("PEDIDOS"),
           pos: k.vec2(centerX, HUD_HEIGHT + 24),
-          size: 18,
-          anchor: "center",
           color: ORANGE,
         });
 
         if (orders.length === 0) {
-          k.drawText({
-            text: "Aguardando...",
-            pos: k.vec2(centerX, 120),
-            size: 15,
-            anchor: "center",
-            color: GRAY,
-          });
+          drawText({ text: t("Aguardando..."), pos: k.vec2(centerX, 120), color: GRAY });
         }
 
         // Com muitos pedidos (online, sala cheia) os cartões encolhem para caber
-        const top = 84;
-        const space = GAME_HEIGHT - top - 10;
-        const step = Math.min(100, space / Math.max(1, orders.length));
-        const height = step - 8;
-        const compact = height < 84;
+        const top = 82;
+        const space = GAME_HEIGHT - top - 14;
+        const step = Math.min(100, snap(space / Math.max(1, orders.length)));
+        const height = step - 6;
+        const compact = height < 78;
 
         orders.forEach((order, i) => {
           const recipe = RECIPES[order.recipeIndex];
-          const x = panelX + 10;
           const y = top + i * step;
-          const width = panelWidth - 20;
+          const width = panelWidth - 14;
           const progress = Math.max(0, order.timeLeft / order.maxTime);
           const urgent = progress <= 0.25;
-          const barColor =
-            progress > 0.5 ? GREEN : progress > 0.25 ? YELLOW : RED;
+          const barColor = progress > 0.5 ? GREEN : progress > 0.25 ? YELLOW : RED;
 
-          k.drawRect({
-            pos: k.vec2(x, y),
-            width,
-            height,
-            radius: 8,
-            color: k.rgb(36, 30, 50),
-            outline: {
-              width: 2,
-              color:
-                urgent && Math.sin(k.time() * 12) > 0
-                  ? RED
-                  : k.rgb(80, 72, 100),
-            },
+          drawBox(centerX, y + height / 2, width, height, {
+            fill: C.dusk,
+            border: urgent && frameAt(6, 2) ? RED : C.haze,
+            line: PX,
           });
-          const icons = recipe.ingredients
-            .map((ing) => INGREDIENT_ICONS[ing])
-            .join("");
-          const barY = compact ? y + height - 11 : y + 60;
+          const icons = recipe.ingredients.map((ing) => INGREDIENT_ICONS[ing]).join("");
+          const barWidth = snap((width - 24) / 2) * 2;
+          const barX = snap(centerX - barWidth / 2);
 
-          k.drawText({
-            text: recipe.name,
-            pos: k.vec2(centerX, y + (compact ? 10 : 15)),
-            size: compact ? 13 : 17,
-            anchor: "center",
-          });
-          k.drawText({
-            text: icons,
-            pos: k.vec2(centerX, y + (compact ? 27 : 40)),
-            size:
-              (compact ? 15 : 20) *
-              Math.min(1, 6 / recipe.ingredients.length),
-            anchor: "center",
-          });
-          k.drawRect({
-            pos: k.vec2(x + 12, barY),
-            width: width - 24,
-            height: compact ? 6 : 8,
-            radius: 4,
-            color: BLACK,
-            opacity: 0.6,
-          });
-          k.drawRect({
-            pos: k.vec2(x + 12, barY),
-            width: (width - 24) * progress,
-            height: compact ? 6 : 8,
-            radius: 4,
-            color: barColor,
-          });
-          if (!compact) {
-            k.drawText({
-              text: `${Math.ceil(order.timeLeft)}s`,
-              pos: k.vec2(centerX, y + 79),
-              size: 14,
-              anchor: "center",
-              color: urgent ? RED : WHITE,
-            });
+          if (compact) {
+            drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 11) });
+            drawText({ text: icons, pos: k.vec2(centerX + 1, y + height / 2 + 7) });
+            drawBar(barX, y + height - 8, barWidth, 4, progress, barColor);
+            return;
           }
+          drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 16) });
+          drawText({ text: icons, pos: k.vec2(centerX + 1, y + 42) });
+          drawBar(barX, y + 60, barWidth, 6, progress, barColor);
+          drawText({
+            text: `${Math.ceil(order.timeLeft)}s`,
+            pos: k.vec2(centerX, y + 79),
+            color: urgent ? RED : WHITE,
+          });
         });
       },
     },
@@ -896,14 +706,13 @@ function gameScene({
   }
 
   // Fica parado: subindo, invadiria o HUD (linha de cima) ou a barra do forno
-  function stationFeedback(station, text, color, size = 15) {
-    const offset = station.oven ? 32 : 14;
+  function stationFeedback(station, text, color) {
+    const offset = station.oven ? 36 : 12;
     fx("text", {
       text,
       x: station.pos.x,
       y: station.pos.y - STATION_SIZE / 2 - offset,
       color,
-      size,
       rise: false,
     });
   }
@@ -940,7 +749,7 @@ function gameScene({
       return;
     }
     if (item.burnt) {
-      stationFeedback(station, "QUEIMADA! 🗑️", "RED");
+      stationFeedback(station, "QUEIMADA! {trash}", "RED");
       return;
     }
     if (!item.cooked) {
@@ -959,7 +768,7 @@ function gameScene({
       combo = 0;
       fx("sfx", { name: "error" });
       fx("shake", { n: 10 });
-      stationFeedback(station, "ERRADO!", "RED", 20);
+      stationFeedback(station, "{anger} ERRADO!", "RED");
       return;
     }
 
@@ -972,14 +781,14 @@ function gameScene({
     completedRecipes++;
     orders.splice(orderIndex, 1);
     p.heldItem = null;
-    fx("sfx", { name: "interaction" });
+    fx("sfx", { name: "deliver" });
 
     fx("text", {
       text: `+${pts}`,
       x: p.pos.x,
       y: p.pos.y - 40,
       color: "GREEN",
-      size: 24,
+      scale: 2,
       duration: 1.3,
     });
     if (combo > 1) {
@@ -988,20 +797,21 @@ function gameScene({
         x: KITCHEN_RIGHT / 2,
         y: 250,
         color: "GREEN",
-        size: 32,
+        scale: 2,
         duration: 1,
       });
     }
 
     const starsNow = starsFor(completedRecipes, cfg.thresholds);
     if (starsNow > starsBefore) {
-      fx("sfx", { name: "levelComplete" });
+      fx("sfx", { name: "star" });
       fx("text", {
-        text: `${starRow(starsNow)} ESTRELA!`,
+        text: "{stars} ESTRELA!",
+        vars: { stars: starRow(starsNow) },
         x: KITCHEN_RIGHT / 2,
         y: 200,
         color: "YELLOW",
-        size: 28,
+        scale: 2,
         duration: 1.4,
       });
     }
@@ -1028,18 +838,18 @@ function gameScene({
       oven.elapsed = 0;
       oven.warned = false;
       p.heldItem = null;
-      fxFor(p, "sfx", { name: "interaction" });
-      stationFeedback(station, "🔥", "ORANGE", 20);
+      fxFor(p, "sfx", { name: "oven" });
+      stationFeedback(station, ICON.fire, "ORANGE");
       return;
     }
 
     if (status === "cooking") {
-      stationFeedback(station, "⏱️ ASSANDO...", "YELLOW");
+      stationFeedback(station, "{clock} ASSANDO...", "YELLOW");
       return;
     }
 
     if (item) {
-      stationFeedback(station, "MAOS CHEIAS!", "ORANGE");
+      stationFeedback(station, "MÃOS CHEIAS!", "ORANGE");
       return;
     }
 
@@ -1050,9 +860,8 @@ function gameScene({
     fxFor(p, "sfx", { name: "interaction" });
     stationFeedback(
       station,
-      status === "done" ? "✅" : "💨",
+      status === "done" ? ICON.check : ICON.burnt,
       status === "done" ? "GREEN" : "GRAY",
-      20,
     );
   }
 
@@ -1072,7 +881,7 @@ function gameScene({
         by: [p.pid],
       };
       fxFor(p, "sfx", { name: "interaction" });
-      stationFeedback(station, "✓", "GREEN", 20);
+      stationFeedback(station, ICON.check, "GREEN");
       return;
     }
 
@@ -1088,7 +897,7 @@ function gameScene({
     item.ingredients.push(type);
     touch(item, p);
     fxFor(p, "sfx", { name: "interaction" });
-    stationFeedback(station, "✓", "GREEN", 20);
+    stationFeedback(station, ICON.check, "GREEN");
   }
 
   // Só quem roda a partida (solo/host) chama isto
@@ -1099,7 +908,7 @@ function gameScene({
 
     if (isStationBlocked(animatronics, station.index)) {
       fxFor(p, "sfx", { name: "error" });
-      stationFeedback(station, "BLOQUEADO! 📦", "PURPLE");
+      stationFeedback(station, "BLOQUEADO! {box}", "PURPLE");
       return;
     }
 
@@ -1107,8 +916,8 @@ function gameScene({
       case "trash":
         if (p.heldItem) {
           p.heldItem = null;
-          fxFor(p, "sfx", { name: "error" });
-          stationFeedback(station, "🗑️", "GRAY", 20);
+          fxFor(p, "sfx", { name: "trash" });
+          stationFeedback(station, ICON.trash, "GRAY");
         }
         break;
       case "delivery":
@@ -1150,14 +959,13 @@ function gameScene({
       p.hitCooldown = 1.5;
       fx("text", {
         ...at,
-        text: dropped ? "💥 DERRUBOU!" : "💥",
+        text: dropped ? "{boom} DERRUBOU!" : ICON.boom,
         color: "RED",
-        size: 20,
       });
     } else {
       p.stun = 1.2;
       p.hitCooldown = 2.5;
-      fx("text", { ...at, text: "💢 BICADA!", color: "YELLOW", size: 20 });
+      fx("text", { ...at, text: "{anger} BICADA!", color: "YELLOW" });
     }
     fxFor(p, a.type === "taylor" ? "scare" : "hurt");
     penalizeHit(p, at);
@@ -1177,7 +985,7 @@ function gameScene({
       y: at.y - 26,
       text: `-${penalty}`,
       color: "RED",
-      size: 24,
+      scale: 2,
       duration: 1.3,
     });
   }
@@ -1234,11 +1042,11 @@ function gameScene({
     }
 
     fx("text", {
-      text: "⏰ FIM DE TURNO! ⏰",
+      text: "{clock} FIM DE TURNO! {clock}",
       x: KITCHEN_RIGHT / 2,
       y: 250,
       color: "YELLOW",
-      size: 32,
+      scale: 2,
       duration: 1.2,
     });
 
@@ -1249,6 +1057,82 @@ function gameScene({
         stars: [...stars, levelStars],
       }),
     );
+  }
+
+  // ==================== TUTORIAL ====================
+  // No solo o relógio e os animatrônicos esperam a primeira pizza sair
+  let tutorial = level === 1 && !settings.tutorialDone;
+  const firstLesson = tutorial && !online;
+  let tutorialBefore = { held: null, recipes: 0 };
+  let guide = null;
+
+  function finishTutorial() {
+    tutorial = false;
+    guide = null;
+    setSetting("tutorialDone", true);
+  }
+
+  function updateTutorial() {
+    if (!tutorial) return;
+    // Entregou a pizza que estava na mão: aprendeu
+    const delivered =
+      tutorialBefore.held?.cooked && !me.heldItem && completedRecipes > tutorialBefore.recipes;
+    tutorialBefore = { held: me.heldItem, recipes: completedRecipes };
+    if (delivered) {
+      finishTutorial();
+      showFeedback(t("É ISSO AÍ! Agora é com você."), k.vec2(KITCHEN_RIGHT / 2, 240), {
+        color: YELLOW,
+        duration: 2.5,
+        rise: false,
+      });
+      return;
+    }
+    guide = tutorialStep({
+      held: me.heldItem,
+      orders,
+      stations: stationObjects,
+      ovens: stationObjects
+        .filter((s) => s.oven)
+        .map((s) => ({ station: s, status: ovenStatus(s.oven) })),
+    });
+  }
+
+  k.add([
+    k.z(94),
+    {
+      draw() {
+        if (!tutorial || !guide || paused) return;
+        const { text, station } = guide;
+        if (station) {
+          const hop = [0, 4, 8, 4][frameAt(8, 4)];
+          // Com pizza dentro, sobe para não tampar a barra e o aviso do forno
+          const above = station.oven?.item ? 116 : station.oven ? 72 : 52;
+          drawText({
+            text: ICON.down,
+            pos: k.vec2(station.pos.x, station.pos.y - above - hop),
+            scale: 2,
+            outline: true,
+          });
+        }
+        const y = 468;
+        drawBox(KITCHEN_RIGHT / 2, y, 500, 40, { fill: C.night, border: YELLOW, shadow: 4 });
+        drawText({ text, pos: k.vec2(KITCHEN_RIGHT / 2, y) });
+      },
+    },
+  ]);
+  if (tutorial) {
+    const skipText = () => t(isMobile ? "PULAR" : "PULAR (T)");
+    const skip = addButton(skipText(), k.vec2(KITCHEN_RIGHT - 60, 474), finishTutorial, {
+      width: 104,
+      height: 32,
+      tone: "dim",
+    });
+    skip.z = 95;
+    skip.onUpdate(() => {
+      skip.label.text = skipText();
+      if (!tutorial) skip.destroy();
+    });
+    k.onKeyPress("t", () => tutorial && finishTutorial());
   }
 
   // ==================== PAUSE (solo) ====================
@@ -1263,36 +1147,62 @@ function gameScene({
     }
 
     pauseLayer = k.add([k.z(400)]);
-    pauseLayer.add([
-      k.rect(GAME_WIDTH, GAME_HEIGHT),
-      k.color(BLACK),
-      k.opacity(0.6),
-    ]);
-    addPanel(380, 280, k.vec2(GAME_WIDTH / 2, 250), pauseLayer);
-    addLabel("PAUSADO", k.vec2(GAME_WIDTH / 2, 155), {
-      size: 40,
+    addCurtain(pauseLayer);
+    addPanel(380, 310, k.vec2(GAME_WIDTH / 2, 250), pauseLayer);
+    addLabel(t("PAUSADO"), k.vec2(GAME_WIDTH / 2, 136), {
+      scale: 3,
       color: ORANGE,
       parent: pauseLayer,
     });
-    addButton(
-      "CONTINUAR",
-      k.vec2(GAME_WIDTH / 2, 235),
-      () => setPaused(false),
-      {
+    const items = [
+      ["CONTINUAR", () => setPaused(false), "green"],
+      ["OPÇÕES", showOptions, "blue"],
+      ["MENU", () => k.go("menu"), "dim"],
+    ];
+    items.forEach(([text, onPress, tone], i) => {
+      addButton(t(text), k.vec2(GAME_WIDTH / 2, 200 + i * 60), onPress, {
+        height: 48,
+        tone,
         parent: pauseLayer,
-      },
-    );
-    addButton("MENU", k.vec2(GAME_WIDTH / 2, 305), () => k.go("menu"), {
-      color: k.rgb(90, 84, 120),
-      parent: pauseLayer,
+      });
     });
     if (!isMobile) {
-      addLabel("ESC - Continuar  ·  Q - Menu", k.vec2(GAME_WIDTH / 2, 362), {
-        size: 15,
+      addLabel(t("ESC: continuar · Q: menu"), k.vec2(GAME_WIDTH / 2, 376), {
         color: GRAY,
         parent: pauseLayer,
       });
     }
+  }
+
+  function addCurtain(parent) {
+    parent.add([
+      {
+        draw() {
+          drawShade(0, 0, GAME_WIDTH, GAME_HEIGHT, 1);
+        },
+      },
+    ]);
+  }
+
+  function showOptions() {
+    openOptions({
+      // Fecha e abre o que está por baixo, para vir no outro idioma
+      onLanguage() {
+        closeModal();
+        const toggleLayer = online ? toggleRoomMenu : () => setPaused(!paused);
+        toggleLayer();
+        toggleLayer();
+        showOptions();
+      },
+      extra: level === 1 ? [{
+        label: `${ICON.warn}  Tutorial`,
+        button: t("VER DE NOVO"),
+        onPress: () => {
+          tutorial = true;
+          return t("LIGADO");
+        },
+      }] : [],
+    });
   }
 
   // ==================== MENU DA SALA (online não pausa) ====================
@@ -1305,31 +1215,29 @@ function gameScene({
     }
 
     menuLayer = k.add([k.z(400)]);
-    menuLayer.add([
-      k.rect(GAME_WIDTH, GAME_HEIGHT),
-      k.color(BLACK),
-      k.opacity(0.45),
-    ]);
-    addPanel(420, 260, k.vec2(GAME_WIDTH / 2, 250), menuLayer);
-    addLabel(`SALA ${session.code}`, k.vec2(GAME_WIDTH / 2, 155), {
-      size: 34,
+    addCurtain(menuLayer);
+    addPanel(420, 320, k.vec2(GAME_WIDTH / 2, 250), menuLayer);
+    addLabel(t("SALA {code}", { code: session.code }), k.vec2(GAME_WIDTH / 2, 128), {
+      scale: 2,
       color: ORANGE,
       parent: menuLayer,
     });
-    addLabel("O jogo continua rolando!", k.vec2(GAME_WIDTH / 2, 192), {
-      size: 15,
+    addLabel(t("O jogo continua rolando!"), k.vec2(GAME_WIDTH / 2, 164), {
       color: GRAY,
       parent: menuLayer,
     });
-    addButton("CONTINUAR", k.vec2(GAME_WIDTH / 2, 245), toggleRoomMenu, {
-      parent: menuLayer,
+    const items = [
+      ["CONTINUAR", toggleRoomMenu, "green"],
+      ["OPÇÕES", showOptions, "blue"],
+      [role === "host" ? "ENCERRAR SALA" : "SAIR DA SALA", () => leaveRoom(session), "red"],
+    ];
+    items.forEach(([text, onPress, tone], i) => {
+      addButton(t(text), k.vec2(GAME_WIDTH / 2, 216 + i * 60), onPress, {
+        height: 48,
+        tone,
+        parent: menuLayer,
+      });
     });
-    addButton(
-      role === "host" ? "ENCERRAR SALA" : "SAIR DA SALA",
-      k.vec2(GAME_WIDTH / 2, 312),
-      () => leaveRoom(session),
-      { color: RED, parent: menuLayer },
-    );
   }
 
   // Cliente: aviso quando o host some ou a conexão engasga
@@ -1340,22 +1248,15 @@ function gameScene({
         draw() {
           const stalled = k.time() - lastSnapshotAt > 2.5;
           if (!hostAway && !stalled) return;
-          k.drawRect({
-            pos: k.vec2(0, HUD_HEIGHT),
-            width: KITCHEN_RIGHT,
-            height: GAME_HEIGHT - HUD_HEIGHT,
-            color: BLACK,
-            opacity: 0.55,
-          });
-          k.drawText({
+          drawShade(0, HUD_HEIGHT, KITCHEN_RIGHT, GAME_HEIGHT - HUD_HEIGHT, 1);
+          drawText({
             text: hostAway
-              ? "⏸️ O host saiu da aba do jogo...\nA partida volta quando ele voltar."
-              : "📡 Conexão instável...",
+              ? t("{pause} O host saiu da aba do jogo...\nA partida volta quando ele voltar.")
+              : t("{wifi} Conexão instável..."),
             pos: k.vec2(KITCHEN_RIGHT / 2, GAME_HEIGHT / 2),
-            size: 20,
             align: "center",
-            anchor: "center",
             color: YELLOW,
+            outline: true,
           });
         },
       },
@@ -1485,11 +1386,13 @@ function gameScene({
 
   // ==================== INPUT ====================
   k.onKeyPress("space", tryInteract);
-  k.onKeyPress(["escape", "p"], () =>
-    online ? toggleRoomMenu() : setPaused(!paused),
-  );
+  k.onKeyPress(["escape", "p"], () => {
+    if (closeModal()) return;
+    if (online) toggleRoomMenu();
+    else setPaused(!paused);
+  });
   k.onKeyPress("q", () => {
-    if (paused) k.go("menu");
+    if (paused && !isModalOpen()) k.go("menu");
   });
 
   function readMoveInput() {
@@ -1506,8 +1409,11 @@ function gameScene({
 
   // ==================== UPDATE ====================
   function simulate(dt) {
-    updateLights(dt);
-    animatronics.forEach((a) => updateAnimatronic(a, dt, world));
+    const learning = tutorial && firstLesson;
+    if (!learning) {
+      updateLights(dt);
+      animatronics.forEach((a) => updateAnimatronic(a, dt, world));
+    }
 
     // Fornos
     stationObjects.forEach((station) => {
@@ -1523,9 +1429,11 @@ function gameScene({
       if (oven.elapsed >= OVEN_COOK_TIME + OVEN_BURN_TIME) {
         oven.item.burnt = true;
         fx("sfx", { name: "error" });
-        stationFeedback(station, "QUEIMOU!", "RED", 20);
+        stationFeedback(station, "QUEIMOU!", "RED");
       }
     });
+
+    if (learning) return;
 
     // Pedidos
     spawnTimer += dt;
@@ -1547,7 +1455,7 @@ function gameScene({
           x: KITCHEN_RIGHT / 2,
           y: 250,
           color: "RED",
-          size: 28,
+          scale: 2,
           duration: 1.5,
         });
       }
@@ -1556,6 +1464,35 @@ function gameScene({
     // Tempo
     gameTime -= dt;
     if (gameTime <= 0) endLevel();
+  }
+
+  // Música e avisos sonoros saem do estado da partida, igual no host e nos clientes
+  let lightsHeard = "on";
+  let lastTick = Infinity;
+  function updateSound() {
+    if (lights !== lightsHeard) {
+      if (lights === "dark") {
+        playMusic("blackout");
+        burstStatic(0.7, 0.6);
+      } else if (lightsHeard === "dark") {
+        playMusic("kitchen");
+      }
+      lightsHeard = lights;
+    }
+    setMusicSpeed(gameTime <= HURRY_TIME && lights !== "dark" ? 1.3 : 1);
+    const second = Math.ceil(gameTime);
+    if (second <= TICK_TIME && second > 0 && second < lastTick) playSfx("tick");
+    lastTick = second;
+  }
+
+  // Forno que acabou de ficar pronto avisa com um sininho
+  function updateOvenBells() {
+    stationObjects.forEach(({ oven }) => {
+      if (!oven) return;
+      const status = ovenStatus(oven);
+      if (status === "done" && oven.lastStatus === "cooking") playSfx("ding");
+      oven.lastStatus = status;
+    });
   }
 
   // Cliente: entre um pacote do host e outro, os relógios andam sozinhos
@@ -1635,6 +1572,8 @@ function gameScene({
       }
     }
 
-    updateHud();
+    updateTutorial();
+    updateSound();
+    updateOvenBells();
   });
 }

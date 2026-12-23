@@ -21,11 +21,7 @@
     <meta property="og:image:width" content="1456" />
     <meta property="og:image:height" content="826" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Ctext%20y='48'%20font-size='48'%3E🍕%3C/text%3E%3C/svg%3E"
-    />
+    <link rel="icon" href="data:," />
     <style>
       * {
         margin: 0;
@@ -56,43 +52,48 @@
 
       #game-container {
         position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        height: 100dvh;
+        inset: 0;
         display: flex;
         justify-content: center;
         align-items: center;
+        overflow: hidden;
         z-index: 1;
-        background: #14121f;
+        background: #0d0b14;
+      }
+
+      /* src/device.js puts "mobile" on <html>, so a phone on its side never
+         gets the computer layout, no matter how wide its screen is. */
+      #game-frame {
+        flex: none;
+        width: min(96vw, 184vh);
+        aspect-ratio: 2 / 1;
+        box-shadow:
+          0 0 0 4px #0d0b14,
+          0 0 0 8px #f5852a,
+          0 0 0 12px #0d0b14,
+          12px 12px 0 12px #171224;
+      }
+
+      /* --zoom comes from src/zoom.js */
+      .mobile #game-frame {
+        width: calc(100vw * var(--zoom, 1));
+        height: calc(100vh * var(--zoom, 1));
+        height: calc(100dvh * var(--zoom, 1));
+        aspect-ratio: auto;
+        box-shadow: none;
       }
 
       #game-canvas {
         display: block;
-        background: #14121f;
       }
 
-      @media (min-width: 769px) {
-        #game-canvas {
-          width: min(95vw, 1100px);
-          height: min(95vh, 550px);
-          aspect-ratio: 2 / 1;
-          border: 4px solid #ffa500;
-          border-radius: 10px;
-          box-shadow: 0 0 40px rgba(255, 165, 0, 0.5);
-        }
-      }
-
-      @media (max-width: 768px) {
-        #game-canvas {
-          width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          border: none;
-          border-radius: 0;
-          box-shadow: none;
-        }
+      /* Pixel art drawn by src/touch.js */
+      .pixels {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: crisp-edges;
+        image-rendering: pixelated;
       }
 
       /* Mobile controls */
@@ -105,6 +106,8 @@
         height: 200px;
         z-index: 1000;
         pointer-events: none;
+        --size: 120px;
+        --gap: 30px;
       }
 
       .mobile-controls.active {
@@ -113,56 +116,40 @@
 
       .joystick {
         position: absolute;
-        left: 30px;
-        bottom: 30px;
-        width: 120px;
-        height: 120px;
+        left: var(--gap);
+        bottom: var(--gap);
+        width: var(--size);
+        height: var(--size);
+        opacity: 0.85;
         pointer-events: all;
       }
 
-      .joystick-base {
-        width: 120px;
-        height: 120px;
-        border-radius: 50%;
-        background: rgba(255, 165, 0, 0.3);
-        border: 3px solid rgba(255, 165, 0, 0.6);
-        position: absolute;
-      }
-
       .joystick-stick {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        background: rgba(255, 165, 0, 0.8);
-        border: 3px solid #ffa500;
         position: absolute;
-        left: 30px;
-        top: 30px;
+        left: 25%;
+        top: 25%;
+        width: 50%;
+        height: 50%;
       }
 
       .action-button {
         position: absolute;
-        right: 30px;
-        bottom: 30px;
-        width: 100px;
-        height: 100px;
-        border-radius: 50%;
-        background: rgba(76, 175, 80, 0.8);
-        border: 4px solid #4caf50;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 36px;
-        color: white;
-        font-weight: bold;
+        right: var(--gap);
+        bottom: var(--gap);
+        width: calc(var(--size) * 0.88);
+        height: calc(var(--size) * 0.88);
+        opacity: 0.9;
         pointer-events: all;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-        user-select: none;
       }
 
-      .action-button:active {
-        transform: scale(0.9);
-        background: rgba(56, 142, 60, 0.9);
+      /* Two frames side by side in the DOM: up and pressed */
+      .action-button .pixels + .pixels,
+      .action-button:active .pixels {
+        display: none;
+      }
+
+      .action-button:active .pixels + .pixels {
+        display: block;
       }
 
       /* Zoom (mobile): small and see-through, on the left edge.
@@ -182,35 +169,10 @@
         display: flex;
       }
 
-      /* Just the + and - signs, drawn with bars so they sit centered and
-         lined up on every phone (Safari's font pushes the text "−" off). */
       .zoom-button {
-        position: relative;
         width: 36px;
         height: 36px;
-        opacity: 0.7;
-        filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
-      }
-
-      .zoom-button::before,
-      .zoom-button::after {
-        content: "";
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        background: #fff;
-      }
-
-      .zoom-button::before {
-        width: 16px;
-        height: 4px;
-        margin: -2px 0 0 -8px;
-      }
-
-      #zoomIn::after {
-        width: 4px;
-        height: 16px;
-        margin: -8px 0 0 -2px;
+        opacity: 0.75;
       }
 
       .zoom-button:active {
@@ -218,7 +180,7 @@
       }
 
       .zoom-button.off {
-        opacity: 0.25;
+        opacity: 0.3;
       }
 
       /* Portrait warning (mobile) */
@@ -226,33 +188,19 @@
         display: none;
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.92);
-        flex-direction: column;
+        background: #0d0b14;
         justify-content: center;
         align-items: center;
-        gap: 16px;
         z-index: 10000;
-        color: white;
-        text-align: center;
-        padding: 16px;
       }
 
       .orientation-overlay.active {
         display: flex;
       }
 
-      .orientation-overlay h1 {
-        font-size: 32px;
-        color: #ffa500;
-      }
-
-      .orientation-overlay p {
-        font-size: 20px;
-        max-width: 80%;
-      }
-
-      .orientation-overlay .icon {
-        font-size: 56px;
+      .orientation-overlay .pixels {
+        width: min(86vw, 420px);
+        height: auto;
       }
 
       /* Loading indicator */
@@ -261,54 +209,35 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        color: #ffa500;
-        font-size: 24px;
+        color: #f5852a;
+        font: bold 20px "Courier New", monospace;
+        letter-spacing: 4px;
         z-index: 999;
       }
 
       @media (orientation: landscape) and (max-height: 500px) {
         .mobile-controls {
           height: 150px;
-        }
-        .joystick {
-          width: 90px;
-          height: 90px;
-          left: 20px;
-          bottom: 20px;
-        }
-        .joystick-base {
-          width: 90px;
-          height: 90px;
-        }
-        .joystick-stick {
-          width: 45px;
-          height: 45px;
-          left: 22.5px;
-          top: 22.5px;
-        }
-        .action-button {
-          width: 80px;
-          height: 80px;
-          right: 20px;
-          bottom: 20px;
-          font-size: 28px;
+          --size: 90px;
+          --gap: 20px;
         }
       }
     </style>
   </head>
   <body>
-    <div class="loading">🍕 Carregando...</div>
+    <div class="loading">LOADING</div>
     <div id="game-container">
-      <canvas id="game-canvas"></canvas>
+      <div id="game-frame">
+        <canvas id="game-canvas"></canvas>
+      </div>
     </div>
 
     <!-- Mobile Controls -->
     <div class="mobile-controls" id="mobileControls">
       <div class="joystick" id="joystick">
-        <div class="joystick-base"></div>
         <div class="joystick-stick" id="joystickStick"></div>
       </div>
-      <div class="action-button" id="actionButton">⚡</div>
+      <div class="action-button" id="actionButton" role="button" aria-label="Usar estação"></div>
     </div>
 
     <div class="zoom-controls" id="zoomControls">
@@ -316,11 +245,7 @@
       <div class="zoom-button" id="zoomOut" role="button" aria-label="Diminuir zoom"></div>
     </div>
 
-    <div class="orientation-overlay" id="orientationOverlay">
-      <div class="icon">📱</div>
-      <h1>Vire o celular!</h1>
-      <p>Gire o dispositivo para o modo paisagem para jogar.</p>
-      <div class="icon">🔄</div>
+    <div class="orientation-overlay" id="orientationOverlay" role="alert" aria-label="Vire o celular: o jogo é na horizontal">
     </div>
 
     <script type="module" src="/main.js"></script>

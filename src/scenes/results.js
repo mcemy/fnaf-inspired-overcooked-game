@@ -1,7 +1,7 @@
 import {
   k,
+  C,
   WHITE,
-  BLACK,
   ORANGE,
   GREEN,
   RED,
@@ -10,15 +10,22 @@ import {
   PURPLE,
   GRAY,
   playerColor,
+  drawText,
+  drawSpriteAt,
+  frameAt,
+  snap,
 } from "../engine.js";
+import { ICON } from "../icons.js";
+import { t } from "../i18n.js";
 import {
   GAME_WIDTH,
   GAME_HEIGHT,
   LEVELS,
   STAR_THRESHOLDS,
 } from "../config.js";
-import { playSfx, playScreech } from "../audio.js";
-import { drawFreddy } from "../draw.js";
+import { playSfx, playScreech, playMusic } from "../audio.js";
+import { burstStatic } from "../crt.js";
+import { box } from "../draw.js";
 import {
   addBackdrop,
   addPanel,
@@ -32,6 +39,8 @@ import {
   bestScore,
   getPlayerName,
   getRanking,
+  submitGlobal,
+  fetchGlobal,
 } from "../ranking.js";
 import {
   enterScene,
@@ -44,57 +53,84 @@ import {
 } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
-const DIM_BUTTON = k.rgb(90, 84, 120);
-const MEDALS = ["🥇", "🥈", "🥉"];
+const MEDALS = [ICON.medal1, ICON.medal2, ICON.medal3];
 
 const sum = (list) => list.reduce((total, n) => total + n, 0);
 
 // ==================== RANKING ====================
 // Solo: uma linha por partida. Online: uma linha por pessoa da sala, com os
 // pontos que ela fez (quem ajudou numa pizza divide os pontos da entrega).
+// Devolve a linha para mostrar já (deste aparelho) e, em `global`, a promessa da
+// posição entre todo mundo.
 function saveRun(data, score, stars) {
   const totalStars = sum(stars);
 
   if (!data.session) {
+    const name = getPlayerName();
     const position = recordRun({
       runId: data.runId,
       mode: "solo",
-      names: [getPlayerName() || "???"],
+      names: [name || "???"],
       score,
       stars: totalStars,
     });
-    return rankingLine(position, "solo");
+    const run = { mode: "solo", runId: data.runId, name, score, stars: totalStars };
+    return { ...rankingLine(position, "solo"), global: submitGlobal(run) };
   }
 
+  // Cada um manda só a própria pontuação para o ranking global
   let mine = null;
+  let global = Promise.resolve(null);
   (data.standings ?? []).forEach((entry) => {
+    const runId = `${data.runId}:${entry.id}`;
     const position = recordRun({
-      runId: `${data.runId}:${entry.id}`,
+      runId,
       mode: "coop",
       names: [entry.name],
       score: entry.points,
       stars: totalStars,
     });
-    if (entry.id === data.session.selfId) mine = position;
+    if (entry.id !== data.session.selfId) return;
+    mine = position;
+    global = submitGlobal({
+      mode: "coop",
+      runId,
+      name: entry.name,
+      score: entry.points,
+      stars: totalStars,
+    });
   });
-  return rankingLine(mine, "coop");
+  return { ...rankingLine(mine, "coop"), global };
+}
+
+// Mostra a posição do aparelho e troca pela global quando ela chega
+function addRankingLine(ranking, y) {
+  const label = addLabel(ranking.text, k.vec2(CX, y), { color: ranking.color });
+  ranking.global.then((position) => {
+    if (!position || !label.exists()) return;
+    label.color = position === 1 ? WHITE : YELLOW;
+    label.text =
+      position === 1
+        ? t("{star} RECORDE MUNDIAL! {star}")
+        : t("{trophy} {n}º lugar no ranking global!", { n: position });
+  });
 }
 
 function rankingLine(position, mode) {
-  if (position === 1) return { text: "🎉 NOVO RECORDE! 🎉", color: WHITE };
+  if (position === 1) return { text: t("{star} NOVO RECORDE! {star}"), color: WHITE };
   if (position) {
-    return { text: `🏆 ${position}º lugar no ranking!`, color: YELLOW };
+    return { text: t("{trophy} {n}º lugar no ranking!", { n: position }), color: YELLOW };
   }
   const best = bestScore(mode);
   return {
-    text: best > 0 ? `Recorde: ${best}` : "Ainda sem recorde",
+    text: best > 0 ? t("Recorde: {score}", { score: best }) : t("Ainda sem recorde"),
     color: GRAY,
   };
 }
 
 // Tabela de jogadores: posição (medalha no top 3), nome na cor do chapéu,
 // pizzas em que ajudou e pontos
-function addBoard(entries, { y, gap = 26, size = 18, highlight = null }) {
+function addBoard(entries, { y, gap = 26, highlight = null }) {
   k.add([
     k.z(12),
     {
@@ -102,26 +138,16 @@ function addBoard(entries, { y, gap = 26, size = 18, highlight = null }) {
         entries.forEach((entry, i) => {
           const rowY = y + i * gap;
           const mine = highlight && highlight(entry);
-          if (mine) {
-            k.drawRect({
-              pos: k.vec2(CX, rowY),
-              width: 470,
-              height: gap - 3,
-              radius: 6,
-              anchor: "center",
-              color: YELLOW,
-              opacity: 0.12 + Math.sin(k.time() * 5) * 0.06,
-            });
-          }
+          if (mine) box(CX - 236, snap(rowY) - 12, 472, 24, frameAt(3, 2) ? C.plum : C.dusk);
           const nameColor = playerColor(entry.color) ?? (mine ? YELLOW : WHITE);
           const cells = [
-            [MEDALS[i] ?? `${i + 1}º`, CX - 215, "left", WHITE],
+            [MEDALS[i] ?? t("{n}º", { n: i + 1 }), CX - 215, "left", WHITE],
             [entry.name, CX - 165, "left", nameColor],
-            [entry.pizzas != null ? `🍕 ${entry.pizzas}` : "", CX + 95, "right", GRAY],
+            [entry.pizzas != null ? `${ICON.pizza} ${entry.pizzas}` : "", CX + 95, "right", GRAY],
             [`${entry.points} pts`, CX + 215, "right", mine ? YELLOW : ORANGE],
           ];
           cells.forEach(([text, x, anchor, color]) => {
-            k.drawText({ text, pos: k.vec2(x, rowY), size, anchor, color });
+            drawText({ text, pos: k.vec2(x, rowY), anchor, color });
           });
         });
       },
@@ -130,11 +156,11 @@ function addBoard(entries, { y, gap = 26, size = 18, highlight = null }) {
 }
 
 // Ranking salvo no aparelho, no mesmo formato da tabela de jogadores
-function localBoard(mode, limit) {
+function localBoard(mode, limit, highlight) {
   return getRanking()[mode].slice(0, limit).map((entry) => {
     const [first = "???", ...others] = entry.names ?? [];
     return {
-      runId: entry.runId,
+      mine: entry.runId === highlight,
       name: others.length ? `${first} +${others.length}` : first,
       points: entry.score,
     };
@@ -143,43 +169,42 @@ function localBoard(mode, limit) {
 
 // Quem não é host só espera o host decidir
 function addWaitingForHost(y) {
-  const label = addLabel("Esperando o host...", k.vec2(CX, y), {
-    size: 20,
-    color: GRAY,
-  });
+  const label = addLabel("", k.vec2(CX, y), { color: YELLOW });
   label.onUpdate(() => {
-    label.opacity = 0.6 + Math.sin(k.time() * 4) * 0.4;
+    label.text = t("Esperando o host") + ".".repeat(1 + frameAt(2, 3));
   });
   return label;
 }
 
 function addLeaveRoom(session, y) {
-  addButton("SAIR DA SALA", k.vec2(CX, y), () => leaveRoom(session), {
+  addButton(t("SAIR DA SALA"), k.vec2(CX, y), () => leaveRoom(session), {
     width: 220,
     height: 38,
-    size: 18,
-    color: DIM_BUTTON,
+    tone: "dim",
   });
   k.onKeyPress("escape", () => leaveRoom(session));
 }
 
 function addConfetti() {
-  const colors = [ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE];
-  k.loop(0.06, () => {
+  const colors = [ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE, C.pink];
+  k.loop(0.05, () => {
+    const color = k.choose(colors);
+    const speed = k.rand(90, 200);
+    const start = k.rand(0, GAME_WIDTH);
+    const phase = k.rand(0, 6);
+    let y = -10;
     k.add([
-      k.rect(8, 12),
-      k.pos(k.rand(0, GAME_WIDTH), -10),
-      k.anchor("center"),
-      k.color(k.choose(colors)),
-      k.rotate(k.rand(0, 360)),
-      k.move(k.vec2(k.rand(-0.3, 0.3), 1), k.rand(120, 220)),
-      k.opacity(1),
-      k.lifespan(4),
       k.z(5),
       {
-        spin: k.rand(-360, 360),
         update() {
-          this.angle += this.spin * k.dt();
+          y += speed * k.dt();
+          if (y > GAME_HEIGHT) this.destroy();
+        },
+        draw() {
+          // Papel girando: alterna entre deitado e em pé
+          const x = snap(start + Math.sin(y / 40 + phase) * 16);
+          const flat = Math.floor(y / 24 + phase) % 2;
+          box(x, snap(y), flat ? 10 : 4, flat ? 4 : 10, color);
         },
       },
     ]);
@@ -190,6 +215,7 @@ export function registerResultScenes() {
   // ==================== LEVEL COMPLETE SCENE ====================
   k.scene("levelcomplete", (data) => {
     enterScene({ inGame: false });
+    playMusic(null);
     addBackdrop();
 
     const session = data.session ?? null;
@@ -221,22 +247,21 @@ export function registerResultScenes() {
     if (session) {
       // Online: resumo mais curto e os 3 melhores da fase
       addPanel(600, 450, k.vec2(CX, 250));
-      addLabel(`NÍVEL ${data.level} CONCLUÍDO!`, k.vec2(CX, 62), {
-        size: 32,
+      addLabel(t("NÍVEL {n} CONCLUÍDO!", { n: data.level }), k.vec2(CX, 62), {
+        scale: 2,
         color: GREEN,
       });
-      addStars(levelStars, 110, { size: 40, spacing: 60 });
+      addStars(levelStars, 114, { spacing: 84 });
       addLabel(
-        `Receitas: ${data.completedRecipes}  ·  Pontos da fase: ${data.score}`,
+        t("Receitas: {n}  ·  Pontos da fase: {score}", { n: data.completedRecipes, score: data.score }),
         k.vec2(CX, 154),
-        { size: 18, color: BLUE },
+        { color: BLUE },
       );
-      addLabel(`Total da equipe: ${data.totalScore}`, k.vec2(CX, 186), {
-        size: 24,
+      addLabel(t("Total da equipe: {score}", { score: data.totalScore }), k.vec2(CX, 186), {
+        scale: 2,
         color: ORANGE,
       });
-      addLabel("🏆 MELHORES DA FASE", k.vec2(CX, 224), {
-        size: 18,
+      addLabel(t("{trophy} MELHORES DA FASE"), k.vec2(CX, 224), {
         color: YELLOW,
       });
       addBoard((data.levelBoard ?? []).slice(0, 3), {
@@ -246,26 +271,29 @@ export function registerResultScenes() {
       buttonY = 380;
     } else {
       addPanel(560, 420, k.vec2(CX, 250));
-      addLabel(`NÍVEL ${data.level} CONCLUÍDO!`, k.vec2(CX, 78), {
-        size: 34,
+      addLabel(t("NÍVEL {n} CONCLUÍDO!", { n: data.level }), k.vec2(CX, 78), {
+        scale: 2,
         color: GREEN,
       });
       addStars(levelStars, 140);
-      addLabel(`Receitas entregues: ${data.completedRecipes}`, k.vec2(CX, 195), {
-        size: 20,
+      addLabel(t("Receitas entregues: {n}", { n: data.completedRecipes }), k.vec2(CX, 195), {
         color: BLUE,
       });
-      addLabel(`Pontos do nível: ${data.score}`, k.vec2(CX, 228), { size: 20 });
+      addLabel(t("Pontos do nível: {score}", { score: data.score }), k.vec2(CX, 228));
       addLabel(`Total: ${data.totalScore}`, k.vec2(CX, 268), {
-        size: 30,
+        scale: 2,
         color: ORANGE,
       });
       if (levelStars < STAR_THRESHOLDS.length) {
         const missing = thresholds[levelStars] - data.completedRecipes;
         addLabel(
-          `Faltou ${missing} receita${missing > 1 ? "s" : ""} para ${starRow(levelStars + 1)}`,
+          t(
+            missing > 1
+              ? "Faltaram {n} receitas para {stars}"
+              : "Faltou {n} receita para {stars}",
+            { n: missing, stars: starRow(levelStars + 1) },
+          ),
           k.vec2(CX, 305),
-          { size: 16 },
         );
       }
     }
@@ -286,7 +314,7 @@ export function registerResultScenes() {
     const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
     let countdown = session ? 10 : 8;
-    const label = () => `NÍVEL ${data.level + 1} (${countdown})`;
+    const label = () => t("NÍVEL {n} ({seconds})", { n: data.level + 1, seconds: countdown });
     const nextButton = addButton(label(), k.vec2(CX, buttonY), goNextLevel, {
       width: 280,
     });
@@ -298,8 +326,8 @@ export function registerResultScenes() {
 
     addKeyHint(
       role === "host"
-        ? "ESPAÇO - Continuar  ·  ESC - Voltar pra sala"
-        : "ESPAÇO - Continuar  ·  ESC - Menu",
+        ? t("ESPAÇO: continuar · ESC: voltar pra sala")
+        : t("ESPAÇO: continuar · ESC: menu"),
       buttonY + 50,
     );
 
@@ -312,46 +340,42 @@ export function registerResultScenes() {
   k.scene("gameover", (data) => {
     enterScene({ inGame: false });
     bindSession(data.session ?? null);
-    playSfx("error");
+    playMusic(null);
     playScreech();
+    burstStatic(0.9, 1.4);
 
     // ---- JUMPSCARE PHASE ----
-    const jumpscare = k.add([k.z(500)]);
-    jumpscare.add([k.rect(GAME_WIDTH, GAME_HEIGHT), k.color(BLACK)]);
-
-    const face = jumpscare.add([
-      k.pos(CX, GAME_HEIGHT / 2),
-      k.scale(2),
+    let age = 0;
+    const jumpscare = k.add([
+      k.z(500),
       {
+        update() {
+          age += k.dt();
+        },
         draw() {
-          drawFreddy({ scary: true, bob: Math.sin(k.time() * 50) * 0.4 });
+          box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 14) % 2 && age < 0.6 ? C.maroon : C.ink);
+          // Avança em saltos secos até o rosto encher a tela
+          const scale = [0.5, 1, 1.5, 2, 2.5][Math.min(4, Math.floor(age * 18))];
+          const jitter = () => snap(k.rand(-7, 7));
+          drawSpriteAt(
+            "freddy-scare",
+            CX - 120 * scale + jitter(),
+            GAME_HEIGHT / 2 - 150 * scale + jitter(),
+            { scale },
+          );
+          if (age > 0.5) {
+            drawText({
+              text: "GAME OVER",
+              pos: k.vec2(CX, GAME_HEIGHT - 56),
+              scale: 5,
+              color: RED,
+              outline: true,
+            });
+          }
         },
       },
     ]);
-
-    // Cresce para cima da tela, mantendo o rosto no centro
-    k.tween(
-      2,
-      10,
-      0.3,
-      (s) => {
-        face.scale = k.vec2(s);
-        face.pos = k.vec2(CX, GAME_HEIGHT / 2 + 15 * s);
-      },
-      k.easings.easeOutQuad,
-    );
-
-    k.flash(RED, 0.4);
     k.shake(40);
-
-    k.wait(0.5, () => {
-      jumpscare.add([
-        k.text("GAME OVER", { size: 64, font: "pixel" }),
-        k.pos(CX, GAME_HEIGHT - 60),
-        k.anchor("center"),
-        k.color(RED),
-      ]);
-    });
 
     // Depois de 1.6 segundos, tira o susto e mostra o resultado
     k.wait(1.6, () => {
@@ -368,6 +392,7 @@ function showVictory(data) {
   const goTo = makeGoOnce();
 
   playSfx("victory");
+  k.wait(3.2, () => playMusic("menu"));
   addConfetti();
 
   const ranking = saveRun(data, data.totalScore, data.stars);
@@ -375,26 +400,29 @@ function showVictory(data) {
 
   addPanel(640, 468, k.vec2(CX, 250));
   addLabel(
-    session ? "🏆 A EQUIPE VENCEU! 🏆" : "🏆 VOCE VENCEU! 🏆",
+    session ? t("{trophy} A EQUIPE VENCEU! {trophy}") : t("{trophy} VOCÊ VENCEU! {trophy}"),
     k.vec2(CX, 50),
-    { size: 36, color: YELLOW },
+    { scale: 2, color: YELLOW },
   );
   addLabel(
-    `${LEVELS.length} níveis  ·  ⭐ ${sum(data.stars)}/${maxStars}  ·  ${data.totalScore} pontos`,
+    t("{levels} níveis  ·  {star} {stars}  ·  {score} pontos", {
+      levels: LEVELS.length,
+      stars: `${sum(data.stars)}/${maxStars}`,
+      score: data.totalScore,
+    }),
     k.vec2(CX, 90),
-    { size: 20, color: ORANGE },
+    { color: ORANGE },
   );
 
   if (session) {
     // Online: ranking com todo mundo da sala
-    addLabel("🏆 RANKING DA SALA", k.vec2(CX, 128), { size: 20, color: YELLOW });
+    addLabel(t("{trophy} RANKING DA SALA"), k.vec2(CX, 128), { color: YELLOW });
     addBoard(data.standings ?? [], {
       y: 160,
       gap: 24,
-      size: 17,
       highlight: (e) => e.id === session.selfId,
     });
-    addLabel(ranking.text, k.vec2(CX, 360), { size: 16, color: ranking.color });
+    addRankingLine(ranking, 360);
 
     if (role === "client") {
       addWaitingForHost(398);
@@ -402,27 +430,33 @@ function showVictory(data) {
       return;
     }
     const toLobby = () => backToLobby(session);
-    addButton("VOLTAR PRA SALA", k.vec2(CX, 418), toLobby, { width: 300 });
+    addButton(t("VOLTAR PRA SALA"), k.vec2(CX, 418), toLobby, { width: 300 });
     k.onKeyPress("space", toLobby);
     k.onKeyPress("enter", toLobby);
     k.onKeyPress("escape", toLobby);
     return;
   }
 
-  // Solo: os 5 melhores do ranking deste aparelho, com esta partida destacada
-  addLabel("🏆 RANKING", k.vec2(CX, 128), { size: 20, color: YELLOW });
-  addBoard(localBoard("solo", 5), {
-    y: 162,
-    highlight: (e) => e.runId === data.runId,
-  });
-  addLabel(ranking.text, k.vec2(CX, 316), { size: 20, color: ranking.color });
+  // Solo: os 5 melhores, com esta partida destacada. Começa com os deste aparelho
+  // e troca pelos do mundo todo quando a resposta chega.
+  addLabel(`${ICON.trophy} RANKING`, k.vec2(CX, 128), { color: YELLOW });
+  const board = localBoard("solo", 5, data.runId);
+  addBoard(board, { y: 162, highlight: (e) => e.mine });
+  ranking.global
+    .then(() => fetchGlobal("solo"))
+    .then((list) => {
+      const best = list.slice(0, 5).map((e) => ({ ...e, points: e.score }));
+      if (best.length) board.splice(0, board.length, ...best);
+    })
+    .catch(() => {});
+  addRankingLine(ranking, 316);
 
   const goMenu = () => goTo("menu");
   const goRanking = () => goTo("ranking", { mode: "solo", highlight: data.runId });
   addButton("MENU", k.vec2(CX - 125, 400), goMenu, { width: 220 });
   addButton("RANKING", k.vec2(CX + 125, 400), goRanking, {
     width: 220,
-    color: DIM_BUTTON,
+    tone: "dim",
   });
 
   k.onKeyPress("space", goMenu);
@@ -438,25 +472,28 @@ function showGameOverResults(data) {
   const runScore = data.previousScore + data.score;
   const ranking = saveRun(data, runScore, data.stars);
 
-  addBackdrop({ dim: 0.6 });
+  addBackdrop();
+  playMusic("menu");
 
   let buttonY = 340;
   if (session) {
     // Online: placar curto e os 3 melhores até aqui
     addPanel(580, 430, k.vec2(CX, 250));
-    addLabel("⏰ TEMPO ESGOTADO! ⏰", k.vec2(CX, 66), { size: 30, color: RED });
+    addLabel(t("{clock} TEMPO ESGOTADO! {clock}"), k.vec2(CX, 66), { scale: 2, color: RED });
     addLabel(
-      `NÍVEL ${data.level}  ·  Receitas: ${data.completedRecipes}  ·  precisa de ${thresholds[0]} para ⭐`,
+      t("NÍVEL {level}  ·  Receitas: {n}  ·  precisa de {goal} para {star}", {
+        level: data.level,
+        n: data.completedRecipes,
+        goal: thresholds[0],
+      }),
       k.vec2(CX, 106),
-      { size: 17 },
     );
-    addLabel(`Pontuação da equipe: ${runScore}`, k.vec2(CX, 142), {
-      size: 24,
+    addLabel(t("Pontuação da equipe: {score}", { score: runScore }), k.vec2(CX, 142), {
+      scale: 2,
       color: ORANGE,
     });
-    addLabel(ranking.text, k.vec2(CX, 176), { size: 16, color: ranking.color });
-    addLabel("🏆 MELHORES ATÉ AGORA", k.vec2(CX, 212), {
-      size: 18,
+    addRankingLine(ranking, 176);
+    addLabel(t("{trophy} MELHORES ATÉ AGORA"), k.vec2(CX, 212), {
       color: YELLOW,
     });
     addBoard((data.standings ?? []).slice(0, 3), {
@@ -466,18 +503,20 @@ function showGameOverResults(data) {
     buttonY = 352;
   } else {
     addPanel(560, 400, k.vec2(CX, 250));
-    addLabel("⏰ TEMPO ESGOTADO! ⏰", k.vec2(CX, 90), { size: 34, color: RED });
-    addLabel(`NÍVEL ${data.level}`, k.vec2(CX, 140), { size: 22, color: PURPLE });
+    addLabel(t("{clock} TEMPO ESGOTADO! {clock}"), k.vec2(CX, 90), { scale: 2, color: RED });
+    addLabel(t("NÍVEL {n}", { n: data.level }), k.vec2(CX, 140), { color: PURPLE });
     addLabel(
-      `Receitas: ${data.completedRecipes}  ·  precisa de ${thresholds[0]} para ⭐`,
+      t("Receitas: {n}  ·  precisa de {goal} para {star}", {
+        n: data.completedRecipes,
+        goal: thresholds[0],
+      }),
       k.vec2(CX, 178),
-      { size: 20 },
     );
-    addLabel(`Pontuação: ${runScore}`, k.vec2(CX, 222), {
-      size: 28,
+    addLabel(t("Pontuação: {score}", { score: runScore }), k.vec2(CX, 222), {
+      scale: 2,
       color: ORANGE,
     });
-    addLabel(ranking.text, k.vec2(CX, 262), { size: 20, color: ranking.color });
+    addRankingLine(ranking, 262);
   }
 
   if (role === "client") {
@@ -503,18 +542,18 @@ function showGameOverResults(data) {
   };
   const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
-  addButton("TENTAR DE NOVO", k.vec2(CX - 125, buttonY), retryLevel, {
+  addButton(t("TENTAR DE NOVO"), k.vec2(CX - 125, buttonY), retryLevel, {
     width: 230,
   });
-  addButton(role === "host" ? "SALA" : "MENU", k.vec2(CX + 125, buttonY), leave, {
+  addButton(role === "host" ? t("SALA") : "MENU", k.vec2(CX + 125, buttonY), leave, {
     width: 200,
-    color: DIM_BUTTON,
+    tone: "dim",
   });
 
   addKeyHint(
     role === "host"
-      ? "ESPAÇO - Repetir  ·  ESC - Voltar pra sala"
-      : "ESPAÇO - Repetir  ·  ESC - Menu",
+      ? t("ESPAÇO: repetir · ESC: voltar pra sala")
+      : t("ESPAÇO: repetir · ESC: menu"),
     buttonY + 62,
   );
 

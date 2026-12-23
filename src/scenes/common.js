@@ -1,12 +1,13 @@
 import { k } from "../engine.js";
 import { STAR_THRESHOLDS } from "../config.js";
+import { ICON } from "../icons.js";
+import { openScreen } from "../crt.js";
 import {
   mobileInput,
   setMobileControlsVisible,
   setFocusHandlers,
 } from "../device.js";
 import { addSoundButton, resetTyping } from "../ui.js";
-import { applyZoom } from "../zoom.js";
 
 // ==================== SHARED SCENE HELPERS ====================
 export function enterScene({ inGame }) {
@@ -16,7 +17,7 @@ export function enterScene({ inGame }) {
   setMobileControlsVisible(inGame);
   k.setCursor("default");
   addSoundButton();
-  applyZoom();
+  openScreen();
 }
 
 export function starsFor(recipes, thresholds = STAR_THRESHOLDS) {
@@ -24,7 +25,7 @@ export function starsFor(recipes, thresholds = STAR_THRESHOLDS) {
 }
 
 export function starRow(count) {
-  return "⭐".repeat(count) + "☆".repeat(STAR_THRESHOLDS.length - count);
+  return ICON.star.repeat(count) + ICON.starEmpty.repeat(STAR_THRESHOLDS.length - count);
 }
 
 // Evita trocar de cena duas vezes (clique e tecla ao mesmo tempo)
