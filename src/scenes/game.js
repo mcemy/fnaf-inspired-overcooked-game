@@ -41,6 +41,7 @@ import {
   mobileInput,
   isPortrait,
   setFocusHandlers,
+  setMobileControlsVisible,
 } from "../device.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
@@ -1139,6 +1140,7 @@ function gameScene({
   function setPaused(value) {
     if (value === paused || levelOver) return;
     paused = value;
+    setMobileControlsVisible(!paused);
 
     if (!paused) {
       pauseLayer.destroy();
@@ -1211,10 +1213,12 @@ function gameScene({
     if (menuLayer) {
       menuLayer.destroy();
       menuLayer = null;
+      setMobileControlsVisible(true);
       return;
     }
 
     menuLayer = k.add([k.z(400)]);
+    setMobileControlsVisible(false);
     addCurtain(menuLayer);
     addPanel(420, 320, k.vec2(GAME_WIDTH / 2, 250), menuLayer);
     addLabel(t("SALA {code}", { code: session.code }), k.vec2(GAME_WIDTH / 2, 128), {

@@ -25,16 +25,22 @@ const orientationOverlay = document.getElementById("orientationOverlay");
 function updateOrientation() {
   portrait = window.innerHeight > window.innerWidth;
   orientationOverlay.classList.toggle("active", isMobile && portrait);
-  if (isMobile && portrait) focusHandlers?.onHidden?.();
+  if (isMobile && portrait) {
+    releaseJoystick();
+    focusHandlers?.onHidden?.();
+  }
 }
 
 window.addEventListener("resize", updateOrientation);
 window.addEventListener("orientationchange", updateOrientation);
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) focusHandlers?.onHidden?.();
-  else focusHandlers?.onVisible?.();
+  if (document.hidden) {
+    releaseJoystick();
+    focusHandlers?.onHidden?.();
+  } else focusHandlers?.onVisible?.();
 });
+window.addEventListener("blur", () => releaseJoystick());
 
 export function initDevice() {
   updateOrientation();
@@ -45,6 +51,7 @@ export const mobileInput = { x: 0, y: 0, action: false };
 const mobileControls = document.getElementById("mobileControls");
 
 export function setMobileControlsVisible(visible) {
+  releaseJoystick();
   mobileControls.classList.toggle("active", isMobile && visible);
 }
 
@@ -55,54 +62,77 @@ document.addEventListener("touchstart", (e) => e.preventDefault(), {
 });
 document.addEventListener("gesturestart", (e) => e.preventDefault()); // pinça no iPhone
 
-if (isMobile) {
-  const joystick = document.getElementById("joystick");
-  const joystickStick = document.getElementById("joystickStick");
-  let joystickPointer = null;
-  let joystickCenter = { x: 0, y: 0 };
-  let joystickRange = 30;
+// O dedo pode encostar em qualquer ponto do stickZone (canto de baixo, à esquerda).
+// Dentro do desenho, o joystick fica parado; fora dele, vai até o dedo.
+const stickZone = document.getElementById("stickZone");
+const joystick = document.getElementById("joystick");
+const joystickStick = document.getElementById("joystickStick");
+let finger = null; // identifier do toque que está no joystick
+let stickCenter = { x: 0, y: 0 };
+let stickRange = 30;
 
-  function moveJoystick(e) {
-    const dx = e.clientX - joystickCenter.x;
-    const dy = e.clientY - joystickCenter.y;
-    const dist = Math.hypot(dx, dy);
-    const clamp = dist > joystickRange ? joystickRange / dist : 1;
+function releaseJoystick() {
+  finger = null;
+  mobileInput.x = 0;
+  mobileInput.y = 0;
+  joystick.classList.remove("away");
+  joystick.style.transform = "";
+  joystickStick.style.transform = "";
+}
 
-    mobileInput.x = (dx * clamp) / joystickRange;
-    mobileInput.y = (dy * clamp) / joystickRange;
-    joystickStick.style.transform = `translate(${dx * clamp}px, ${dy * clamp}px)`;
-  }
+function moveJoystick(touch) {
+  const dx = touch.clientX - stickCenter.x;
+  const dy = touch.clientY - stickCenter.y;
+  const dist = Math.hypot(dx, dy);
+  const clamp = dist > stickRange ? stickRange / dist : 1;
 
-  // Segue só o dedo que começou no joystick, para não pular quando o outro polegar toca no botão
-  function releaseJoystick(e) {
-    if (e.pointerId !== joystickPointer) return;
-    joystickPointer = null;
-    mobileInput.x = 0;
-    mobileInput.y = 0;
-    joystickStick.style.transform = "";
-  }
+  mobileInput.x = (dx * clamp) / stickRange;
+  mobileInput.y = (dy * clamp) / stickRange;
+  joystickStick.style.transform = `translate(${dx * clamp}px, ${dy * clamp}px)`;
+}
 
-  joystick.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    if (joystickPointer !== null) return;
+function grabJoystick(touch) {
+  releaseJoystick();
+  finger = touch.identifier;
 
-    joystickPointer = e.pointerId;
-    joystick.setPointerCapture(e.pointerId);
-    const rect = joystick.getBoundingClientRect();
-    joystickCenter = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
+  const rect = joystick.getBoundingClientRect();
+  const radius = rect.width / 2;
+  const rest = { x: rect.left + radius, y: rect.top + radius };
+  stickRange = (rect.width - joystickStick.offsetWidth) / 2;
+  stickCenter = rest;
+  if (Math.hypot(touch.clientX - rest.x, touch.clientY - rest.y) > radius) {
+    // Nunca passa do lugar de descanso para fora, senão sairia da tela
+    stickCenter = {
+      x: Math.max(touch.clientX, rest.x),
+      y: Math.min(touch.clientY, rest.y),
     };
-    joystickRange = (rect.width - joystickStick.offsetWidth) / 2;
-    moveJoystick(e);
-  });
+    joystick.classList.add("away");
+    joystick.style.transform = `translate(${stickCenter.x - rest.x}px, ${stickCenter.y - rest.y}px)`;
+  }
+  moveJoystick(touch);
+}
 
-  joystick.addEventListener("pointermove", (e) => {
-    if (e.pointerId === joystickPointer) moveJoystick(e);
+if (isMobile) {
+  // O celular às vezes não avisa que o dedo saiu (gesto do sistema, notificação...) e o
+  // Freddy andava sozinho para sempre. e.touches traz todos os dedos que estão mesmo na
+  // tela: se o do joystick não está lá, solta. Roda antes do grabJoystick (capture).
+  const dropLostFinger = (e) => {
+    if (finger === null) return;
+    const held = [...e.touches].some((t) => t.identifier === finger && t.target === stickZone);
+    if (!held) releaseJoystick();
+  };
+  ["touchstart", "touchmove", "touchend", "touchcancel"].forEach((type) =>
+    document.addEventListener(type, dropLostFinger, { capture: true, passive: true }),
+  );
+
+  // O dedo mais novo sempre assume o joystick
+  stickZone.addEventListener("touchstart", (e) => grabJoystick(e.changedTouches[0]), {
+    passive: true,
   });
-  joystick.addEventListener("pointerup", releaseJoystick);
-  joystick.addEventListener("pointercancel", releaseJoystick);
-  joystick.addEventListener("lostpointercapture", releaseJoystick);
+  stickZone.addEventListener("touchmove", (e) => {
+    const touch = [...e.changedTouches].find((t) => t.identifier === finger);
+    if (touch) moveJoystick(touch);
+  }, { passive: true });
 
   document
     .getElementById("actionButton")

@@ -100,28 +100,48 @@
       .mobile-controls {
         display: none;
         position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 200px;
+        inset: 0;
         z-index: 1000;
         pointer-events: none;
-        --size: 120px;
-        --gap: 30px;
+        /* The ovens end at 70% of the height: the controls fit below them */
+        --size: clamp(80px, 27vh, 150px);
+        --gap: 16px;
+        --low: 2vh;
+      }
+
+      @supports (height: 1dvh) {
+        .mobile-controls {
+          --size: clamp(80px, 27dvh, 150px);
+          --low: 2dvh;
+        }
       }
 
       .mobile-controls.active {
         display: block;
       }
 
+      /* Where the left thumb can land; the joystick moves to it (src/device.js) */
+      .stick-zone {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 42%;
+        height: 65%;
+        pointer-events: all;
+      }
+
       .joystick {
         position: absolute;
         left: var(--gap);
-        bottom: var(--gap);
+        bottom: var(--low);
         width: var(--size);
         height: var(--size);
         opacity: 0.85;
-        pointer-events: all;
+      }
+
+      /* Followed the thumb over the kitchen: lets the game show through */
+      .joystick.away {
+        opacity: 0.5;
       }
 
       .joystick-stick {
@@ -135,9 +155,9 @@
       .action-button {
         position: absolute;
         right: var(--gap);
-        bottom: var(--gap);
-        width: calc(var(--size) * 0.88);
-        height: calc(var(--size) * 0.88);
+        bottom: var(--low);
+        width: calc(var(--size) * 0.9);
+        height: calc(var(--size) * 0.9);
         opacity: 0.9;
         pointer-events: all;
       }
@@ -214,14 +234,6 @@
         letter-spacing: 4px;
         z-index: 999;
       }
-
-      @media (orientation: landscape) and (max-height: 500px) {
-        .mobile-controls {
-          height: 150px;
-          --size: 90px;
-          --gap: 20px;
-        }
-      }
     </style>
   </head>
   <body>
@@ -234,6 +246,7 @@
 
     <!-- Mobile Controls -->
     <div class="mobile-controls" id="mobileControls">
+      <div class="stick-zone" id="stickZone"></div>
       <div class="joystick" id="joystick">
         <div class="joystick-stick" id="joystickStick"></div>
       </div>
