@@ -159,6 +159,19 @@ const SFX = {
   // Pizza começando a queimar
   beep: (at) =>
     [0, 0.14].forEach((d) => tone(sfxBus, { at: at + d, freq: 1320, length: 0.09, gain: 0.14 })),
+  // Guitarra do coelho: a mesma frase em três vozes (tônica, quinta e oitava)
+  riff: (at) => {
+    const phrase = [
+      ["E", 0.15], [".", 0.05], ["E", 0.15], ["G", 0.2], ["E", 0.15], ["A", 0.3], ["G", 0.2],
+      ["E", 0.15], [".", 0.05], ["E", 0.15], ["B", 0.2], ["A", 0.2], ["G", 0.2], ["E", 0.6],
+    ];
+    const fifth = { E: "B2", G: "D3", A: "E3", B: "F#3" };
+    const voices = [(n) => `${n}2`, (n) => fifth[n], (n) => `${n}3`];
+    voices.forEach((voice) => {
+      const notes = phrase.map(([n, length]) => [n === "." ? n : voice(n), length]);
+      jingle(at, notes, { wave: "sawtooth", gain: 0.08 });
+    });
+  },
   // Energia caindo antes do apagão
   powerdown: (at) => {
     tone(sfxBus, { at, freq: 240, to: 35, length: 1.3, gain: 0.2, wave: "sawtooth" });

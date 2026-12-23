@@ -2,7 +2,7 @@ import { k, C, RED, drawText, snap, drawSpriteAt, frameAt } from "./engine.js";
 import { KITCHEN_RIGHT, STATION_SIZE } from "./config.js";
 import { ICON } from "./icons.js";
 import { box, drawCharacter, drawShade, drawShadow, walkFrame } from "./draw.js";
-import { TAYLOR, CAIXINHA, TURBO } from "./sprites.js";
+import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE } from "./sprites.js";
 
 // ==================== ANIMATRÔNICOS (obstáculos) ====================
 // Quem decide para onde eles vão e em quem esbarram é quem roda a partida
@@ -11,6 +11,7 @@ import { TAYLOR, CAIXINHA, TURBO } from "./sprites.js";
 // taylor:    galinha que patrulha os corredores; encostou, leva bicada e fica parado
 // caixinha:  para na frente de uma estação e bloqueia ela por uns segundos
 // turbo:     avisa a faixa e atravessa a cozinha correndo; derruba a pizza da mão
+// riff:      coelho que para num corredor e toca guitarra; a onda de som barra a passagem
 
 // Retângulo que a Taylor percorre: corredor do meio e corredor de baixo
 const PATROL = [
@@ -23,6 +24,12 @@ const PATROL = [
 const LANES = [172, 250, 395];
 const TURBO_SPEED = 620;
 const OFFSCREEN = 60;
+// Corredores que o riff pode barrar (o do meio e o de baixo)
+const RIFF_LANES = [210, 395];
+const RIFF_SPEED = 170;
+const RIFF_PLAY_TIME = 6;
+// Mais rápido que o Freddy, para ninguém atravessar a onda andando
+const WAVE_PUSH = 520;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -65,6 +72,8 @@ function makeAnimatronic(spec) {
       return { ...base, state: "rest", timer: 4, x: 700, y: 172, facing: -1 };
     case "turbo":
       return { ...base, state: "wait", timer: rand(5, 8), x: -OFFSCREEN, y: LANES[0] };
+    case "riff":
+      return { ...base, state: "wait", timer: rand(4, 7), x: -OFFSCREEN, y: RIFF_LANES[0] };
     default:
       throw new Error(`Animatrônico desconhecido: ${spec.type}`);
   }
@@ -181,7 +190,48 @@ export function updateAnimatronic(a, dt, world) {
         a.timer = rand(6, 10);
       }
     }
+    return;
   }
+
+  if (a.type === "riff") {
+    a.timer -= dt;
+    if (a.state === "wait" && a.timer <= 0) {
+      a.dir = Math.random() < 0.5 ? 1 : -1;
+      a.x = a.dir > 0 ? -OFFSCREEN : KITCHEN_RIGHT + OFFSCREEN;
+      a.y = RIFF_LANES[Math.floor(Math.random() * RIFF_LANES.length)];
+      a.stopX = rand(130, 650);
+      a.state = "walk";
+    } else if (a.state === "walk") {
+      if (moveToward(a, a.stopX, a.y, RIFF_SPEED, dt)) {
+        a.state = "tune";
+        a.timer = 0.9;
+      }
+    } else if (a.state === "tune" && a.timer <= 0) {
+      a.state = "play";
+      a.timer = RIFF_PLAY_TIME;
+    } else if (a.state === "play" && a.timer <= 0) {
+      a.dir = Math.random() < 0.5 ? 1 : -1;
+      a.state = "leave";
+    } else if (a.state === "leave") {
+      const exit = a.dir > 0 ? KITCHEN_RIGHT + OFFSCREEN : -OFFSCREEN;
+      if (moveToward(a, exit, a.y, RIFF_SPEED, dt)) {
+        a.state = "wait";
+        a.timer = rand(6, 10);
+      }
+    }
+  }
+}
+
+// Empurra para o lado quem está dentro da onda de um riff tocando. Cada aparelho
+// cuida do próprio Freddy, então vale igual no solo e no online.
+export function pushOutOfWaves(animatronics, pos, dt) {
+  animatronics.forEach((a) => {
+    if (a.type !== "riff" || a.state !== "play") return;
+    const up = (pos.y - a.y) / WAVE.height;
+    if (Math.abs(up) >= 1) return;
+    const inside = WAVE.width * Math.sqrt(1 - up * up) - Math.abs(pos.x - a.x);
+    if (inside > 0) pos.x += (pos.x < a.x ? -1 : 1) * Math.min(inside, WAVE_PUSH * dt);
+  });
 }
 
 // Onde ficam os olhos de cada um (para brilharem no apagão)
@@ -193,6 +243,7 @@ export function eyePositions(a) {
     const y = a.state === "block" ? -40 : -26;
     return [k.vec2(-6, y), k.vec2(8, y)];
   }
+  if (a.type === "riff") return [k.vec2(f * -4, -42), k.vec2(f * 12, -42)];
   return [];
 }
 
@@ -243,7 +294,7 @@ export function smoothAnimatronic(a, dt) {
 }
 
 // ==================== DESENHO ====================
-// Avisos no chão/estações (faixa do turbo, estação alvo da caixinha)
+// Avisos no chão/estações (faixa do turbo, estação alvo da caixinha, onda do riff)
 export function drawAnimatronicOverlay(a, stations) {
   if (a.type === "turbo" && a.state === "warn") {
     const blink = frameAt(7, 2) === 0;
@@ -284,12 +335,22 @@ export function drawAnimatronicOverlay(a, stations) {
       drawText({ text: ICON.lock, pos: station.pos.add(0, -10), scale: 2, outline: true });
     }
   }
+
+  if (a.type === "riff") {
+    // O sprite tem metade do tamanho da onda, então largura e altura dele são os raios
+    const at = [snap(a.x) - WAVE.width, snap(a.y) - WAVE.height];
+    if (a.state === "tune" && frameAt(8, 2) === 0) drawSpriteAt("riff-wave", ...at);
+    if (a.state === "play") {
+      drawSpriteAt("riff-wave", ...at, { frame: 1 + frameAt(8, WAVE.play) });
+    }
+  }
 }
 
 export function drawAnimatronic(a) {
   if (a.type === "taylor") drawTaylor(a);
   else if (a.type === "caixinha") drawCaixinha(a);
   else if (a.type === "turbo") drawTurbo(a);
+  else if (a.type === "riff") drawRiff(a);
 }
 
 function drawTaylor(a) {
@@ -319,4 +380,23 @@ function drawTurbo(a) {
     });
   }
   drawCharacter("turbo", TURBO, frameAt(a.state === "dash" ? 20 : 4, TURBO.dash), a.facing);
+}
+
+function drawRiff(a) {
+  drawShadow();
+  const playing = a.state === "play";
+  const frame = playing
+    ? RIFF.idle + RIFF.walk + frameAt(9, RIFF.play)
+    : walkFrame(a.moving, RIFF.idle, RIFF.walk);
+  drawCharacter("riff", RIFF, frame, a.facing);
+  if (!playing) return;
+  // Notas subindo da guitarra
+  [0, 4].forEach((offset, i) => {
+    const step = frameAt(6, 8, offset);
+    drawText({
+      text: ICON.note,
+      pos: k.vec2(a.facing * (44 + i * 12), -28 - step * 6),
+      outline: true,
+    });
+  });
 }

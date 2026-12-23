@@ -66,6 +66,7 @@ import {
   createAnimatronic,
   updateAnimatronic,
   isStationBlocked,
+  pushOutOfWaves,
   animatronicSnap,
   applyAnimatronicSnap,
   smoothAnimatronic,
@@ -1487,6 +1488,10 @@ function gameScene({
     const second = Math.ceil(gameTime);
     if (second <= TICK_TIME && second > 0 && second < lastTick) playSfx("tick");
     lastTick = second;
+    animatronics.forEach((a) => {
+      if (a.type === "riff" && a.state === "play" && a.heard !== "play") playSfx("riff");
+      a.heard = a.state;
+    });
   }
 
   // Forno que acabou de ficar pronto avisa com um sininho
@@ -1536,6 +1541,7 @@ function gameScene({
     me.moving = dir.len() > 0.1;
     if (Math.abs(dir.x) > 0.1) me.facing = Math.sign(dir.x);
     me.pos = me.pos.add(dir.scale(PLAYER_SPEED * dt));
+    pushOutOfWaves(animatronics, me.pos, dt);
     me.pos.x = clampX(me.pos.x);
     me.pos.y = k.clamp(
       me.pos.y,

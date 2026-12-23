@@ -270,6 +270,101 @@ function turbo(frame) {
 }
 load("turbo", range(2).map(turbo));
 
+// ==================== RIFF ====================
+// Coelho guitarrista. Quadros: 0-1 parado, 2-5 andando, 6-9 tocando (bate a cabeça).
+export const RIFF = { width: 44, height: 50, originX: 18, originY: 37, idle: 2, walk: 4, play: 4 };
+
+function riff(frame) {
+  const p = new Pix(44, 50);
+  const playing = frame >= 6;
+  const walking = frame >= 2 && !playing;
+  const step = walking ? frame - 2 : 0;
+  const lift = walking ? [[0, 0], [2, 0], [0, 0], [0, 2]][step] : [0, 0];
+  const y = walking ? -(step % 2) : 0;
+  const beat = playing ? (frame - 6) % 2 : 0;
+  const head = y + (playing ? beat * 2 : frame === 1 ? 1 : 0);
+
+  // Pernas e pés
+  [[12, 0], [20, 1]].forEach(([x, i]) => {
+    p.rect(x, 38, x + 3, 45 - lift[i], "h");
+    p.ell(x - 2, 44 - lift[i], x + 6, 48 - lift[i], "v");
+  });
+
+  // Orelhas: a de trás em pé, a da frente dobrada na ponta
+  p.ell(9, 1 + head, 14, 16 + head, "v").ell(11, 4 + head, 12, 13 + head, "R");
+  p.ell(19, 3 + head, 24, 16 + head, "v").ell(21, 7 + head, 22, 13 + head, "R");
+  p.ell(21, 2 + head + beat, 29, 7 + head + beat, "v");
+
+  // Corpo e barriga
+  p.ell(8, 25 + y, 27, 42 + y, "v");
+  p.ell(14, 28 + y, 27, 41 + y, "l");
+  p.shade(8, 35 + y, 27, 42 + y, "h", 0.5, ["v"]);
+
+  // Cabeça, focinho e dentes
+  p.ell(7, 11 + head, 27, 27 + head, "v");
+  p.shade(7, 22 + head, 27, 27 + head, "h", 0.45, ["v"]);
+  p.ell(17, 18 + head, 30, 26 + head, "l");
+  p.rect(26, 18 + head, 28, 19 + head, "k");
+  if (playing) p.rect(21, 23 + head, 27, 25 + head, "m");
+  p.rect(23, 23 + head, 26, 24 + head + beat, "w").px(24, 24 + head + beat, "s");
+  [13, 21].forEach((x) => {
+    p.rect(x, 14 + head, x + 4, 18 + head, "k", 1);
+    p.px(x + 3, 15 + head, "w").px(x + 2, 16 + head, "t").px(x + 3, 16 + head, "t");
+  });
+  p.rect(12, 12 + head, 17, 12 + head, "p").rect(21, 12 + head, 25, 12 + head, "p");
+
+  // Gravata borboleta
+  p.poly([[16, 26 + y], [21, 28 + y], [16, 31 + y]], "t").poly([[27, 26 + y], [22, 28 + y], [27, 31 + y]], "t");
+  p.rect(21, 27 + y, 22, 29 + y, "r");
+
+  // Guitarra em V: braço, mão em ponta, as duas asas, captador e cordas.
+  // Tem contorno próprio, para não sumir em cima da barriga.
+  const g = y - (playing ? beat : 0);
+  const guitar = new Pix(44, 50);
+  guitar.line(22, 32 + g, 36, 25 + g, "d", 3);
+  guitar.poly([[35, 24 + g], [42, 19 + g], [42, 25 + g], [37, 29 + g]], "r");
+  guitar.px(38, 24 + g, "y").px(40, 23 + g, "y");
+  guitar.poly([[26, 30 + g], [3, 29 + g], [1, 34 + g], [16, 37 + g], [7, 45 + g], [12, 48 + g], [28, 35 + g]], "r");
+  guitar.line(4, 30 + g, 24, 31 + g, "t").line(17, 38 + g, 9, 45 + g, "t");
+  guitar.line(18, 34 + g, 20, 37 + g, "k", 2);
+  guitar.line(15, 37 + g, 37, 25 + g, "w");
+  p.stamp(guitar.outlined("k"), 0, 0);
+
+  // Mão no braço da guitarra e mão que toca
+  p.ell(27, 29 + g, 32, 34 + g, "v");
+  const strum = playing ? [0, 3, 1, 4][frame - 6] : 1;
+  p.line(8, 29 + y, 13, 34 + y + strum, "h", 3);
+  p.ell(12, 33 + y + strum, 17, 38 + y + strum, "v");
+
+  return p.outlined("k");
+}
+load("riff", range(10).map(riff));
+
+// Onda de som que barra o corredor. Quadro 0: aviso (só a borda, pontilhada); 1-4: tocando.
+export const WAVE = { width: 76, height: 90, play: 4 };
+
+function soundWave(frame) {
+  const { width, height } = WAVE;
+  const p = new Pix(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const d = Math.hypot((x + 0.5) / (width / 2) - 1, (y + 0.5) / (height / 2) - 1);
+      if (d > 1) continue;
+      if (frame === 0) {
+        if (d > 0.95 && (x + y) % 6 < 3) p.px(x, y, "R");
+        continue;
+      }
+      // Anéis que crescem do centro para a borda
+      const ring = (d * 2 - (frame - 1) / WAVE.play + 1) % 1;
+      if (d > 0.96) p.px(x, y, "R");
+      else if (ring < 0.16) p.px(x, y, "v");
+      else if (dithered(x, y, 0.2)) p.px(x, y, "v");
+    }
+  }
+  return p;
+}
+load("riff-wave", range(1 + WAVE.play).map(soundWave));
+
 // ==================== CLOSES (menu e jumpscares) ====================
 // A cabeça é a mesma nos dois; (ox, oy) é onde ela começa
 const EYES = [[29, 52], [69, 52]];

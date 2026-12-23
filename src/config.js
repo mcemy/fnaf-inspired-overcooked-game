@@ -45,7 +45,7 @@ export const LEVELS = [
     maxOrders: 3,
     spawnInterval: 9,
     stars: [12, 15, 18],
-    animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }],
+    animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }, { type: "riff" }],
   },
   {
     maxTime: 240,
@@ -71,6 +71,7 @@ export const LEVELS = [
       { type: "taylor", speed: 110 },
       { type: "caixinha" },
       { type: "turbo" },
+      { type: "riff" },
     ],
   },
   {
