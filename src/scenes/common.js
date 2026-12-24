@@ -1,4 +1,4 @@
-import { k } from "../engine.js";
+import { k, YELLOW, drawText } from "../engine.js";
 import { STAR_THRESHOLDS } from "../config.js";
 import { ICON } from "../icons.js";
 import { openScreen } from "../crt.js";
@@ -8,10 +8,31 @@ import {
   setFocusHandlers,
 } from "../device.js";
 import { addSoundButton, resetTyping } from "../ui.js";
+import { refreshTheme } from "../themes.js";
+import { coins } from "../shop.js";
 
 // ==================== SHARED SCENE HELPERS ====================
-export function enterScene({ inGame }) {
+// Moedas da pessoa, no canto do painel da loja e da escolha de nível
+export function addCoinCounter() {
+  k.add([
+    k.z(11),
+    {
+      draw() {
+        drawText({
+          text: `${ICON.coin} ${coins()}`,
+          pos: k.vec2(924, 64),
+          scale: 2,
+          anchor: "right",
+          color: YELLOW,
+        });
+      },
+    },
+  ]);
+}
+
+export function enterScene({ inGame, theme }) {
   mobileInput.action = false;
+  refreshTheme(theme);
   setFocusHandlers(null);
   resetTyping();
   setMobileControlsVisible(inGame);

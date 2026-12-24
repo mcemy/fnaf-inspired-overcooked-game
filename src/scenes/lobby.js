@@ -214,13 +214,18 @@ function showRoom(session) {
   ]);
 
   const leave = () => leaveRoom(session);
+  // Dá para comprar sem sair da sala
+  const shop = () => k.go("shop", { session, back: "lobby" });
+  const addShop = (x) =>
+    addButton(t("{cart} LOJA"), k.vec2(x, 466), shop, { width: 160, height: 44, tone: "blue" });
 
   if (!isHost) {
-    addButton(t("SAIR DA SALA"), k.vec2(CX, 466), leave, {
-      width: 240,
+    addButton(t("SAIR DA SALA"), k.vec2(CX - 88, 466), leave, {
+      width: 220,
       height: 44,
       tone: "dim",
     });
+    addShop(CX + 112);
     k.onKeyPress("escape", leave);
     return;
   }
@@ -244,13 +249,14 @@ function showRoom(session) {
     });
   };
 
-  addButton(t("ENCERRAR"), k.vec2(CX - 130, 466), leave, {
-    width: 220,
+  addShop(CX);
+  addButton(t("ENCERRAR"), k.vec2(CX - 190, 466), leave, {
+    width: 200,
     height: 44,
     tone: "dim",
   });
-  const startButton = addButton(t("INICIAR"), k.vec2(CX + 130, 466), start, {
-    width: 220,
+  const startButton = addButton(t("INICIAR"), k.vec2(CX + 190, 466), start, {
+    width: 200,
     height: 44,
   });
   // Apagado até ter pelo menos 2 pessoas

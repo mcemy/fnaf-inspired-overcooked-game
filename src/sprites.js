@@ -1,7 +1,7 @@
 import { k } from "./engine.js";
 import { Pix, sheet, dithered } from "./pixel.js";
 import { PALETTE } from "./palette.js";
-import { PLAYER_COLORS, GAME_WIDTH, GAME_HEIGHT, HUD_HEIGHT, KITCHEN_RIGHT } from "./config.js";
+import { PLAYER_COLORS } from "./config.js";
 
 // ==================== SPRITES ====================
 // Tudo é desenhado uma vez, ao abrir o jogo, e guardado pelo Kaplay numa
@@ -12,6 +12,12 @@ export const load = (name, frames) => {
   k.loadSprite(name, sheet(list), { sliceX: list.length });
 };
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+// Os desenhos dos animatrônicos ficam guardados para ganhar chapéu (src/costumes.js)
+export const ACTORS = {};
+export const SCARES = {};
+const loadActor = (name, frames) => load(name, (ACTORS[name] = frames));
+const loadScare = (name, face) => load(`${name}-scare`, (SCARES[name] = face));
 
 // ==================== TAYLOR ====================
 // Quadros: 0-1 parada, 2-5 andando. O último de cada par abre o bico.
@@ -70,10 +76,12 @@ function taylor(frame) {
 
   return p.outlined("k");
 }
-load("taylor", range(6).map(taylor));
+loadActor("taylor", range(6).map(taylor));
 
 // ==================== CAIXINHA ====================
-// Quadros: 0-3 andando (pulinho), 4-7 bloqueando (mola esticada, manivela girando)
+// Uma marionete de máscara branca que mora numa caixa de presente com manivela.
+// Quadros: 0-3 andando (a caixa pula e ela espia, com as mãos na borda),
+// 4-7 bloqueando (sai até a cintura, de braços abertos, e a manivela gira)
 export const CAIXINHA = { width: 36, height: 48, originX: 18, originY: 35, walk: 4, block: 4 };
 
 function caixinha(frame) {
@@ -83,93 +91,134 @@ function caixinha(frame) {
   const hop = blocking ? 0 : [0, 2, 3, 1][f];
   const top = 31 - hop;
   const stretch = blocking ? [9, 11, 12, 10][f] : [3, 4, 5, 3][f];
-
-  // Mola
   const headY = top - stretch - 11;
-  for (let y = headY + 9; y < top; y++) {
-    const x = y % 2 === 0 ? 15 : 16;
-    p.rect(x, y, x + 4, y, y % 2 === 0 ? "l" : "s");
+  const mirror = (x) => 35 - x;
+
+  // Corpo preto e fino, com botões brancos
+  p.rect(15, headY + 11, 20, top, "n");
+  if (blocking) {
+    p.rect(12, headY + 15, 23, headY + 17, "n", 1);
+    for (let y = headY + 16; y < top - 1; y += 3) p.rect(17, y, 18, y + 1, "w");
+  }
+
+  // Braços listrados e dedos compridos, abertos para ninguém passar
+  if (blocking) {
+    [0, 1].forEach((side) => {
+      const at = side ? mirror : (x) => x;
+      const wave = (f + side) % 2;
+      const arm = [[11, 16], [10, 16], [9, 17], [8, 17], [7, 17], [6, 16], [5, 15], [5, 14], [4, 13], [4, 12]];
+      arm.forEach(([x, y], i) => {
+        const c = i % 4 < 2 ? "n" : "w";
+        p.px(at(x), headY + y - wave, c).px(at(x), headY + y + 1 - wave, c);
+        if (i > 5) p.px(at(x + 1), headY + y - wave, c);
+      });
+      [[2, 7], [4, 6], [6, 7]].forEach(([x, y]) => p.line(at(4), headY + 11 - wave, at(x), headY + y - wave, "h"));
+    });
   }
 
   // Manivela
   const [mx, my] = [[-4, 0], [0, -4], [3, 0], [0, 4]][f];
   p.line(31, top + 8, 31 + mx * 0.7, top + 8 + my, "l", 2);
-  p.rect(30 + mx, top + 7 + my, 32 + mx, top + 9 + my, "t");
+  p.rect(30 + mx, top + 7 + my, 32 + mx, top + 9 + my, "r");
 
-  // Caixa
-  p.rect(7, top, 28, top + 15, "v");
-  p.rect(7, top, 28, top + 1, "R");
-  [11, 22].forEach((x) => p.rect(x, top + 2, x + 2, top + 15, "y"));
-  p.rect(16, top + 6, 19, top + 9, "y").rect(17, top + 5, 18, top + 10, "y");
-  p.shade(7, top + 11, 28, top + 15, "p", 0.5, ["v"]);
-  p.shade(7, top + 11, 28, top + 15, "a", 0.5, ["y"]);
+  // Caixa branca com fita roxa
+  p.rect(7, top, 28, top + 15, "w");
+  p.shade(7, top + 9, 28, top + 15, "l", (x, y) => (y - top - 7) / 9, ["w"]);
+  p.rect(15, top + 2, 20, top + 15, "v").rect(7, top, 28, top + 2, "v").rect(7, top + 2, 28, top + 2, "p");
+  p.shade(15, top + 11, 20, top + 15, "p", 0.5, ["v"]);
 
-  // Chapéu de bobo
-  p.poly([[17, headY + 4], [10, headY - 3], [4, headY + 2], [10, headY + 6]], "t");
-  p.poly([[18, headY + 4], [25, headY - 3], [31, headY + 2], [25, headY + 6]], "C");
-  p.ell(2, headY + 1, 5, headY + 4, "y").ell(30, headY + 1, 33, headY + 4, "y");
+  // Espiando, ela segura na borda
+  if (!blocking) {
+    [9, 24].forEach((x) => {
+      p.rect(x, top - 2, x + 2, top - 1, "w").rect(x, top - 1, x + 2, top - 1, "n");
+      [0, 2].forEach((d) => p.rect(x + d, top, x + d, top + 3, "n"));
+    });
+  }
 
-  // Cabeça
-  p.ell(10, headY, 25, headY + 13, "P");
-  p.rect(11, headY, 17, headY + 2, "t").rect(18, headY, 24, headY + 2, "C");
-  p.shade(10, headY + 9, 25, headY + 13, "S", 0.5, ["P"]);
-  [13, 20].forEach((x) => {
-    p.rect(x, headY + 4, x + 2, headY + 7, "k");
-    p.px(x + 1, headY + 5, blocking ? "t" : "w");
-    if (blocking) p.px(x + 1, headY + 6, "t").px(x, headY + 5, "r");
+  // Máscara
+  p.ell(9, headY, 26, headY + 13, "w");
+  p.shade(9, headY + 10, 26, headY + 13, "l", 0.5, ["w"]);
+  [0, 1].forEach((side) => {
+    const at = side ? mirror : (x) => x;
+    const box = (x0, y0, x1, y1, c, cut) => p.rect(Math.min(at(x0), at(x1)), headY + y0, Math.max(at(x0), at(x1)), headY + y1, c, cut);
+    // Olho fundo, lágrima roxa e bochecha pintada
+    box(12, 2, 15, 6, "k", 1);
+    box(13, 7, 14, 9, "v");
+    box(10, 8, 11, 9, "t");
+    if (blocking) box(13, 4, 14, 4, "w");
+    else p.px(at(14), headY + 4, "w");
   });
-  p.rect(11, headY + 8, 12, headY + 8, "R").rect(23, headY + 8, 24, headY + 8, "R");
-  p.rect(14, headY + 9, 21, headY + (blocking ? 11 : 10), "m");
-  [14, 16, 18, 20].forEach((x) => p.px(x, headY + 9, "w"));
+  // Sorriso de batom
+  p.rect(12, headY + 9, 12, headY + 9, "r").rect(23, headY + 9, 23, headY + 9, "r");
+  p.rect(13, headY + 10, 22, headY + (blocking ? 12 : 11), "r", 1).rect(14, headY + 10, 21, headY + (blocking ? 11 : 10), "k");
 
   return p.outlined("k");
 }
-load("caixinha", range(8).map(caixinha));
+loadActor("caixinha", range(8).map(caixinha));
 
 // ==================== TURBO ====================
-// Rato robô de skate. Quadros alternam rabo e rodinhas.
-export const TURBO = { width: 46, height: 36, originX: 22, originY: 23, dash: 2 };
+// Ursinho branco e roxo de skate, com um balão atrás. Os dois quadros alternam as
+// rodinhas, o balanço do corpo e o do balão.
+export const TURBO = { width: 54, height: 44, originX: 28, originY: 30, dash: 2 };
 
-function turbo(frame) {
-  const p = new Pix(46, 36);
-  const bob = frame;
+function turbo(frame, { topHat = true } = {}) {
+  const p = new Pix(52, 42);
 
-  // Rabo
-  p.line(12, 23 + bob, 6, 20 + frame * 2, "R", 2);
-  p.line(6, 20 + frame * 2, 2, 13 + frame * 2, "R", 2);
+  // Balão e barbante
+  const by = 4 - frame;
+  p.line(6, 13 + by, 8, 21, "l").line(8, 21, 12, 22, "l");
+  p.ell(0, by, 11, 12 + by, "R").shade(0, 7 + by, 11, 12 + by, "r", 0.5, ["R"]);
+  p.rect(3, 3 + by, 4, 5 + by, "w").rect(5, 13 + by, 6, 13 + by, "r");
 
   // Skate
-  p.rect(7, 29, 36, 31, "r", 1).rect(9, 29, 34, 29, "t");
-  [11, 29].forEach((x) => {
-    p.ell(x, 31, x + 4, 35, "s");
-    p.px(x + (frame ? 1 : 3), 33, "k").px(x + 2, 33, "w");
+  p.rect(12, 35, 42, 37, "r", 1).rect(14, 35, 40, 35, "t");
+  [16, 34].forEach((x) => {
+    p.ell(x, 37, x + 4, 41, "s");
+    p.px(x + (frame ? 1 : 3), 39, "k").px(x + 2, 39, "w");
   });
 
-  // Corpo
-  p.ell(10, 13 + bob, 32, 29 + bob, "h");
-  p.ell(18, 18 + bob, 31, 29 + bob, "l");
-  p.shade(10, 22 + bob, 32, 29 + bob, "p", 0.5, ["h"]);
-  p.rect(13, 19 + bob, 16, 21 + bob, "s").px(14, 20 + bob, "k");
+  // Ele se desenha com y = 0 no alto da cartola; o balanço não mexe nos pés
+  const y = frame;
+  // Pernas e pés
+  [20, 30].forEach((x) => p.rect(x, 28, x + 4, 31, "w").rect(x - 1, 31, x + 6, 34, "v", 1).rect(x + 1, 31, x + 3, 31, "R"));
 
-  // Orelhas, cabeça, focinho
-  [[16, 1], [27, 0]].forEach(([x, y]) => {
-    p.ell(x, y + bob, x + 9, y + 9 + bob, "h");
-    p.ell(x + 2, y + 2 + bob, x + 7, y + 7 + bob, "R");
+  // Braço de trás segura o barbante, o da frente equilibra
+  p.line(18, 23 + y, 14, 21 + y, "w", 3).ell(11, 19 + y, 15, 23 + y, "w").px(12, 21 + y, "v").px(13, 21 + y, "v");
+  p.line(34, 23 + y, 40, 21 + y, "w", 3).ell(40, 19 + y, 44, 24 + y, "w").rect(42, 21 + y, 43, 22 + y, "v");
+
+  // Corpo, barriga e botões
+  p.ell(19, 17 + y, 36, 30 + y, "w").shade(19, 26 + y, 36, 30 + y, "l", 0.4, ["w"]);
+  p.ell(23, 19 + y, 35, 29 + y, "v").shade(23, 19 + y, 35, 25 + y, "R", 0.4, ["v"]);
+  p.rect(29, 26 + y, 30, 27 + y, "k");
+
+  // Orelhas e cabeça
+  [15, 34].forEach((x) => p.ell(x, 3 + y, x + 7, 10 + y, "w").ell(x + 2, 5 + y, x + 5, 8 + y, "v"));
+  p.ell(18, 5 + y, 38, 21 + y, "w").shade(18, 16 + y, 24, 21 + y, "l", 0.4, ["w"]);
+  if (topHat) p.rect(25, y, 31, 4 + y, "n").rect(23, 5 + y, 33, 5 + y, "n").rect(26, 1 + y, 26, 3 + y, "h");
+
+  // Olhos azuis, de pálpebra roxa e sobrancelha
+  [22, 30].forEach((x, i) => {
+    p.rect(x, 8 + y, x + 5, 13 + y, "v", 1).rect(x + 1, 9 + y, x + 4, 12 + y, "w");
+    p.rect(x + 2, 9 + y, x + 4, 11 + y, "Y").rect(x + 3, 10 + y, x + 4, 11 + y, "k").px(x + 2, 9 + y, "C");
+    p.line(x + 1 + i, 7 + y - i, x + 3 + i, 6 + y + i, "k");
   });
-  p.ell(20, 6 + bob, 37, 21 + bob, "h");
-  p.ell(30, 12 + bob, 41, 19 + bob, "s");
-  p.shade(20, 16 + bob, 37, 21 + bob, "p", 0.4, ["h"]);
-  p.rect(41, 13 + bob, 43, 15 + bob, "R");
-  p.rect(33, 18 + bob, 36, 19 + bob, "w");
-  p.rect(28, 9 + bob, 33, 13 + bob, "k", 1).rect(30, 10 + bob, 32, 11 + bob, "t").px(32, 10 + bob, "y");
 
-  // Bandana
-  p.rect(20, 20 + bob, 33, 21 + bob, "t");
-  p.poly([[20, 21 + bob], [12, 19 + bob + frame], [14, 25 + bob], [20, 24 + bob]], "r");
+  // Focinho com o sorrisão, nariz e bochechas
+  p.ell(19, 14 + y, 22, 17 + y, "t").ell(37, 14 + y, 39, 17 + y, "t");
+  p.ell(22, 13 + y, 38, 21 + y, "v").shade(22, 13 + y, 38, 16 + y, "R", 0.45, ["v"]);
+  p.rect(25, 17 + y, 35, 17 + y, "m").rect(26, 18 + y, 34, 19 + y, "m").rect(28, 20 + y, 32, 20 + y, "m");
+  p.rect(28, 17 + y, 32, 17 + y, "w").rect(29, 19 + y, 31, 20 + y, "i");
+  p.rect(28, 12 + y, 31, 13 + y, "k");
 
-  return p.outlined("k");
+  // Gravata-borboleta
+  [25, 32].forEach((x) => p.rect(x, 22 + y, x + 2, 25 + y, "k", 0));
+  p.rect(28, 23 + y, 31, 24 + y, "k");
+
+  return p.outlined("k", 1);
 }
-load("turbo", range(2).map(turbo));
+loadActor("turbo", range(2).map((frame) => turbo(frame)));
+// Sem a cartola, para caber o chapéu do tema
+export const HATLESS_TURBO = range(2).map((frame) => turbo(frame, { topHat: false }));
 
 // ==================== RIFF ====================
 // Coelho guitarrista. Quadros: 0-1 parado, 2-5 andando, 6-9 tocando (bate a cabeça).
@@ -239,7 +288,7 @@ function riff(frame) {
 
   return p.outlined("k");
 }
-load("riff", range(10).map(riff));
+loadActor("riff", range(10).map(riff));
 
 // Onda de som que barra o corredor. Quadro 0: aviso (só a borda, pontilhada); 1-4: tocando.
 export const WAVE = { width: 96, height: 108, play: 4 };
@@ -338,13 +387,13 @@ function gancho(frame) {
 
   return p.outlined("k");
 }
-load("gancho", range(GANCHO.idle + GANCHO.walk).map(gancho));
+loadActor("gancho", range(GANCHO.idle + GANCHO.walk).map(gancho));
 
 // ==================== CLOSES (menu e jumpscares) ====================
 // A cabeça é a mesma nos dois; (ox, oy) é onde ela começa
 const EYES = [[29, 52], [69, 52]];
 
-function freddyHead(p, ox, oy, scary, squeezed = false) {
+function freddyHead(p, ox, oy, scary, { squeezed = false, topHat = true } = {}) {
   const ell = (a, b, c, d, color) => p.ell(a + ox, b + oy, c + ox, d + oy, color);
   const rect = (a, b, c, d, color, cut) => p.rect(a + ox, b + oy, c + ox, d + oy, color, cut);
   const line = (a, b, c, d, color, thick) => p.line(a + ox, b + oy, c + ox, d + oy, color, thick);
@@ -398,7 +447,7 @@ function freddyHead(p, ox, oy, scary, squeezed = false) {
     line(60, 96, 73, 92, "b", 2);
   }
 
-  // Cartola
+  if (!topHat) return;
   ell(28, 24, 91, 36, "k");
   rect(38, 0, 81, 30, "k", 2);
   rect(38, 21, 81, 27, "i");
@@ -413,13 +462,13 @@ function bowTie(p, x, y) {
   p.rect(x - 5, y - 4, x + 4, y + 5, "i", 2);
 }
 
-// Rosto do game over
-function freddyScare() {
+// Rosto do game over. Com topHat: false ele fica sem cartola (src/costumes.js)
+export function freddyScare(options) {
   const p = new Pix(120, 150);
   p.ell(10, 112, 109, 190, "d").ell(32, 124, 87, 190, "S");
   p.shade(10, 112, 109, 149, "b", (x, y) => Math.abs(x - 60) / 90 + (y - 112) / 160, ["d"]);
   bowTie(p, 60, 121);
-  freddyHead(p, 0, 0, true);
+  freddyHead(p, 0, 0, true, options);
   return p.outlined("k");
 }
 load("freddy-scare", freddyScare());
@@ -449,9 +498,9 @@ function freddyBody() {
   return p.outlined("k");
 }
 
-function freddyFace(squeezed) {
+export function freddyFace(options) {
   const p = new Pix(STAGE.width, 136);
-  freddyHead(p, 5, 0, false, squeezed);
+  freddyHead(p, 5, 0, false, options);
   bowTie(p, 65, 121);
   return p.outlined("k");
 }
@@ -476,15 +525,15 @@ function freddyMic() {
 }
 load("stage-body", freddyBody());
 load("stage-mic", freddyMic());
-load("stage-face", freddyFace(false));
+load("stage-face", freddyFace());
 // Pedaço do rosto com o nariz apertado, por cima do normal
 export const NOSE = { x: 48, y: 64, width: 34, height: 20 };
-load("stage-nose", new Pix(NOSE.width, NOSE.height).stamp(freddyFace(true), -NOSE.x, -NOSE.y));
+load("stage-nose", new Pix(NOSE.width, NOSE.height).stamp(freddyFace({ squeezed: true }), -NOSE.x, -NOSE.y));
 load("stage-iris", new Pix(12, 13).ell(0, 0, 11, 12, "B").ell(3, 3, 8, 9, "k").rect(2, 2, 4, 4, "w"));
 
 // Pálpebras e sobrancelhas, por cima da íris: 0 aberto, 1 piscando, 2 "aquele" olhar
 export const LIDS = { x: 28, y: 40, width: 74, height: 38 };
-load("stage-lids", range(3).map((mode) => {
+function lids(mode) {
   const p = new Pix(LIDS.width, LIDS.height);
   STAGE.eyes.forEach(([ex, ey]) => {
     const x = ex - LIDS.x;
@@ -504,7 +553,18 @@ load("stage-lids", range(3).map((mode) => {
     p.rect(x, y - 9, x + 21, y - 7, "K");
   });
   return p;
-}));
+}
+load("stage-lids", range(3).map(lids));
+
+// O mesmo Freddy, dourado e com os olhos vazios (src/secrets.js)
+export const GOLDEN_FUR = { d: "a", b: "o", S: "c", T: "y" };
+export function goldenFreddy() {
+  return freddyBody()
+    .stamp(freddyFace(), 0, 0)
+    .stamp(lids(2).recolor({ r: "w", c: "w" }), LIDS.x, LIDS.y)
+    .stamp(freddyMic(), 0, 0)
+    .recolor(GOLDEN_FUR);
+}
 
 function scaryTaylor() {
   const p = new Pix(130, 130);
@@ -539,7 +599,7 @@ function scaryTaylor() {
   }
   return p.outlined("k");
 }
-load("taylor-scare", scaryTaylor());
+loadScare("taylor", scaryTaylor());
 
 function scaryGancho() {
   const p = new Pix(130, 130);
@@ -579,41 +639,50 @@ function scaryGancho() {
   p.stamp(hook.outlined("k").outlined("k"), 0, 0);
   return p.outlined("k");
 }
-load("gancho-scare", scaryGancho());
+loadScare("gancho", scaryGancho());
 
 function scaryCaixinha() {
   const p = new Pix(130, 130);
-  // Mola do pescoço
-  for (let y = 104; y < 130; y += 6) p.line(48, y, 82, y + 3, "l", 3).line(48, y + 3, 82, y + 5, "h", 1);
-  // Chapéu de bobo, com um guizo em cada ponta
-  p.poly([[66, 42], [44, 4], [4, 22], [16, 50], [30, 40]], "t").poly([[64, 42], [86, 4], [126, 22], [114, 50], [100, 40]], "C");
-  p.shade(4, 4, 65, 50, "r", (x, y) => (y - 6) / 60, ["t"]).shade(65, 4, 126, 50, "Y", (x, y) => (y - 6) / 60, ["C"]);
-  [[4, 42], [112, 42], [36, 0], [80, 0]].forEach(([x, y]) => p.ell(x, y, x + 13, y + 13, "y").ell(x + 2, y + 2, x + 6, y + 6, "c").rect(x + 6, y + 8, x + 7, y + 12, "K"));
-  // Rosto
-  p.ell(20, 28, 109, 118, "P");
-  p.shade(20, 28, 109, 118, "S", (x, y) => ((x - 65) ** 2 + (y - 64) ** 2) / 3400 - 0.25, ["P"]);
-  p.poly([[24, 40], [65, 30], [65, 44], [28, 50]], "t").poly([[106, 40], [65, 30], [65, 44], [102, 50]], "C");
+  const both = (draw) => [(x) => x, (x) => 129 - x].forEach(draw);
+  const ell = (art, at, x0, y0, x1, y1, c) => art.ell(Math.min(at(x0), at(x1)), y0, Math.max(at(x0), at(x1)), y1, c);
+  const bar = (art, at, x0, y0, x1, y1, c, cut) => art.rect(Math.min(at(x0), at(x1)), y0, Math.max(at(x0), at(x1)), y1, c, cut);
+
+  // Corpo preto com os botões
+  p.poly([[40, 130], [52, 108], [78, 108], [90, 130]], "n").ell(61, 119, 68, 126, "w");
+  // Máscara redonda, encardida na beirada
+  p.ell(12, 2, 117, 116, "w");
+  p.shade(12, 2, 117, 116, "l", (x, y) => ((x - 60) ** 2 + (y - 50) ** 2) / 3000 - 0.55, ["w"]);
+  p.shade(12, 2, 117, 116, "s", (x, y) => ((x - 56) ** 2 + (y - 46) ** 2) / 3000 - 1.05, ["w", "l"]);
   // Rachaduras na pintura
-  p.line(84, 46, 92, 58, "b").line(92, 58, 88, 66, "b").line(92, 58, 99, 62, "b");
-  // Olhos fundos, um maior que o outro
-  p.ell(28, 48, 60, 80, "k").ell(39, 59, 50, 70, "t").ell(42, 62, 47, 67, "y");
-  p.ell(72, 52, 98, 76, "k").ell(81, 60, 90, 69, "t").ell(84, 63, 87, 66, "y");
-  p.line(26, 44, 56, 50, "b", 4).line(76, 50, 102, 46, "b", 4);
-  // Sorriso de orelha a orelha
-  p.ell(26, 80, 104, 122, "k");
-  p.ell(36, 98, 94, 124, "m");
-  for (let i = 0; i < 9; i++) {
-    const x = 29 + i * 8;
-    const curve = Math.round(Math.sin(((i + 0.5) / 9) * Math.PI) * 6);
-    p.rect(x, 86 + curve, x + 6, 95 + curve, "c", 1);
-    if (i > 0 && i < 8) p.rect(x, 108 + Math.round(curve / 2), x + 6, 116 + Math.round(curve / 2), "c", 1);
-  }
-  // Bochechas e nariz
-  p.ell(20, 76, 33, 88, "R").ell(97, 74, 109, 86, "R");
-  p.ell(56, 68, 73, 83, "k").ell(57, 69, 72, 82, "t").shade(57, 76, 72, 82, "r", 0.5, ["t"]).rect(60, 71, 63, 73, "P");
+  p.line(82, 4, 76, 14, "h").line(76, 14, 82, 21, "h").line(76, 14, 69, 18, "h");
+  both((at) => {
+    // Lágrimas roxas até a boca, bochechas pintadas e olhos vazios com um ponto de luz no fundo
+    bar(p, at, 36, 50, 47, 90, "v");
+    bar(p, at, 36, 50, 38, 90, "p");
+    ell(p, at, 18, 62, 33, 78, "t");
+    ell(p, at, 24, 22, 57, 60, "k");
+    ell(p, at, 38, 38, 45, 45, "w");
+  });
+  p.shade(12, 70, 117, 78, "r", 0.5, ["t"]);
+  // Sorriso em meia-lua: o batom por fora e o escuro por dentro
+  p.stamp(new Pix(130, 130).ell(25, 46, 104, 112, "r").ell(19, 30, 110, 80, null), 0, 0);
+  const inside = new Pix(130, 130).ell(32, 52, 97, 106, "k").ell(19, 34, 110, 86, null);
+  inside.shade(40, 90, 89, 106, "m", (x, y) => (((x - 64.5) / 22) ** 2 + ((y - 106) / 12) ** 2 < 1 ? 1 : 0));
+  p.stamp(inside, 0, 0);
+  // Mãos de dedos compridos e mangas listradas, chegando pelos lados
+  both((at) => {
+    const hand = new Pix(130, 130);
+    for (let y = 114; y < 130; y++) bar(hand, at, 5, y, 18, y, Math.floor((y - 114) / 4) % 2 ? "n" : "w");
+    bar(hand, at, 2, 102, 21, 113, "n", 2);
+    [[1, 80], [8, 72], [15, 77], [22, 92]].forEach(([x, y]) => {
+      bar(hand, at, x, y, x + 4, 106, "n", 1);
+      bar(hand, at, x + 1, y + 2, x + 1, 100, "h");
+    });
+    p.stamp(hand.outlined("s"), 0, 0);
+  });
   return p.outlined("k");
 }
-load("caixinha-scare", scaryCaixinha());
+loadScare("caixinha", scaryCaixinha());
 
 // ==================== ESTAÇÕES ====================
 const ST = 42;
@@ -628,8 +697,8 @@ function bench(top, front, trim) {
   return p;
 }
 
-function crate(icon) {
-  const p = bench("d", "b", "T");
+function crate(icon, wood = ["d", "b", "T"]) {
+  const p = bench(...wood);
   // Bandeja funda de metal, onde fica o ingrediente
   p.rect(4, 4, 37, 27, "k", 1).rect(5, 5, 36, 26, "s", 1).rect(6, 7, 35, 26, "u", 1);
   p.shade(6, 7, 35, 26, "p", (x, y) => (y - 7) / 30, ["u"]);
@@ -694,7 +763,11 @@ const INGREDIENTS = {
     });
   },
 };
-Object.entries(INGREDIENTS).forEach(([type, icon]) => load(`station-${type}`, crate(icon)));
+Object.entries(INGREDIENTS).forEach(([type, icon]) => {
+  load(`station-${type}`, crate(icon));
+  // Bancada roxa da fase secreta (src/nightmare.js)
+  load(`station-${type}-nightmare`, crate(icon, ["h", "p", "v"]));
+});
 
 function wholePizza(p, x, y, burnt) {
   p.ell(x - 1, y - 1, x + 22, y + 13, "k");
@@ -835,71 +908,6 @@ const beam = (size) => range(2).map((f) => {
 load("beam", beam(BEAM));
 load("beam-big", beam(BEAM_BIG));
 
-const noiseAt = (x, y) => {
-  const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-  return n - Math.floor(n);
-};
-
-function floorTiles(p, x0, y0, x1, y1, tile, [light, dark, grout]) {
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const col = Math.floor((x - x0) / tile);
-      const row = Math.floor((y - y0) / tile);
-      const ix = (x - x0) % tile;
-      const iy = (y - y0) % tile;
-      const base = (col + row) % 2 === 0 ? dark : light;
-      const joint = ix === tile - 1 || iy === tile - 1;
-      const other = base === light ? dark : light;
-      // Sujeira: alguns pixels da outra cor
-      const c = joint ? grout : noiseAt(x, y) > 0.965 ? other : base;
-      p.px(x, y, c);
-    }
-  }
-}
-
-function brickWall(p, x0, y0, x1, y1, [brick, dark, joint]) {
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const row = Math.floor((y - y0) / 6);
-      const off = row % 2 ? 7 : 0;
-      const gap = (y - y0) % 6 === 5 || (x + off) % 14 === 13;
-      const shade = noiseAt(Math.floor((x + off) / 14), row) > 0.7;
-      p.px(x, y, gap ? joint : shade ? dark : brick);
-    }
-  }
-}
-
-function vignette(p, x0, y0, x1, y1, size, strength) {
-  p.shade(x0, y0, x1, y1, "k", (x, y) => {
-    const d = Math.min(x - x0, x1 - x, y - y0, y1 - y);
-    return d >= size ? 0 : strength * (1 - d / size) ** 1.6;
-  });
-}
-
-// ==================== CENÁRIOS ====================
-const W = GAME_WIDTH / 2;
-const H = GAME_HEIGHT / 2;
-
-function kitchen() {
-  const w = Math.ceil(KITCHEN_RIGHT / 2);
-  const h = H - HUD_HEIGHT / 2;
-  const p = new Pix(w, h);
-  floorTiles(p, 0, 0, w - 1, h - 1, 24, ["p", "u", "n"]);
-  // Parede do fundo, com rodapé
-  brickWall(p, 0, 0, w - 1, 13, ["i", "m", "K"]);
-  p.rect(0, 14, w - 1, 15, "o").rect(0, 16, w - 1, 17, "k");
-  p.shade(0, 18, w - 1, 25, "k", (x, y) => 0.7 - (y - 18) / 11);
-  // Ralo e manchas de molho
-  p.rect(300, 175, 315, 186, "k", 1);
-  range(4).forEach((i) => p.rect(302, 177 + i * 2, 313, 177 + i * 2, "h"));
-  [[60, 190], [214, 118], [356, 62]].forEach(([x, y]) => {
-    p.ell(x, y, x + 9, y + 4, "m").ell(x + 8, y + 3, x + 12, y + 5, "m");
-  });
-  vignette(p, 0, 0, w - 1, h - 1, 26, 0.85);
-  return p;
-}
-load("kitchen", kitchen());
-
 // Esteira no chão, entre as duas fileiras (4 quadros: as setas andam)
 export const BELT = { width: 32, height: 10, frames: 4 };
 load("belt", range(BELT.frames).map((f) => {
@@ -910,65 +918,3 @@ load("belt", range(BELT.frames).map((f) => {
   });
   return p.rect(0, 0, 31, 0, "s").rect(0, 9, 31, 9, "k");
 }));
-
-// Tela inicial: palco com um holofote no Freddy
-function spotlight() {
-  const p = new Pix(W, H);
-  const [cx, cy] = [118, 150];
-  const light = new Pix(W, H);
-  floorTiles(p, 0, 0, W - 1, H - 1, 25, ["u", "n", "n"]);
-  floorTiles(light, 0, 0, W - 1, H - 1, 25, ["h", "p", "u"]);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const d = Math.hypot((x - cx) / 112, (y - cy) / 108);
-      if (dithered(x, y, (1.05 - d) * 2.4)) p.px(x, y, light.get(x, y));
-    }
-  }
-  vignette(p, 0, 0, W - 1, H - 1, 40, 0.9);
-  // Palco de madeira: tábuas em cima, frente com as luzes
-  const [left, right, top, edge] = [6, 230, 216, 238];
-  for (let y = top; y < edge; y++) {
-    const slope = (edge - y) * 0.35;
-    for (let x = Math.ceil(left + slope); x <= right - slope; x++) {
-      // As frestas abrem na direção de quem olha
-      const plank = (((x - cx) / (1 + (y - top) * 0.012)) + 400) % 20;
-      p.px(x, y, plank < 1 ? "K" : "d");
-    }
-  }
-  p.shade(left, top, right, edge, "T", (x, y) => 0.8 - Math.hypot((x - cx) / 80, (y - 228) / 14), ["d"]);
-  p.shade(left, top, right, edge, "b", (x) => Math.abs(x - cx) / 110 - 0.35, ["d"]);
-  p.rect(left, edge, right, 249, "k").rect(left + 1, edge, right - 1, edge + 1, "S").rect(left + 1, edge + 2, right - 1, 249, "b");
-  range(12).forEach((i) => p.rect(left + 7 + i * 19, edge + 5, left + 9 + i * 19, edge + 7, "y").px(left + 8 + i * 19, edge + 5, "c"));
-  // Bandeirinhas em três arcos; param antes dos botões do canto
-  const count = 27;
-  const ropeY = (x) => 2 + Math.round(Math.abs(Math.sin((x / 432) * Math.PI * 3)) * 9);
-  for (let x = 0; x < 432; x++) p.px(x, ropeY(x), "s");
-  range(count).forEach((i) => {
-    const x = 3 + i * 16;
-    const y = ropeY(x + 6) + 1;
-    const [face, dark] = [["t", "r"], ["y", "a"], ["Y", "B"], ["G", "g"]][i % 4];
-    p.poly([[x, y], [x + 12, y], [x + 6, y + 13]], face);
-    p.poly([[x + 7, y], [x + 12, y], [x + 7, y + 11]], dark);
-  });
-  // Sombra dele no palco
-  for (let y = 226; y < edge; y++) {
-    for (let x = 48; x < 188; x++) {
-      const d = Math.hypot((x - cx) / 70, (y - 236) / 9);
-      if (dithered(x, y, (1 - d) * 3)) p.px(x, y, "k");
-    }
-  }
-  return p;
-}
-load("spotlight", spotlight());
-
-// Fundo das outras telas: a cozinha vazia, bem no escuro
-function backroom() {
-  const p = new Pix(W, H);
-  brickWall(p, 0, 0, W - 1, 109, ["u", "n", "k"]);
-  floorTiles(p, 0, 110, W - 1, H - 1, 25, ["p", "u", "k"]);
-  p.rect(0, 106, W - 1, 109, "k").rect(0, 105, W - 1, 105, "h");
-  p.shade(0, 0, W - 1, H - 1, "k", 0.45);
-  vignette(p, 0, 0, W - 1, H - 1, 70, 1);
-  return p;
-}
-load("backroom", backroom());

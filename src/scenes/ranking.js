@@ -79,7 +79,8 @@ export function registerRankingScene() {
             ["#", columns.pos, "left"],
             [t("NOME"), columns.name, "left"],
             [t("PONTOS"), columns.score, "right"],
-            [ICON.star, columns.stars, "right"],
+            // No infinito não há estrelas: conta pizzas
+            [mode === "endless" ? ICON.pizza : ICON.star, columns.stars, "right"],
           ];
           header.forEach(([text, x, anchor]) => {
             drawText({ text, pos: k.vec2(x, 136), anchor, color: GRAY });

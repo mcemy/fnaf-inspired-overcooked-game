@@ -1,75 +1,60 @@
-import { OVEN_COOK_TIME, OVEN_BURN_TIME, stationLayout } from "./config.js";
+import {
+  OVEN_COOK_TIME,
+  OVEN_BURN_TIME,
+  RECIPES,
+  rearrange,
+  stationLayout,
+} from "./config.js";
+import { ICON } from "./icons.js";
 
 // ==================== MODO INFINITO ====================
-// Cada nível é sorteado: duração, cardápio, lugar das estações, animatrônicos e
-// surpresas. Quanto mais longe, mais difícil. Perdeu, acabou a partida.
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+// Uma partida só, sem níveis e sem relógio. Cada pedido perdido custa uma vida, e a
+// cada PIZZAS_PER_LIFE entregas uma volta. De tempos em tempos acontece um evento
+// sorteado, e a cozinha vai ficando cada vez mais corrida.
+export const LIVES = 5;
+export const PIZZAS_PER_LIFE = 10;
 
-function shuffled(list) {
+const between = (min, max) => min + Math.random() * (max - min);
+const mix = (a, b, amount) => a + (b - a) * amount;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+export function shuffled(list) {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) {
-    const j = between(0, i);
+    const j = Math.floor(Math.random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
 }
 
-// Cada fileira embaralha entre os próprios lugares: os ingredientes continuam
-// em cima, e fornos, entrega e lixo embaixo
-function shuffledKitchen(tier) {
-  const stations = stationLayout(1, tier);
-  return [110, 310].flatMap((rowY) => {
-    const row = stations.filter((s) => s.y === rowY);
-    const places = shuffled(row.map((s) => s.x));
-    return row.map((s, i) => ({ ...s, x: places[i] }));
-  });
+const MAX_TIER = Math.max(...RECIPES.map((r) => r.from));
+
+// Mesmo formato que levelSettings (src/config.js). O diretor muda tudo no caminho.
+export function endlessSettings() {
+  return {
+    tier: 2,
+    maxTime: Infinity,
+    orderTimeFactor: 1,
+    maxOrders: 3,
+    spawnInterval: 9.5,
+    thresholds: [],
+    // O Gancho fica escondido até a luz apagar
+    animatronics: [{ type: "taylor", speed: 90 }, { type: "gancho" }],
+    cookTime: OVEN_COOK_TIME,
+    burnTime: OVEN_BURN_TIME,
+    pointsFactor: 1,
+    rage: 0,
+    // Só apaga quando o evento manda
+    blackout: { first: Infinity, every: null, duration: 10 },
+    stations: stationLayout(1, MAX_TIER),
+    intro: ["Cada pedido perdido custa 1 {heart}", "De resto, pode acontecer de tudo!"],
+  };
 }
 
-// from: a partir de qual nível a surpresa pode aparecer
-const TWISTS = [
-  {
-    from: 2,
-    text: "{players} HORA DO RUSH: mais pedidos!",
-    apply: (cfg) => {
-      cfg.spawnInterval *= 0.7;
-      cfg.maxOrders = Math.min(5, cfg.maxOrders + 1);
-    },
-  },
-  {
-    from: 2,
-    text: "{fire} FORNO TURBINADO: assa e queima mais rápido!",
-    apply: (cfg) => {
-      cfg.cookTime = 3.5;
-      cfg.burnTime = 5;
-    },
-  },
-  {
-    from: 2,
-    text: "{ticket} DIA DE GORJETA: pizzas valem 50% a mais!",
-    apply: (cfg) => {
-      cfg.pointsFactor = 1.5;
-    },
-  },
-  {
-    from: 3,
-    text: "{anger} A TAYLOR ACORDOU BRAVA!",
-    apply: (cfg) => {
-      cfg.rage = 0.5;
-    },
-  },
-  {
-    from: 3,
-    text: "{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!",
-    apply: (cfg) => {
-      cfg.blackout = { first: 10, every: [14, 22], duration: 6 };
-      cfg.animatronics.push({ type: "gancho" });
-    },
-  },
-];
+export const shuffleKitchen = (stations) => rearrange(stations, shuffled);
 
-// Quem pode aparecer além da Taylor (no máximo dois iguais, e um Riff só)
-const CAST = [
+// Quem ainda pode entrar na cozinha, em ordem sorteada
+const GUESTS = [
   { type: "caixinha" },
   { type: "riff" },
   { type: "turbo" },
@@ -77,38 +62,94 @@ const CAST = [
   { type: "turbo", delay: 4 },
 ];
 
-export function endlessSettings(round) {
-  // Tamanho do cardápio, de 1 a 5, como os níveis normais
-  const tier = Math.min(5, Math.ceil(round / 2) + between(0, 1));
-  const maxTime = pick([90, 105, 120, 135, 150]);
-  const perMinute = Math.min(3.2, 2.4 + round * 0.05);
-  const goal = Math.round((maxTime / 60) * perMinute);
-  const crowd = Math.min(CAST.length - 1, Math.floor(round / 3) + between(0, 1));
+// ---------- Eventos ----------
+// from: segundos de partida até ele poder aparecer · time: quanto dura
+// mods: o que muda enquanto ele dura (game.js lê com director.mod)
+// (pickMods: quando depende de sorteio) · start: o que faz na hora, com as ações da
+// cozinha · can: se faz sentido agora
+const EVENTS = [
+  { icon: ICON.players, text: "{players} HORA DO RUSH: chuva de pedidos!", time: 18, mods: { orders: 0.5 } },
+  { icon: ICON.fire, text: "{fire} FORNO TURBINADO: assa e queima mais rápido!", time: 30, mods: { oven: 0.6 } },
+  { icon: ICON.coin, text: "{coin} HORA DA GORJETA: pizzas valem o dobro!", time: 25, mods: { points: 2 } },
+  { icon: ICON.anger, text: "{anger} A TAYLOR ACORDOU BRAVA!", time: 20, mods: { rage: 1 } },
+  { icon: ICON.shoe, text: "{shoe} PATINS: você tá voando!", time: 15, mods: { speed: 1.45 } },
+  { icon: ICON.stun, text: "{stun} TONTURA: os controles inverteram!", time: 8, from: 40, mods: { dizzy: true } },
+  { icon: ICON.moon, text: "{moon} ELES DORMIRAM: aproveita!", time: 12, from: 40, mods: { asleep: true } },
+  {
+    icon: ICON.clipboard,
+    text: "{clipboard} PROMOÇÃO: só querem {name}!",
+    time: 25,
+    pickMods: (cfg) => ({ only: pick(RECIPES.filter((r) => r.from <= cfg.tier)) }),
+  },
+  { icon: ICON.bolt, text: "{bolt} APAGÃO: O GANCHO TÁ SOLTO!", time: 12, from: 30, start: (kitchen) => kitchen.darken() },
+  { icon: ICON.warn, text: "{warn} TROCARAM A COZINHA DE LUGAR!", from: 50, start: (kitchen) => kitchen.swap() },
+  { icon: ICON.coin, text: "{coin} CHUVA DE MOEDAS: pega todas!", time: 10, start: (kitchen) => kitchen.dropCoins() },
+  {
+    icon: ICON.heart,
+    text: "{heart} PRESENTE DA CASA: +1 vida!",
+    can: (kitchen) => kitchen.lives() < LIVES,
+    start: (kitchen) => kitchen.heal(),
+  },
+  { text: null, from: 60, start: (kitchen) => kitchen.haunt() },
+];
 
-  const cfg = {
-    tier,
-    maxTime,
-    orderTimeFactor: Math.max(0.65, 1 - round * 0.03),
-    maxOrders: Math.min(5, 3 + Math.floor(round / 5)),
-    spawnInterval: Math.max(5.5, 9 - round * 0.3),
-    thresholds: [goal, goal + 2, goal + 4],
-    animatronics: [
-      { type: "taylor", speed: Math.min(130, 70 + round * 5) },
-      ...shuffled(CAST).slice(0, crowd),
-    ],
-    cookTime: OVEN_COOK_TIME,
-    burnTime: OVEN_BURN_TIME,
-    pointsFactor: 1,
-    rage: 0,
-    blackout: null,
-    stations: shuffledKitchen(tier),
+// kitchen: o que os eventos podem fazer (game.js) · announce(text, vars): aviso na tela
+export function createDirector({ cfg, kitchen, announce }) {
+  const guests = shuffled(GUESTS);
+  const running = [];
+  let clock = 0;
+  let nextIn = 14;
+  let guestIn = 35;
+  let last = null;
+
+  // Tudo começa tranquilo e aperta sem parar: metade do caminho em uns 4 minutos
+  function speedUp() {
+    const pace = 1 - Math.exp(-clock / 340);
+    cfg.tier = Math.min(MAX_TIER, 2 + Math.floor(clock / 45));
+    cfg.orderTimeFactor = mix(1, 0.6, pace);
+    cfg.spawnInterval = mix(9.5, 4.8, pace);
+    cfg.maxOrders = 3 + Math.floor(pace * 2.5);
+    cfg.rage = pace * 0.4;
+  }
+
+  function startEvent() {
+    const event = pick(
+      EVENTS.filter(
+        (e) => e !== last && clock >= (e.from ?? 0) && !running.some((r) => r.event === e) && (e.can?.(kitchen) ?? true),
+      ),
+    );
+    last = event;
+    event.start?.(kitchen);
+    const mods = { ...event.mods, ...event.pickMods?.(cfg) };
+    if (event.time) running.push({ event, icon: event.icon, timeLeft: event.time, mods });
+    if (event.text) announce(event.text, { name: mods.only?.name });
+  }
+
+  return {
+    // Eventos valendo agora, para o placar: { icon, timeLeft }
+    running,
+    clock: () => clock,
+    mod: (name, normal) => running.find((e) => name in e.mods)?.mods[name] ?? normal,
+    update(dt) {
+      clock += dt;
+      speedUp();
+      for (let i = running.length - 1; i >= 0; i--) {
+        running[i].timeLeft -= dt;
+        if (running[i].timeLeft <= 0) running.splice(i, 1);
+      }
+
+      guestIn -= dt;
+      if (guestIn <= 0 && guests.length) {
+        guestIn = between(50, 70);
+        kitchen.invite(guests.shift());
+        announce("{warn} CHEGOU MAIS UM NA COZINHA!");
+        nextIn = Math.max(nextIn, 5);
+      }
+
+      nextIn -= dt;
+      if (nextIn > 0 || running.length > 1) return;
+      nextIn = between(14, 22);
+      startEvent();
+    },
   };
-
-  const twists = shuffled(TWISTS.filter((twist) => round >= twist.from));
-  const count = round >= 6 ? 2 : 1;
-  cfg.intro = twists.slice(0, count).map(({ text, apply }) => {
-    apply(cfg);
-    return text;
-  });
-  return cfg;
 }

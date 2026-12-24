@@ -34,8 +34,9 @@ import {
   LEVELS,
   levelSettings,
 } from "../config.js";
-import { endlessSettings } from "../endless.js";
-import { POWERUPS, currentSkin, spendPowerups } from "../shop.js";
+import { LIVES, PIZZAS_PER_LIFE, createDirector, endlessSettings, shuffleKitchen } from "../endless.js";
+import { NIGHTMARE, NIGHTMARE_INTRO, nightmareSettings } from "../nightmare.js";
+import { POWERUPS, currentSkin, giveCoins, powerupsFrom, spendPowerups } from "../shop.js";
 import {
   isMobile,
   mobileInput,
@@ -50,6 +51,19 @@ import { burstStatic } from "../crt.js";
 import { settings, setSetting } from "../settings.js";
 import { BELT, BEAM, BEAM_BIG } from "../sprites.js";
 import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
+import { sceneSprite, drawThemeAir } from "../themes.js";
+import { dressedScare } from "../costumes.js";
+import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare } from "../secrets.js";
+import {
+  CAT_CHANCE,
+  applyCatSnap,
+  catSnap,
+  createCat,
+  defend,
+  drawCat,
+  smoothCat,
+  updateCat,
+} from "../cat.js";
 import { tutorialStep } from "../tutorial.js";
 import {
   addLightFlicker,
@@ -125,25 +139,35 @@ function gameScene({
   roster = null,
   // Placar acumulado dos jogadores nas fases anteriores: [{ id, name, color, points, pizzas }]
   standings = [],
-  // Modo infinito (só no solo): cada nível é sorteado
+  // Modo infinito (só no solo): sem níveis e sem relógio, com vidas (src/endless.js)
   endless = false,
+  // Fase secreta (src/nightmare.js). wakeUpTo: como recomeçar o nível de onde a pessoa
+  // saiu, se ela veio pela pelúcia
+  nightmare = false,
+  wakeUpTo = null,
+  // Power-ups que já foram gastos (indo para o pesadelo e voltando dele)
+  perks = null,
 } = {}) {
-  enterScene({ inGame: true });
-  playMusic("kitchen");
+  const calmMusic = nightmare ? "blackout" : "kitchen";
+  enterScene({ inGame: true, theme: nightmare ? NIGHTMARE : null });
+  playMusic(calmMusic);
 
   const role = session ? session.role : "solo";
   const online = role !== "solo";
   const authority = role !== "client";
   const selfId = session ? session.selfId : "local";
   const team = roster ?? [{ id: "local", name: getPlayerName(), color: -1, skin: currentSkin() }];
-  const cfg = endless ? endlessSettings(level) : levelSettings(level, team.length);
+  const cfg = nightmare
+    ? nightmareSettings()
+    : endless
+      ? endlessSettings()
+      : levelSettings(level, team.length);
 
-  // Power-ups da loja valem só no solo
-  const perks = online ? new Set() : spendPowerups(cfg);
-  const cookTime = cfg.cookTime - (perks.has("wood") ? 1 : 0);
-  const burnTime = cfg.burnTime * (perks.has("mitt") ? 1.5 : 1);
-  const walkSpeed = PLAYER_SPEED * (perks.has("shoes") ? 1.1 : 1);
-  const patience = cfg.orderTimeFactor * (perks.has("coffee") ? 1.15 : 1);
+  // Cada pessoa gasta e usa os próprios power-ups. No online, quem roda a partida
+  // precisa saber os de todo mundo: vão junto com o movimento (ver NETWORK).
+  const myPerks = perks ? powerupsFrom(perks) : spendPowerups(cfg);
+  const broughtPerks = [...myPerks];
+  const walkSpeed = PLAYER_SPEED * (myPerks.has("shoes") ? 1.1 : 1);
 
   let score = 0;
   let combo = 0;
@@ -154,6 +178,12 @@ function gameScene({
   let nearestStation = null;
   let paused = false;
   let levelOver = false;
+  // O pesadelo só começa depois do "IT'S ME"
+  let introLeft = nightmare ? NIGHTMARE_INTRO : 0;
+  let lives = LIVES;
+  // Sorteia o que acontece no infinito. mod(nome, normal): o que um evento está mudando
+  let director = null;
+  const mod = (name, normal) => director?.mod(name, normal) ?? normal;
   let pauseLayer = null;
   let menuLayer = null;
   let snapshotTimer = 0;
@@ -195,7 +225,7 @@ function gameScene({
             const scale = [0.5, 1, 1.5, 2][Math.min(3, Math.floor(age * 20))];
             const jitter = () => snap(k.rand(-8, 8));
             drawSpriteAt(
-              `${who}-scare`,
+              dressedScare(who),
               GAME_WIDTH / 2 - 130 * scale + jitter(),
               GAME_HEIGHT / 2 - 130 * scale + jitter(),
               { scale },
@@ -244,7 +274,8 @@ function gameScene({
     k.z(0),
     {
       draw() {
-        drawSpriteAt("kitchen", 0, HUD_HEIGHT);
+        drawSpriteAt(sceneSprite("kitchen"), 0, HUD_HEIGHT);
+        drawThemeAir();
         // Esteira de pedidos, entre os ingredientes e os fornos
         const frame = frameAt(8, BELT.frames);
         const tile = BELT.width * PX;
@@ -266,7 +297,7 @@ function gameScene({
   function ovenStatus(oven) {
     if (!oven.item) return "empty";
     if (oven.item.burnt) return "burnt";
-    return oven.elapsed < cookTime ? "cooking" : "done";
+    return oven.elapsed < oven.cookTime ? "cooking" : "done";
   }
 
   // Aviso em cima do forno quando a pizza fica pronta.
@@ -291,9 +322,9 @@ function gameScene({
     const width = 72;
     const left = x - width / 2;
     if (status === "cooking") {
-      drawBar(left, y, width, 6, oven.elapsed / cookTime, ORANGE);
+      drawBar(left, y, width, 6, oven.elapsed / oven.cookTime, ORANGE);
     } else if (status === "done") {
-      const burnProgress = Math.min(1, (oven.elapsed - cookTime) / burnTime);
+      const burnProgress = Math.min(1, (oven.elapsed - oven.cookTime) / oven.burnTime);
       const blinking = burnProgress > 0.5 && frameAt(6, 2) === 0;
       drawBar(left, y, width, 6, 1, GREEN);
       box(left, y, snap(width * burnProgress), 6, blinking ? YELLOW : RED);
@@ -308,8 +339,10 @@ function gameScene({
     return OVEN_FRAMES[ovenStatus(oven)] ?? 1 + frameAt(9, 3, offset);
   }
 
-  const stationObjects = cfg.stations.map((s, index) =>
-    k.add([
+  const stationObjects = cfg.stations.map((s, index) => {
+    const purple = nightmare && s.type in INGREDIENT_ICONS;
+    const sprite = `station-${s.type}${purple ? "-nightmare" : ""}`;
+    return k.add([
       k.pos(s.x, s.y),
       k.z(5),
       {
@@ -318,14 +351,14 @@ function gameScene({
         name: s.name,
         oven:
           s.type === "oven"
-            ? { item: null, elapsed: 0, warned: false }
+            ? { item: null, elapsed: 0, warned: false, cookTime: cfg.cookTime, burnTime: cfg.burnTime }
             : null,
         highlighted: false,
         draw() {
           const half = STATION_SIZE / 2;
           const frame = this.oven ? ovenFrame(this.oven, index) : 0;
           atPixel(this.pos, () => {
-            drawSpriteAt(`station-${this.stationType}`, -half, -half, { frame });
+            drawSpriteAt(sprite, -half, -half, { frame });
             if (this.highlighted) drawSpriteAt("station-frame", -half - 4, -half - 4);
             drawText({
               text: t(this.name),
@@ -336,13 +369,15 @@ function gameScene({
           });
         },
       },
-    ]),
-  );
+    ]);
+  });
 
   // ==================== ANIMATRÔNICOS ====================
-  const animatronics = cfg.animatronics.map(createAnimatronic);
+  const animatronics = [];
 
-  animatronics.forEach((a) => {
+  function addAnimatronic(spec) {
+    const a = createAnimatronic(spec);
+    animatronics.push(a);
     k.add([
       k.pos(a.x, a.y),
       k.z(10),
@@ -352,11 +387,17 @@ function gameScene({
           this.z = 10 + a.y / 20;
         },
         draw() {
-          atPixel(this.pos, () => drawAnimatronic(a));
+          atPixel(this.pos, () => {
+            drawAnimatronic(a);
+            if (mod("asleep", false)) {
+              drawText({ text: ICON.moon, pos: k.vec2(0, -64 - frameAt(3, 2) * 4), scale: 2, outline: true });
+            }
+          });
         },
       },
     ]);
-  });
+  }
+  cfg.animatronics.forEach(addAnimatronic);
 
   k.add([
     k.z(6),
@@ -385,7 +426,7 @@ function gameScene({
       lightTimer = cfg.blackout.duration;
     } else {
       lights = "on";
-      lightTimer = k.rand(...cfg.blackout.every);
+      lightTimer = cfg.blackout.every ? k.rand(...cfg.blackout.every) : Infinity;
     }
   }
 
@@ -405,24 +446,24 @@ function gameScene({
             if (Math.sin(k.time() * 35) > 0.2) drawShade(...area, 2);
             return;
           }
-          const beams = [...players.values()].map((p) =>
-            k.vec2(snap(p.pos.x), snap(p.pos.y) - 10),
-          );
-          const big = perks.has("lantern");
-          const outer = (big ? BEAM_BIG : BEAM) * PX / 2;
+          const beams = [...players.values()].map((p) => {
+            const big = p.perks.has("lantern");
+            const pos = k.vec2(snap(p.pos.x), snap(p.pos.y) - 10);
+            return { pos, big, outer: (big ? BEAM_BIG : BEAM) * PX / 2 };
+          });
           k.drawSubtracted(
             () => k.drawRect({ ...kitchen, color: C.ink }),
-            () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 3 })),
+            () => beams.forEach(({ pos, outer }) => k.drawCircle({ pos, radius: outer - 3 })),
           );
           // Borda do facho em pontilhado; não desenha dentro da luz dos outros
           k.drawSubtracted(
             () =>
-              beams.forEach((pos) =>
+              beams.forEach(({ pos, big, outer }) =>
                 drawSpriteAt(big ? "beam-big" : "beam", pos.x - outer, pos.y - outer, {
                   frame: frameAt(6, 2),
                 }),
               ),
-            () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 36 })),
+            () => beams.forEach(({ pos, outer }) => k.drawCircle({ pos, radius: outer - 36 })),
           );
           // Olhos dos animatrônicos brilhando no escuro
           animatronics.forEach((a) => {
@@ -481,6 +522,8 @@ function gameScene({
         hitStreak: 0,
         lastHitAt: -Infinity,
         target: null,
+        // Os dos outros aparelhos chegam pela rede
+        perks: info.id === selfId ? myPerks : new Set(),
         draw() {
           atPixel(this.pos, () => drawPlayer(this));
         },
@@ -558,14 +601,72 @@ function gameScene({
     p.destroy();
   }
 
+  // ==================== KHALID ====================
+  // Às vezes o gato vem junto e defende uma pessoa da cozinha
+  let cat = null;
+  if (authority && settings.tutorialDone && k.chance(CAT_CHANCE)) {
+    const owner = k.choose([...players.values()]);
+    cat = createCat(owner);
+    k.wait(introLeft + 1.2, () => {
+      fx("sfx", { name: "meow" });
+      fx("text", {
+        text: online ? "MIAU! Khalid veio com {name}!" : "MIAU! Khalid veio te defender!",
+        vars: { name: owner.nick },
+        x: KITCHEN_RIGHT / 2,
+        y: 306,
+        color: "ORANGE",
+        duration: 3.4,
+        rise: false,
+      });
+    });
+  }
+  k.add([
+    k.z(10),
+    {
+      update() {
+        if (cat) this.z = 10 + cat.y / 20;
+      },
+      draw() {
+        if (cat) drawCat(cat);
+      },
+    },
+  ]);
+
+  function moveCat(dt) {
+    if (!cat) return;
+    // O dono saiu da sala: ele adota outra pessoa
+    const owner = players.get(cat.owner) ?? me;
+    cat.owner = owner.pid;
+    updateCat(cat, owner, dt);
+  }
+
+  const secrets = addKitchenSecrets({
+    me,
+    lights: () => lights,
+    isFrozen: () => paused || levelOver || introLeft > 0,
+    // No infinito sair no meio perderia a partida
+    onNightmare: online || endless ? null : fallAsleep,
+    asleep: nightmare,
+  });
+
+  function fallAsleep() {
+    levelOver = true;
+    const thisLevel = { level, totalScore, stars, runId, perks: broughtPerks };
+    k.wait(0.6, () => k.go("game", { nightmare: true, level, perks: broughtPerks, wakeUpTo: thisLevel }));
+  }
+  if (nightmare) {
+    flashItsMe({ duration: NIGHTMARE_INTRO });
+    k.wait(NIGHTMARE_INTRO, () => unlockNightmare(k.vec2(KITCHEN_RIGHT / 2, 330)));
+  }
+
   // ==================== HUD ====================
   k.add([
     k.z(100),
     {
       draw() {
         box(0, 0, GAME_WIDTH, HUD_HEIGHT, C.ink);
-        box(0, HUD_HEIGHT - 6, GAME_WIDTH, 4, ORANGE);
-        box(0, HUD_HEIGHT - 2, GAME_WIDTH, 2, C.wood);
+        box(0, HUD_HEIGHT - 6, GAME_WIDTH, 4, nightmare ? PURPLE : ORANGE);
+        box(0, HUD_HEIGHT - 2, GAME_WIDTH, 2, nightmare ? C.plum : C.wood);
 
         const y = 18;
         const at = (x) => k.vec2(x, y);
@@ -590,30 +691,25 @@ function gameScene({
           color: BLUE,
         });
         drawText({
-          text: starRow(starsFor(completedRecipes, cfg.thresholds)),
+          text: endless
+            ? ICON.heart.repeat(lives) + ICON.heartEmpty.repeat(LIVES - lives)
+            : starRow(starsFor(completedRecipes, cfg.thresholds)),
           pos: at(430),
           anchor: "left",
         });
 
-        const timeLeft = Math.max(0, Math.ceil(gameTime));
-        const hurry = gameTime <= HURRY_TIME;
-        const clock = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`;
-        drawText({ text: ICON.clock, pos: at(552) });
-        drawText({
-          text: clock,
-          pos: at(570),
-          anchor: "left",
-          scale: 2,
-          color: hurry ? (frameAt(4, 2) ? RED : WHITE) : WHITE,
-        });
+        if (endless) drawEvents(at(552));
+        else drawClock(at(552), at(570));
 
         // Power-ups valendo neste nível
-        const active = POWERUPS.filter(({ id }) => perks.has(id)).map(({ icon }) => icon);
+        const active = POWERUPS.filter(({ id }) => me.perks.has(id)).map(({ icon }) => icon);
         drawText({ text: active.join(""), pos: at(676), anchor: "left" });
 
-        const levelLabel = endless
-          ? `${ICON.infinity} ${t("NÍVEL {n}", { n: level })}`
-          : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
+        const levelLabel = nightmare
+          ? t("{moon} PESADELO")
+          : endless
+            ? `${ICON.infinity} ${t("INFINITO")}`
+            : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
         drawText({
           text: online ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
           pos: at(890),
@@ -623,6 +719,26 @@ function gameScene({
       },
     },
   ]);
+
+  // Infinito: os eventos valendo, cada um com os segundos que faltam
+  function drawEvents(pos) {
+    const text = director.running.map((e) => `${e.icon}${Math.ceil(e.timeLeft)}`).join(" ");
+    drawText({ text, pos, anchor: "left", color: YELLOW });
+  }
+
+  function drawClock(iconPos, textPos) {
+    const timeLeft = Math.max(0, Math.ceil(gameTime));
+    const hurry = gameTime <= HURRY_TIME;
+    const clock = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`;
+    drawText({ text: ICON.clock, pos: iconPos });
+    drawText({
+      text: clock,
+      pos: textPos,
+      anchor: "left",
+      scale: 2,
+      color: hurry ? (frameAt(4, 2) ? RED : WHITE) : WHITE,
+    });
+  }
 
   addCornerButton(online ? ICON.door : ICON.pause, 1, () =>
     online ? toggleRoomMenu() : setPaused(!paused),
@@ -635,22 +751,33 @@ function gameScene({
     const unlocked = RECIPES.map((_, i) => i).filter(
       (i) => RECIPES[i].from <= cfg.tier,
     );
-    const recipeIndex = unlocked[Math.floor(Math.random() * unlocked.length)];
+    const only = RECIPES.indexOf(mod("only", null));
+    const recipeIndex = only >= 0 ? only : unlocked[Math.floor(Math.random() * unlocked.length)];
+    // O café é para os clientes: se alguém trouxe, vale para os pedidos do time
+    const coffee = [...players.values()].some((p) => p.perks.has("coffee"));
+    const patience = cfg.orderTimeFactor * (coffee ? 1.15 : 1);
     const time = Math.round(RECIPES[recipeIndex].time * patience);
     orders.push({ recipeIndex, timeLeft: time, maxTime: time });
   }
 
   if (authority) generateOrder();
 
-  const newRecipes = RECIPES.filter((r) => r.from === level && level > 1 && !endless);
+  const newRecipes = RECIPES.filter((r) => r.from === level && level > 1 && !endless && !nightmare);
   const intro = [
-    t("NÍVEL {level} · meta: {n} receitas pra {star}", { level, n: cfg.thresholds[0] }),
+    t(
+      endless
+        ? "{infinity} MODO INFINITO"
+        : nightmare
+          ? "{moon} PESADELO · meta: {n} receitas pra {star}"
+          : "NÍVEL {level} · meta: {n} receitas pra {star}",
+      { level, n: cfg.thresholds[0] },
+    ),
     newRecipes.length
       ? t("Pizzas novas: {names}", { names: newRecipes.map((r) => t(r.name)).join(", ") })
       : "",
     ...cfg.intro.map((text) => t(text)),
   ].filter(Boolean);
-  k.wait(0.4, () => {
+  k.wait(introLeft + 0.4, () => {
     showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 242), {
       color: YELLOW,
       duration: 4,
@@ -670,12 +797,13 @@ function gameScene({
         box(KITCHEN_RIGHT - 1, HUD_HEIGHT, GAME_WIDTH - KITCHEN_RIGHT + 1, GAME_HEIGHT - HUD_HEIGHT, C.ink);
         drawBox(centerX, (GAME_HEIGHT + HUD_HEIGHT) / 2, panelWidth, GAME_HEIGHT - HUD_HEIGHT - 8, {
           fill: C.night,
-          border: ORANGE,
+          border: nightmare ? PURPLE : ORANGE,
         });
+        const haunted = secrets.haunted();
         drawText({
-          text: t("PEDIDOS"),
+          text: haunted ? ITS_ME : t("PEDIDOS"),
           pos: k.vec2(centerX, HUD_HEIGHT + 24),
-          color: ORANGE,
+          color: haunted ? RED : ORANGE,
         });
 
         if (orders.length === 0) {
@@ -809,7 +937,7 @@ function gameScene({
     }
 
     const base = RECIPES[orders[orderIndex].recipeIndex].points;
-    const pts = Math.round(base * cfg.pointsFactor) + combo * 10;
+    const pts = Math.round(base * cfg.pointsFactor * mod("points", 1)) + combo * 10;
     const starsBefore = starsFor(completedRecipes, cfg.thresholds);
     touch(item, p);
     credit(item, pts);
@@ -828,6 +956,7 @@ function gameScene({
       scale: 2,
       duration: 1.3,
     });
+    if (endless && completedRecipes % PIZZAS_PER_LIFE === 0) heal();
     if (combo > 1) {
       fx("text", {
         text: `${combo}x COMBO!`,
@@ -874,6 +1003,8 @@ function gameScene({
       oven.item = item;
       oven.elapsed = 0;
       oven.warned = false;
+      oven.cookTime = cfg.cookTime * mod("oven", 1) - (p.perks.has("wood") ? 1 : 0);
+      oven.burnTime = cfg.burnTime * mod("oven", 1) * (p.perks.has("mitt") ? 1.5 : 1);
       p.heldItem = null;
       fxFor(p, "sfx", { name: "oven" });
       stationFeedback(station, ICON.fire, "ORANGE");
@@ -969,7 +1100,8 @@ function gameScene({
   }
 
   function tryInteract() {
-    if (paused || levelOver || menuLayer || !nearestStation || me.stun > 0) {
+    secrets.action();
+    if (paused || levelOver || introLeft > 0 || menuLayer || !nearestStation || me.stun > 0) {
       return;
     }
     if (authority) {
@@ -990,6 +1122,14 @@ function gameScene({
   function hitPlayer(a, p) {
     const at = { x: Math.round(p.pos.x), y: Math.round(p.pos.y - 48) };
 
+    if (cat && defend(cat, a, p)) {
+      p.hitCooldown = 1.5;
+      p.shockCooldown = 1.5;
+      fx("sfx", { name: "meow" });
+      fx("text", { ...at, text: "MIAU! KHALID DEFENDEU!", color: "ORANGE", duration: 1.3 });
+      return;
+    }
+
     // O Riff só dá um choque: tira pontos, mas não segura ninguém
     if (a.type === "riff") {
       p.shockCooldown = 1.5;
@@ -998,7 +1138,7 @@ function gameScene({
       return;
     }
 
-    if (perks.delete("helmet")) {
+    if (p.perks.delete("helmet")) {
       p.hitCooldown = 2;
       fx("sfx", { name: "trash" });
       fx("text", { ...at, text: "{helmet} O CAPACETE SALVOU!", color: "YELLOW", duration: 1.3 });
@@ -1045,9 +1185,78 @@ function gameScene({
     // Sobe rápido no começo e devagar depois, sem nunca passar de 1
     rage() {
       const points = Math.max(0, totalScore + score) / Math.max(1, players.size);
-      return Math.min(1, cfg.rage + 1 - Math.exp(-points / RAGE_POINTS));
+      return Math.min(1, mod("rage", cfg.rage) + 1 - Math.exp(-points / RAGE_POINTS));
     },
   };
+
+  // ==================== INFINITO ====================
+  function heal() {
+    if (lives >= LIVES) return;
+    lives++;
+    playSfx("star");
+    showFeedback(`+1 ${ICON.heart}`, k.vec2(480, 70), { color: GREEN, scale: 2, duration: 1.4 });
+  }
+
+  // Moeda no chão: vai para a carteira de quem passar por cima
+  function dropCoin() {
+    const pos = k.vec2(snap(k.rand(50, KITCHEN_RIGHT - 60)), snap(k.choose([k.rand(180, 250), k.rand(385, 455)])));
+    let timeLeft = 10 + k.rand(0, 1.5);
+    k.add([
+      k.z(9),
+      {
+        update() {
+          if (paused || levelOver) return;
+          timeLeft -= k.dt();
+          if (me.pos.dist(pos) < 40) {
+            giveCoins(1);
+            playSfx("coins");
+            showFeedback(`+1 ${ICON.coin}`, pos, { color: YELLOW });
+            this.destroy();
+          } else if (timeLeft <= 0) {
+            this.destroy();
+          }
+        },
+        draw() {
+          if (timeLeft < 2 && frameAt(8, 2)) return;
+          drawText({ text: ICON.coin, pos: k.vec2(pos.x, pos.y - frameAt(5, 2, pos.x) * 4), scale: 2 });
+        },
+      },
+    ]);
+  }
+
+  if (endless) {
+    director = createDirector({
+      cfg,
+      announce(text, { name } = {}) {
+        playSfx("glitch");
+        showFeedback(t(text, { name: name && t(name) }), k.vec2(KITCHEN_RIGHT / 2, 242), {
+          color: YELLOW,
+          duration: 2.6,
+          rise: false,
+        });
+      },
+      // O que os eventos podem fazer
+      kitchen: {
+        lives: () => lives,
+        heal,
+        invite: addAnimatronic,
+        haunt: secrets.haunt,
+        dropCoins: () => Array.from({ length: 10 }, dropCoin),
+        darken() {
+          if (lights === "on") lightTimer = 0;
+        },
+        swap() {
+          burstStatic(1.1, 0.5);
+          cfg.stations = shuffleKitchen(cfg.stations);
+          stationObjects.forEach((station, i) => (station.pos.x = cfg.stations[i].x));
+          // Quem estava trancando uma estação vai junto com ela
+          animatronics.forEach((a) => {
+            if (a.state === "block") a.x = stationObjects[a.station].pos.x;
+          });
+        },
+      },
+    });
+  }
 
   // ==================== LEVEL END ====================
   // Precisa de pelo menos 1 estrela para passar de nível
@@ -1082,6 +1291,10 @@ function gameScene({
       completedRecipes,
       runId,
       endless,
+      nightmare,
+      wakeUpTo,
+      lives,
+      elapsed: director?.clock(),
       thresholds: cfg.thresholds,
       roster: online ? session.players : team,
       ...boards(),
@@ -1211,7 +1424,7 @@ function gameScene({
     const items = [
       ["CONTINUAR", () => setPaused(false), "green"],
       ["OPÇÕES", showOptions, "blue"],
-      ["MENU", () => k.go("menu"), "dim"],
+      endless ? ["TERMINAR", quit, "red"] : ["MENU", quit, "dim"],
     ];
     items.forEach(([text, onPress, tone], i) => {
       addButton(t(text), k.vec2(GAME_WIDTH / 2, 200 + i * 60), onPress, {
@@ -1221,11 +1434,21 @@ function gameScene({
       });
     });
     if (!isMobile) {
-      addLabel(t("ESC: continuar · Q: menu"), k.vec2(GAME_WIDTH / 2, 376), {
+      addLabel(t(endless ? "ESC: continuar · Q: terminar" : "ESC: continuar · Q: menu"), k.vec2(GAME_WIDTH / 2, 376), {
         color: GRAY,
         parent: pauseLayer,
       });
     }
+  }
+
+  // Sair do infinito encerra a partida: os pontos e as moedas valem
+  function quit() {
+    if (!endless) {
+      k.go("menu");
+      return;
+    }
+    setPaused(false);
+    endLevel();
   }
 
   function addCurtain(parent) {
@@ -1248,7 +1471,7 @@ function gameScene({
         toggleLayer();
         showOptions();
       },
-      extra: level === 1 ? [{
+      extra: level === 1 && !nightmare ? [{
         label: `${ICON.warn}  Tutorial`,
         button: t("VER DE NOVO"),
         onPress: () => {
@@ -1343,6 +1566,8 @@ function gameScene({
         p.moving ? 1 : 0,
         p.heldItem,
         Math.round(p.stun * 100) / 100,
+        // null: ainda não chegaram
+        p.perksKnown || p.isLocal ? [...p.perks] : null,
       ]),
       o: orders.map((o) => [
         o.recipeIndex,
@@ -1355,6 +1580,8 @@ function gameScene({
           s.index,
           s.oven.item,
           Math.round(s.oven.elapsed * 100) / 100,
+          s.oven.cookTime,
+          s.oven.burnTime,
         ]),
       a: animatronics.map(animatronicSnap),
       sc: score,
@@ -1362,15 +1589,17 @@ function gameScene({
       r: completedRecipes,
       tm: Math.round(gameTime * 100) / 100,
       lt: lights,
+      g: cat && catSnap(cat),
     };
   }
 
   function applySnapshot(s) {
     lastSnapshotAt = k.time();
-    s.p.forEach(([id, x, y, facing, moving, held, stun]) => {
+    s.p.forEach(([id, x, y, facing, moving, held, stun, perks]) => {
       const p = players.get(id);
       if (!p) return;
       p.heldItem = held ?? null;
+      if (perks) p.perks = powerupsFrom(perks);
       if (p.isLocal) {
         // Choque/derrubada decididos pelo host travam o próprio Freddy
         if (stun > p.stun + 0.05) p.stun = stun;
@@ -1386,11 +1615,10 @@ function gameScene({
       timeLeft,
       maxTime,
     }));
-    s.v.forEach(([index, item, elapsed]) => {
+    s.v.forEach(([index, item, elapsed, cookTime, burnTime]) => {
       const oven = stationObjects[index]?.oven;
       if (!oven) return;
-      oven.item = item;
-      oven.elapsed = elapsed;
+      Object.assign(oven, { item, elapsed, cookTime, burnTime });
     });
     s.a.forEach((snap, i) => {
       if (animatronics[i]) applyAnimatronicSnap(animatronics[i], snap);
@@ -1400,6 +1628,7 @@ function gameScene({
     completedRecipes = s.r;
     gameTime = s.tm;
     lights = s.lt ?? "on";
+    if (s.g) cat = applyCatSnap(cat, s.g);
   }
 
   const clampX = (x) => k.clamp(x, 30, KITCHEN_RIGHT - 20);
@@ -1414,6 +1643,9 @@ function gameScene({
           p.target = k.vec2(clampX(msg.x), clampY(msg.y));
           p.facing = msg.f === -1 ? -1 : 1;
           p.moving = !!msg.m;
+          // Só a primeira vez: depois quem controla (e gasta o capacete) é o host
+          if (!p.perksKnown) p.perks = powerupsFrom(msg.u);
+          p.perksKnown = true;
         } else if (msg.t === "act" && !levelOver) {
           const station = stationObjects[msg.s];
           const at = k.vec2(clampX(msg.x), clampY(msg.y));
@@ -1448,7 +1680,7 @@ function gameScene({
     else setPaused(!paused);
   });
   k.onKeyPress("q", () => {
-    if (paused && !isModalOpen()) k.go("menu");
+    if (paused && !isModalOpen()) quit();
   });
 
   function readMoveInput() {
@@ -1460,15 +1692,17 @@ function gameScene({
     dir = dir.add(mobileInput.x, mobileInput.y);
     // Sem andar mais rápido na diagonal
     if (dir.len() > 1) dir = dir.unit();
-    return dir;
+    return mod("dizzy", false) ? dir.scale(-1) : dir;
   }
 
   // ==================== UPDATE ====================
   function simulate(dt) {
     const learning = tutorial && firstLesson;
+    moveCat(dt);
     if (!learning) {
+      director?.update(dt);
       updateLights(dt);
-      animatronics.forEach((a) => updateAnimatronic(a, dt, world));
+      if (!mod("asleep", false)) animatronics.forEach((a) => updateAnimatronic(a, dt, world));
     }
 
     // Fornos
@@ -1477,12 +1711,12 @@ function gameScene({
       if (!oven?.item || oven.item.burnt) return;
 
       oven.elapsed += dt;
-      const burnProgress = (oven.elapsed - cookTime) / burnTime;
+      const burnProgress = (oven.elapsed - oven.cookTime) / oven.burnTime;
       if (!oven.warned && burnProgress >= 0.5) {
         oven.warned = true;
         fx("sfx", { name: "beep" });
       }
-      if (oven.elapsed >= cookTime + burnTime) {
+      if (burnProgress >= 1) {
         oven.item.burnt = true;
         fx("sfx", { name: "error" });
         stationFeedback(station, "QUEIMOU!", "RED");
@@ -1493,7 +1727,7 @@ function gameScene({
 
     // Pedidos
     spawnTimer += dt;
-    if (spawnTimer >= cfg.spawnInterval || orders.length === 0) {
+    if (spawnTimer >= cfg.spawnInterval * mod("orders", 1) || orders.length === 0) {
       spawnTimer = 0;
       generateOrder();
     }
@@ -1506,14 +1740,19 @@ function gameScene({
         combo = 0;
         fx("sfx", { name: "error" });
         fx("shake", { n: 15 });
+        if (endless) lives--;
         fx("text", {
-          text: "PEDIDO PERDIDO!",
+          text: endless ? "PEDIDO PERDIDO! -1 {heart}" : "PEDIDO PERDIDO!",
           x: KITCHEN_RIGHT / 2,
           y: 250,
           color: "RED",
           scale: 2,
           duration: 1.5,
         });
+        if (endless && lives <= 0) {
+          endLevel();
+          return;
+        }
       }
     }
 
@@ -1531,11 +1770,12 @@ function gameScene({
         playMusic("blackout");
         burstStatic(0.7, 0.6);
       } else if (lightsHeard === "dark") {
-        playMusic("kitchen");
+        playMusic(calmMusic);
       }
       lightsHeard = lights;
     }
-    setMusicSpeed(gameTime <= HURRY_TIME && lights !== "dark" ? 1.3 : 1);
+    const hurry = gameTime <= HURRY_TIME && (nightmare || lights !== "dark");
+    setMusicSpeed((hurry || mod("orders", 1) < 1 ? 1.3 : 1) * (nightmare ? 1.3 : 1));
     const second = Math.ceil(gameTime);
     if (second <= TICK_TIME && second > 0 && second < lastTick) playSfx("tick");
     lastTick = second;
@@ -1559,22 +1799,23 @@ function gameScene({
   function predict(dt) {
     if (hostAway) return;
     animatronics.forEach((a) => smoothAnimatronic(a, dt));
+    if (cat) smoothCat(cat, dt);
     stationObjects.forEach(({ oven }) => {
       if (!oven?.item || oven.item.burnt) return;
-      oven.elapsed = Math.min(oven.elapsed + dt, cookTime + burnTime);
+      oven.elapsed = Math.min(oven.elapsed + dt, oven.cookTime + oven.burnTime);
     });
     orders.forEach((o) => (o.timeLeft = Math.max(0, o.timeLeft - dt)));
     gameTime = Math.max(0, gameTime - dt);
   }
 
   k.onUpdate(() => {
-    if (paused || levelOver) {
+    const dt = k.dt();
+    if (!paused) introLeft -= dt;
+    if (paused || levelOver || introLeft > 0) {
       me.moving = false;
       mobileInput.action = false;
       return;
     }
-
-    const dt = k.dt();
 
     players.forEach((p) => {
       p.stun = Math.max(0, p.stun - dt);
@@ -1592,8 +1833,8 @@ function gameScene({
     const dir = me.stun > 0 || menuLayer ? k.vec2(0, 0) : readMoveInput();
     me.moving = dir.len() > 0.1;
     if (Math.abs(dir.x) > 0.1) me.facing = Math.sign(dir.x);
-    me.pos = me.pos.add(dir.scale(walkSpeed * dt));
-    pushOutOfWaves(animatronics, me.pos, dt);
+    me.pos = me.pos.add(dir.scale(walkSpeed * mod("speed", 1) * dt));
+    if (!mod("asleep", false)) pushOutOfWaves(animatronics, me.pos, dt);
     me.pos.x = clampX(me.pos.x);
     me.pos.y = k.clamp(
       me.pos.y,
@@ -1624,6 +1865,7 @@ function gameScene({
           y: Math.round(me.pos.y),
           f: me.facing,
           m: me.moving ? 1 : 0,
+          u: [...myPerks],
         });
       }
     } else if (role === "host") {

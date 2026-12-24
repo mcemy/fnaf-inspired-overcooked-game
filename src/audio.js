@@ -23,8 +23,9 @@ master.connect(limiter).connect(ctx.destination);
 let muted = k.getData("muted", false);
 export const isMuted = () => muted;
 
+const curve = (v) => (v / VOLUME_MAX) ** 1.6;
+
 function applyVolume() {
-  const curve = (v) => (v / VOLUME_MAX) ** 1.6;
   master.gain.value = muted ? 0 : 0.9;
   musicBus.gain.value = curve(settings.music);
   sfxBus.gain.value = curve(settings.sfx);
@@ -166,9 +167,18 @@ const SFX = {
     tone(sfxBus, { at, freq: 120, to: 70, length: 0.16, gain: 0.22, wave: "sawtooth" });
     noise(sfxBus, { at, length: 0.1, gain: 0.12, highpass: 2500 });
   },
-  // Máquina de tickets
-  tickets: (at) =>
-    jingle(at, [["E6", 0.05], ["G6", 0.05], ["E6", 0.05], ["C7", 0.18]], { gain: 0.14 }),
+  // Golpe do Khalid: a lâmina corta o ar, bate no metal, e ele mia
+  meow: (at) => {
+    noise(sfxBus, { at, length: 0.14, gain: 0.2, highpass: 3500 });
+    tone(sfxBus, { at: at + 0.06, freq: 3100, to: 2500, length: 0.3, gain: 0.08, wave: "triangle" });
+    tone(sfxBus, { at: at + 0.1, freq: 560, to: 980, length: 0.14, gain: 0.16, wave: "pulse" });
+    tone(sfxBus, { at: at + 0.24, freq: 980, to: 430, length: 0.3, gain: 0.16, wave: "pulse" });
+  },
+  // Moedinhas caindo
+  coins: (at) =>
+    [2093, 2794, 2349, 3136].forEach((freq, i) =>
+      tone(sfxBus, { at: at + i * 0.07, freq, length: i === 3 ? 0.25 : 0.08, gain: 0.16, wave: "triangle" }),
+    ),
   nose: (at) => {
     if (!noseSound) return;
     const src = ctx.createBufferSource();
@@ -178,6 +188,11 @@ const SFX = {
     src.connect(volume).connect(sfxBus);
     // Pula o silêncio do começo do arquivo, para apitar na hora do clique
     src.start(at, 0.07);
+  },
+  // Interferência das aparições (src/secrets.js)
+  glitch: (at) => {
+    noise(sfxBus, { at, length: 0.4, gain: 0.14, highpass: 1500 });
+    tone(sfxBus, { at, freq: 92, to: 46, length: 0.7, gain: 0.2, wave: "sawtooth" });
   },
   tick: (at) => tone(sfxBus, { at, freq: 990, length: 0.04, gain: 0.12 }),
   // Pizza começando a queimar
@@ -219,21 +234,77 @@ export function playSfx(name) {
   SFX[name]?.(ctx.currentTime + 0.005);
 }
 
-// Grito sintetizado do jumpscare
+// ---------- Grito do jumpscare ----------
+// Corta o topo da onda, como um alto-falante estourado
+const torn = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 - 1) * 7));
+
+// Uma pancada grave e, por cima, quatro vozes desafinadas que sobem de repente e
+// rasgam. O tremor rápido no volume é o que faz um grito soar como perigo.
+// A música some na hora, e o fim é seco.
 export function playScreech(duration = 1.3) {
   if (muted) return;
   const at = ctx.currentTime + 0.005;
-  const osc = tone(sfxBus, {
-    at, freq: 900, to: 160, length: duration, gain: 0.4, wave: "sawtooth",
+  const end = at + duration;
+
+  musicBus.gain.setValueAtTime(0, at);
+  musicBus.gain.setValueAtTime(0, end);
+  musicBus.gain.linearRampToValueAtTime(curve(settings.music), end + 0.4);
+
+  tone(sfxBus, { at, freq: 170, to: 30, length: Math.min(0.6, duration), gain: 0.7, wave: "triangle" });
+
+  const volume = ctx.createGain();
+  volume.gain.setValueAtTime(0.0001, at);
+  volume.gain.exponentialRampToValueAtTime(0.75, at + 0.02);
+  volume.gain.setValueAtTime(0.75, end - 0.05);
+  volume.gain.linearRampToValueAtTime(0, end);
+  volume.connect(sfxBus);
+
+  const tremor = ctx.createGain();
+  tremor.gain.value = 0.6;
+  tremor.connect(volume);
+
+  const mouth = ctx.createBiquadFilter();
+  mouth.type = "bandpass";
+  mouth.Q.value = 0.7;
+  mouth.frequency.setValueAtTime(900, at);
+  mouth.frequency.exponentialRampToValueAtTime(2600, at + 0.09);
+  mouth.frequency.exponentialRampToValueAtTime(1500, end);
+  mouth.connect(tremor);
+
+  const throat = ctx.createWaveShaper();
+  throat.curve = torn;
+  throat.connect(mouth);
+
+  const run = (node) => {
+    node.start(at);
+    node.stop(end + 0.02);
+    return node;
+  };
+  const shaker = (freq, amount, target) => {
+    const osc = ctx.createOscillator();
+    const depth = ctx.createGain();
+    osc.frequency.value = freq;
+    depth.gain.value = amount;
+    osc.connect(depth).connect(target);
+    run(osc);
+  };
+  shaker(67, 0.4, tremor.gain);
+
+  [1, 1.07, 1.48, 2.17].forEach((ratio, i) => {
+    const voice = ctx.createOscillator();
+    const level = ctx.createGain();
+    voice.type = "sawtooth";
+    voice.frequency.setValueAtTime(380 * ratio, at);
+    voice.frequency.exponentialRampToValueAtTime(1080 * ratio, at + 0.08);
+    voice.frequency.setValueAtTime(1080 * ratio, at + duration * 0.45);
+    voice.frequency.exponentialRampToValueAtTime(520 * ratio, end);
+    shaker(23 + i * 6, 90 * ratio, voice.frequency);
+    level.gain.value = 0.3;
+    voice.connect(level).connect(throat);
+    run(voice);
   });
-  const wobble = ctx.createOscillator();
-  const depth = ctx.createGain();
-  wobble.frequency.value = 38;
-  depth.gain.value = 260;
-  wobble.connect(depth).connect(osc.frequency);
-  wobble.start(at);
-  wobble.stop(at + duration);
-  noise(sfxBus, { at, length: duration, gain: 0.22 });
+
+  noise(sfxBus, { at, length: duration, gain: 0.3, highpass: 1800 });
 }
 
 // ==================== TOCADOR DE MÚSICA ====================

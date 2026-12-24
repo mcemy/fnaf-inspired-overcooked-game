@@ -3,6 +3,7 @@ import { KITCHEN_RIGHT, STATION_SIZE } from "./config.js";
 import { ICON } from "./icons.js";
 import { box, drawCharacter, drawShade, drawShadow, walkFrame } from "./draw.js";
 import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO } from "./sprites.js";
+import { dressed } from "./costumes.js";
 
 // ==================== ANIMATRÔNICOS (obstáculos) ====================
 // Quem decide para onde eles vão e em quem esbarram é quem roda a partida
@@ -436,10 +437,10 @@ export function pushOutOfWaves(animatronics, pos, dt) {
 export function eyePositions(a) {
   const f = a.facing;
   if (a.type === "taylor") return [k.vec2(f * 6, -30)];
-  if (a.type === "turbo") return [k.vec2(f * 18, -24)];
+  if (a.type === "turbo") return [k.vec2(f * -3, -37), k.vec2(f * 13, -37)];
   if (a.type === "caixinha") {
-    const y = a.state === "block" ? -40 : -26;
-    return [k.vec2(-6, y), k.vec2(8, y)];
+    const y = a.state === "block" ? -42 : -28;
+    return [k.vec2(-8, y), k.vec2(8, y)];
   }
   if (a.type === "riff") return [k.vec2(f * -4, -42), k.vec2(f * 12, -42)];
   // Um olho só: o outro é o do tapa-olho
@@ -565,12 +566,15 @@ export function drawAnimatronic(a) {
   else if (a.type === "gancho") drawGancho(a);
 }
 
+// O animatrônico, com o chapéu do tema em uso
+const drawActor = (name, spec, ...pose) => drawCharacter(...dressed(name, spec), ...pose);
+
 function drawTaylor(a) {
   const aiming = a.state === "aim";
   drawShadow();
   const frame = aiming ? frameAt(14, 2) : walkFrame(a.moving, TAYLOR.idle, TAYLOR.walk);
   // Mirando ela treme no lugar
-  drawCharacter("taylor", TAYLOR, frame, a.facing, { x: aiming ? frameAt(20, 2) * PX * 2 - PX : 0 });
+  drawActor("taylor", TAYLOR, frame, a.facing, { x: aiming ? frameAt(20, 2) * PX * 2 - PX : 0 });
   if (aiming) {
     drawText({ text: ICON.anger, pos: k.vec2(0, -66 - frameAt(8, 2) * 4), scale: 2, outline: true });
   } else if (a.state === "rest") {
@@ -580,7 +584,7 @@ function drawTaylor(a) {
 
 function drawGancho(a) {
   drawShadow();
-  drawCharacter("gancho", GANCHO, walkFrame(a.moving, GANCHO.idle, GANCHO.walk), a.facing);
+  drawActor("gancho", GANCHO, walkFrame(a.moving, GANCHO.idle, GANCHO.walk), a.facing);
 }
 
 function drawCaixinha(a) {
@@ -591,7 +595,7 @@ function drawCaixinha(a) {
       : a.moving
         ? frameAt(12, CAIXINHA.walk)
         : 0;
-  drawCharacter("caixinha", CAIXINHA, frame, a.facing);
+  drawActor("caixinha", CAIXINHA, frame, a.facing);
 }
 
 function drawTurbo(a) {
@@ -604,7 +608,7 @@ function drawTurbo(a) {
       box(start, y, length, 2, C.white);
     });
   }
-  drawCharacter("turbo", TURBO, frameAt(a.state === "dash" ? 20 : 4, TURBO.dash), a.facing);
+  drawActor("turbo", TURBO, frameAt(a.state === "dash" ? 20 : 4, TURBO.dash), a.facing);
 }
 
 function drawRiff(a) {
@@ -613,7 +617,7 @@ function drawRiff(a) {
   const frame = playing
     ? RIFF.idle + RIFF.walk + frameAt(9, RIFF.play)
     : walkFrame(a.moving, RIFF.idle, RIFF.walk);
-  drawCharacter("riff", RIFF, frame, a.facing);
+  drawActor("riff", RIFF, frame, a.facing);
   if (!playing) return;
   // Notas subindo da guitarra
   [0, 4].forEach((offset, i) => {

@@ -32,6 +32,9 @@ export const NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 // A cada nível: turno mais longo, metas maiores, pizzas novas e mais animatrônicos.
 // stars: receitas entregues para 1, 2 e 3 estrelas (jogando sozinho).
 // blackout: as luzes apagam de tempos em tempos (segundos), e o Gancho sai para caçar.
+// Do 6 em diante cada nível também tem um tema: cookTime e burnTime mudam o forno,
+// shift troca as estações de lugar e rage deixa a Taylor mais brava.
+// host: quem aparece no cartão do nível, na tela de escolher.
 export const LEVELS = [
   {
     maxTime: 180,
@@ -40,6 +43,7 @@ export const LEVELS = [
     spawnInterval: 10,
     stars: [10, 13, 16],
     animatronics: [{ type: "taylor", speed: 70 }],
+    host: "taylor",
   },
   {
     maxTime: 210,
@@ -48,6 +52,7 @@ export const LEVELS = [
     spawnInterval: 9,
     stars: [12, 15, 18],
     animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }, { type: "riff" }],
+    host: "riff",
   },
   {
     maxTime: 240,
@@ -59,8 +64,8 @@ export const LEVELS = [
       { type: "taylor", speed: 100 },
       { type: "caixinha" },
       { type: "turbo" },
-      { type: "riff" },
     ],
+    host: "turbo",
   },
   {
     maxTime: 270,
@@ -68,7 +73,7 @@ export const LEVELS = [
     maxOrders: 4,
     spawnInterval: 7,
     stars: [13, 16, 19],
-    intro: "{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!",
+    intro: ["{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!"],
     blackout: { first: 12, every: [18, 26], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 110 },
@@ -77,6 +82,7 @@ export const LEVELS = [
       { type: "riff" },
       { type: "gancho" },
     ],
+    host: "gancho",
   },
   {
     maxTime: 300,
@@ -84,7 +90,7 @@ export const LEVELS = [
     maxOrders: 5,
     spawnInterval: 6,
     stars: [12, 15, 18],
-    intro: "{moon} NOITE FINAL: TODO MUNDO ACORDOU!",
+    intro: ["{warn} CAIXINHA E TURBO EM DOBRO!"],
     blackout: { first: 10, every: [14, 20], duration: 6 },
     animatronics: [
       { type: "taylor", speed: 120 },
@@ -92,29 +98,119 @@ export const LEVELS = [
       { type: "caixinha", x: 90, delay: 3 },
       { type: "turbo" },
       { type: "turbo", delay: 4 },
+      { type: "gancho" },
+    ],
+    host: "caixinha",
+  },
+  {
+    maxTime: 240,
+    orderTimeFactor: 0.75,
+    maxOrders: 5,
+    spawnInterval: 5,
+    stars: [13, 16, 19],
+    intro: ["{players} HORA DO RUSH: mais pedidos!"],
+    blackout: { first: 14, every: [22, 30], duration: 5 },
+    animatronics: [
+      { type: "taylor", speed: 110 },
+      { type: "caixinha" },
       { type: "riff" },
       { type: "gancho" },
     ],
+    host: "riff",
+  },
+  {
+    maxTime: 240,
+    orderTimeFactor: 0.75,
+    maxOrders: 4,
+    spawnInterval: 6,
+    stars: [14, 17, 20],
+    intro: ["{fire} FORNO TURBINADO: assa e queima mais rápido!"],
+    cookTime: 3,
+    burnTime: 4.5,
+    blackout: { first: 14, every: [20, 28], duration: 5 },
+    animatronics: [
+      { type: "taylor", speed: 115 },
+      { type: "turbo" },
+      { type: "turbo", delay: 4 },
+      { type: "gancho" },
+    ],
+    host: "turbo",
+  },
+  {
+    maxTime: 240,
+    orderTimeFactor: 0.75,
+    maxOrders: 4,
+    spawnInterval: 6,
+    stars: [13, 16, 19],
+    intro: ["{warn} TROCARAM A COZINHA DE LUGAR!"],
+    shift: 2,
+    blackout: { first: 12, every: [16, 22], duration: 6 },
+    animatronics: [
+      { type: "taylor", speed: 115 },
+      { type: "turbo" },
+      { type: "riff" },
+      { type: "gancho" },
+    ],
+    host: "gancho",
+  },
+  {
+    maxTime: 270,
+    orderTimeFactor: 0.7,
+    maxOrders: 5,
+    spawnInterval: 6,
+    stars: [12, 15, 18],
+    intro: ["{anger} A TAYLOR TROUXE A IRMÃ: SÃO DUAS!"],
+    rage: 0.2,
+    blackout: { first: 12, every: [20, 28], duration: 5 },
+    animatronics: [
+      { type: "taylor", speed: 105 },
+      { type: "taylor", speed: 125, x: 60, y: 395 },
+      { type: "caixinha" },
+      { type: "gancho" },
+    ],
+    host: "taylor",
+  },
+  {
+    maxTime: 300,
+    orderTimeFactor: 0.7,
+    maxOrders: 5,
+    spawnInterval: 6,
+    stars: [10, 13, 16],
+    intro: ["{moon} NOITE FINAL: TODO MUNDO ACORDOU!"],
+    shift: 3,
+    rage: 0.2,
+    blackout: { first: 10, every: [14, 20], duration: 6 },
+    animatronics: [
+      { type: "taylor", speed: 120 },
+      { type: "caixinha" },
+      { type: "turbo" },
+      { type: "riff" },
+      { type: "gancho" },
+    ],
+    host: "freddy",
   },
 ];
 
 // Com mais gente na cozinha: mais pedidos ao mesmo tempo, pedidos chegando
 // mais rápido e metas de estrela maiores.
-// Devolve o mesmo formato que endlessSettings (src/endless.js):
-// tier: tamanho do cardápio (1 a 5) · cookTime e burnTime: tempos do forno
+// Devolve o mesmo formato que endlessSettings (src/endless.js) e nightmareSettings:
+// tier: tamanho do cardápio · cookTime e burnTime: tempos do forno
 // pointsFactor: quanto as pizzas valem · rage: braveza extra da Taylor
 export function levelSettings(level, playerCount) {
   const base = LEVELS[level - 1];
   const extra = Math.max(0, playerCount - 1);
   return {
-    ...base,
-    tier: level,
     cookTime: OVEN_COOK_TIME,
     burnTime: OVEN_BURN_TIME,
     pointsFactor: 1,
     rage: 0,
-    intro: base.intro ? [base.intro] : [],
-    stations: stationLayout(playerCount, level),
+    intro: [],
+    ...base,
+    tier: level,
+    stations: rearrange(stationLayout(playerCount, level), (places) => [
+      ...places.slice(base.shift ?? 0),
+      ...places.slice(0, base.shift ?? 0),
+    ]),
     maxOrders: base.maxOrders + Math.floor(extra / 2),
     spawnInterval: base.spawnInterval / (1 + 0.3 * extra),
     thresholds: base.stars.map((n) => Math.round(n * (1 + 0.4 * extra))),
@@ -219,6 +315,27 @@ export const RECIPES = [
     points: 240,
     from: 5,
   },
+  {
+    name: "Três Queijos",
+    ingredients: ["dough", "sauce", "cheese", "cheese", "cheese"],
+    time: 55,
+    points: 190,
+    from: 6,
+  },
+  {
+    name: "Vegetariana",
+    ingredients: ["dough", "sauce", "cheese", "mushroom", "corn", "pepper"],
+    time: 65,
+    points: 250,
+    from: 7,
+  },
+  {
+    name: "Caipira",
+    ingredients: ["dough", "cheese", "pepperoni", "corn", "corn"],
+    time: 60,
+    points: 230,
+    from: 8,
+  },
 ];
 
 // from: a partir de qual nível a estação aparece na cozinha
@@ -244,6 +361,19 @@ export function stationLayout(playerCount, level = 1) {
     list.push({ x: 345, y: 310, type: "oven", name: "Forno 3" });
   }
   return list;
+}
+
+// Troca as estações de lugar sem misturar as fileiras: os ingredientes continuam em
+// cima, e fornos, entrega e lixo embaixo. order recebe os x de uma fileira e devolve
+// a nova ordem.
+export function rearrange(stations, order) {
+  const places = new Map();
+  [...new Set(stations.map((s) => s.y))].forEach((y) => {
+    const row = stations.filter((s) => s.y === y);
+    const xs = order(row.map((s) => s.x));
+    row.forEach((s, i) => places.set(s, xs[i]));
+  });
+  return stations.map((s) => ({ ...s, x: places.get(s) }));
 }
 
 // Cor de cada jogador online (cartola, nome e círculo no chão), da src/palette.js

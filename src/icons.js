@@ -433,17 +433,28 @@ const ART = {
     ..........
     ..........
     ..........`,
-  ticket: `
-    ..........
-    yyyyyyyyyy
-    yaaaaaaaay
-    .yaayyaay.
-    .yayaayay.
-    .yayaayay.
-    .yaayyaay.
-    yaaaaaaaay
-    yyyyyyyyyy
-    ..........`,
+  coin: `
+    ...yyyy...
+    ..yyyyyya.
+    .yyywwyya.
+    .yywyyayyo
+    .yywyyayyo
+    .yywyyayyo
+    .yywyyayyo
+    .yyyaayyo.
+    ..yyyyyo..
+    ...oooo...`,
+  cart: `
+    tt........
+    .l.yy.GG..
+    .l.yytGGtt
+    .lllllllll
+    .lslslslsl
+    .lllllllll
+    ..lslslsl.
+    ..lllllll.
+    ..s.......
+    ..ww...ww.`,
   shoe: `
     ..........
     .ttt......
@@ -521,6 +532,28 @@ const ART = {
     .ll....l..
     ..ll..ll..
     ...llll...`,
+  heart: `
+    ..........
+    .rrr..rrr.
+    rtttrrtttr
+    rtwttttttr
+    rtttttttrr
+    .rttttttr.
+    ..rttttr..
+    ...rttr...
+    ....rr....
+    ..........`,
+  heartEmpty: `
+    ..........
+    .ppp..ppp.
+    puuuppuuup
+    puuuuuuuup
+    puuuuuuuup
+    .puuuuuup.
+    ..puuuup..
+    ...puup...
+    ....pp....
+    ..........`,
   infinity: `
     ..........
     ..........

@@ -1,0 +1,325 @@
+import { k, C, PX, YELLOW, WHITE, drawText, drawSpriteAt, frameAt, snap } from "./engine.js";
+import { t } from "./i18n.js";
+import { GAME_WIDTH, GAME_HEIGHT, KITCHEN_RIGHT } from "./config.js";
+import { load, goldenFreddy } from "./sprites.js";
+import { RIFF_SHADOW, PLUSH, drawPlush } from "./apparitions.js";
+import { box, drawCharacter, drawShade } from "./draw.js";
+import { playSfx, playScreech } from "./audio.js";
+import { burstStatic } from "./crt.js";
+import { settings } from "./settings.js";
+import { giveCoins } from "./shop.js";
+import { nightmareStars, recordNightmare } from "./progress.js";
+import { showFeedback } from "./ui.js";
+
+// ==================== SEGREDOS ====================
+// Aparições raras, no espírito dos jogos de terror de pizzaria. Só assustam: não
+// tiram pontos nem atrapalham. Cada pessoa vê as suas, inclusive no online.
+// O primeiro encontro com cada uma dá moedas.
+export const ITS_ME = "IT'S ME";
+const SECRETS = ["shadow", "message", "golden", "nightmare"];
+const REWARD = 30;
+const KEY = "secrets";
+
+// Alguns níveis têm uma aparição num canto da cozinha: ou a sombra, ou a pelúcia.
+// Ela chega num momento sorteado (segundos) e vai embora sozinha.
+const SHADOW_CHANCE = 0.15;
+// A pelúcia é rara, e a chance cresce a cada nível jogado sem ela aparecer
+const PLUSH_STEP = 0.02;
+const PLUSH_MAX = 0.4;
+const PLUSH_KEY = "plushWait";
+const APPARITION_AT = [15, 60];
+const APPARITION_TIME = 10;
+// Dois cliques na pelúcia em menos deste tempo (segundos) levam para o pesadelo
+const DOUBLE_CLICK = 0.6;
+// O recado também é só em alguns níveis: uma vez, num momento sorteado (segundos). Depois ele
+// fica um tempo escrito no chão, ou até a luz voltar se cair num apagão.
+const MESSAGE_CHANCE = 0.3;
+const MESSAGE_AT = [15, 75];
+const MESSAGE_TIME = 7;
+// No pesadelo ele não para de voltar, mesmo no escuro
+const NIGHTMARE_MESSAGE_EVERY = [18, 40];
+// Chance do recado na tela inicial, cada vez que ela abre
+const MENU_CHANCE = 0.08;
+
+function discover(pos, ...ids) {
+  const before = k.getData(KEY, []);
+  const found = [...new Set([...before, ...ids])];
+  const reward = (found.length - before.length) * REWARD;
+  if (!reward) return;
+  k.setData(KEY, found);
+  giveCoins(reward);
+  k.wait(0.6, () => {
+    playSfx("coins");
+    showFeedback(
+      t("{star} SEGREDO {n}/{max}! +{coins} {coin}", {
+        n: found.length,
+        max: SECRETS.length,
+        coins: reward,
+      }),
+      pos,
+      { color: YELLOW, scale: 2, duration: 2.5, rise: false },
+    );
+  });
+}
+
+// Achou a fase secreta: ela entra na tela de escolher o nível
+export function unlockNightmare(pos) {
+  if (nightmareStars() === null) {
+    recordNightmare(0);
+    k.wait(0.6, () =>
+      showFeedback(t("{moon} PESADELO LIBERADO na lista de níveis!"), pos.add(0, 36), {
+        color: YELLOW,
+        duration: 4,
+        rise: false,
+      }),
+    );
+  }
+  discover(pos, "golden", "nightmare");
+}
+
+// Um susto rápido por cima de tudo. No meio da partida (seeThrough) a cozinha só
+// escurece, para ninguém trombar por causa dele. draw recebe o tremor: -1, 0 ou 1.
+function flash(draw, seeThrough, duration = 0.5) {
+  burstStatic(seeThrough ? 0.35 : 0.9, 0.7);
+  let age = 0;
+  k.add([
+    k.z(600),
+    {
+      update() {
+        age += k.dt();
+        if (age > duration) this.destroy();
+      },
+      draw() {
+        if (seeThrough) drawShade(0, 0, GAME_WIDTH, GAME_HEIGHT, 2);
+        else box(0, 0, GAME_WIDTH, GAME_HEIGHT, C.ink);
+        draw(frameAt(12, 3) - 1);
+      },
+    },
+  ]);
+}
+
+export function flashItsMe({ seeThrough = false, duration } = {}) {
+  playSfx("glitch");
+  flash((jump) => {
+    drawText({
+      text: ITS_ME,
+      pos: k.vec2(GAME_WIDTH / 2 + jump * 6, GAME_HEIGHT / 2 - jump * 4),
+      scale: 8,
+      color: WHITE,
+      outline: seeThrough,
+    });
+  }, seeThrough, duration);
+}
+
+function flashGolden() {
+  playScreech(0.5);
+  flash((jump) => {
+    drawSpriteAt("golden-scare", GAME_WIDTH / 2 - 120 + jump * 6, GAME_HEIGHT / 2 - 150 - jump * 4);
+  }, true);
+}
+
+// ==================== NA COZINHA ====================
+function drawRiffShadow({ x, y }) {
+  // Falha como uma imagem ruim
+  const glitch = frameAt(5, 9);
+  if (glitch === 8) return;
+  const frame = glitch === 3 ? RIFF_SHADOW.torn : frameAt(1.5, RIFF_SHADOW.idle);
+  drawCharacter("riff-shadow", RIFF_SHADOW, frame, x < KITCHEN_RIGHT / 2 ? 1 : -1, { x, y });
+}
+
+// Escrito às pressas: cada letra num lugar, e a tinta escorrendo
+const LETTER_Y = [0, 6, -4, 2, 0, -4, 4];
+const DRIPS = [[-104, 16], [-70, 26], [6, 12], [74, 30], [112, 14]];
+function drawMessage({ x, y }) {
+  [...ITS_ME].forEach((text, i) => {
+    drawText({ text, pos: k.vec2(x + (i - 3) * 36, y + LETTER_Y[i]), scale: 3, color: C.red });
+  });
+  DRIPS.forEach(([dx, length]) => box(x + dx, y + 16, PX, length, C.wine));
+}
+
+function pickGhost() {
+  const waited = k.getData(PLUSH_KEY, 0) + 1;
+  k.setData(PLUSH_KEY, waited);
+  if (k.chance(Math.min(PLUSH_MAX, waited * PLUSH_STEP))) return "golden";
+  return k.chance(SHADOW_CHANCE) ? "shadow" : null;
+}
+
+// me: o jogador deste aparelho · lights: estado da luz · isFrozen: jogo parado
+// onNightmare: leva para a fase secreta. Sem ele (online, onde ninguém pode sair no
+// meio), a pelúcia dá o susto e a fase fica esperando na lista de níveis.
+// asleep: já está no pesadelo, sem aparições
+export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, asleep = false }) {
+  const center = k.vec2(KITCHEN_RIGHT / 2, 242);
+  let ghost = null;
+  let plushButton = null;
+  const ghostId = settings.tutorialDone && !asleep ? pickGhost() : null;
+  let ghostIn = ghostId ? k.rand(...APPARITION_AT) : Infinity;
+  let messageIn = settings.tutorialDone && k.chance(MESSAGE_CHANCE) ? k.rand(...MESSAGE_AT) : Infinity;
+  if (asleep) messageIn = k.rand(...NIGHTMARE_MESSAGE_EVERY);
+  let message = null;
+  let wasDark = false;
+
+  function updateGhost(dt) {
+    if (!ghost) {
+      ghostIn -= dt;
+      if (ghostIn > 0) return;
+      ghostIn = Infinity;
+      // No canto mais longe da pessoa
+      const x = snap(me.pos.x > KITCHEN_RIGHT / 2 ? 70 : KITCHEN_RIGHT - 70);
+      ghost = { pos: k.vec2(x, 400), timeLeft: APPARITION_TIME, clickedAt: -Infinity };
+      if (ghostId === "golden") {
+        k.setData(PLUSH_KEY, 0);
+        addPlushButton();
+      }
+      playSfx("glitch");
+      return;
+    }
+    ghost.timeLeft -= dt;
+    // A sombra some quando alguém encosta; a pelúcia fica ali, só olhando
+    if (ghostId === "shadow" && me.pos.dist(ghost.pos) < 56) {
+      flashItsMe({ seeThrough: true });
+      discover(center, "shadow");
+      dismiss();
+    } else if (ghost.timeLeft <= 0) {
+      dismiss();
+    }
+  }
+
+  function dismiss() {
+    ghost = null;
+    if (!plushButton) return;
+    plushButton.destroy();
+    plushButton = null;
+    k.setCursor("default");
+  }
+
+  function addPlushButton() {
+    const { x, y } = ghost.pos;
+    plushButton = k.add([
+      k.rect(PLUSH.width * PX, PLUSH.height * PX),
+      k.pos(x - PLUSH.originX * PX, y - PLUSH.originY * PX),
+      k.opacity(0),
+      k.area(),
+    ]);
+    plushButton.onHover(() => !isFrozen() && k.setCursor("pointer"));
+    plushButton.onHoverEnd(() => k.setCursor("default"));
+    plushButton.onClick(clickPlush);
+  }
+
+  function clickPlush() {
+    if (!plushButton || isFrozen()) return;
+    const twice = k.time() - ghost.clickedAt < DOUBLE_CLICK;
+    ghost.clickedAt = k.time();
+    if (!twice) {
+      playSfx("nose");
+      // Dá tempo do segundo clique. Se ele não vier, valeu só ter achado.
+      ghost.timeLeft = Math.max(ghost.timeLeft, 3);
+      k.wait(DOUBLE_CLICK, () => !isFrozen() && discover(center, "golden"));
+      return;
+    }
+    dismiss();
+    flashGolden();
+    if (onNightmare) onNightmare();
+    else unlockNightmare(center);
+  }
+
+  function updateMessage(dt) {
+    const dark = lights() === "dark";
+    if (dark !== wasDark) {
+      wasDark = dark;
+      message = null;
+    }
+    messageIn -= dt;
+    if (messageIn <= 0) {
+      messageIn = asleep ? k.rand(...NIGHTMARE_MESSAGE_EVERY) : Infinity;
+      if (!dark || asleep) flashItsMe({ seeThrough: true });
+      message = { pos: k.vec2(snap(k.rand(250, 560)), 430), timeLeft: dark ? Infinity : MESSAGE_TIME };
+    }
+    if (message && (message.timeLeft -= dt) <= 0) message = null;
+    // Só vale quando a luz da pessoa chega no recado
+    if (message && me.pos.dist(message.pos) < 90) discover(center, "message");
+  }
+
+  k.add([
+    k.z(1),
+    {
+      update() {
+        if (isFrozen()) return;
+        updateGhost(k.dt());
+        updateMessage(k.dt());
+      },
+      draw() {
+        if (message) drawMessage(message.pos);
+      },
+    },
+  ]);
+
+  k.add([
+    k.z(10 + 400 / 20),
+    {
+      draw() {
+        // Vai embora piscando
+        if (!ghost || (ghost.timeLeft < 1 && frameAt(16, 2))) return;
+        if (ghostId === "shadow") {
+          drawRiffShadow(ghost.pos);
+          return;
+        }
+        // Afunda um pouco quando apertam
+        const squeezed = k.time() - ghost.clickedAt < 0.2;
+        drawPlush(ghost.pos.add(0, squeezed ? PX : 0), me.pos);
+      },
+    },
+  ]);
+
+  return {
+    // O recado está no chão (a placa dos pedidos também muda)
+    haunted: () => asleep || message !== null,
+    // Chama o recado agora (modo infinito)
+    haunt() {
+      messageIn = 0;
+    },
+    // Botão de ação: do lado da pelúcia, vale como um clique nela (no celular o
+    // joystick fica por cima dela)
+    action: () => ghost && me.pos.dist(ghost.pos) < 64 && clickPlush(),
+  };
+}
+
+// ==================== NA TELA INICIAL ====================
+const HONKS = 10;
+const GOLDEN_TIME = 4;
+let goldenReady = false;
+
+export function addMenuSecrets({ isBusy }) {
+  let honks = 0;
+  let lastHonk = 0;
+  let golden = 0;
+
+  if (k.chance(MENU_CHANCE)) k.wait(k.rand(4, 12), () => !isBusy() && flashItsMe());
+
+  k.onUpdate(() => {
+    if (golden <= 0) return;
+    golden -= k.dt();
+    if (golden <= 0) burstStatic(0.9, 0.6);
+  });
+
+  return {
+    isGolden: () => golden > 0,
+    // Apertar o nariz muitas vezes seguidas acorda outro Freddy
+    honk() {
+      honks = k.time() - lastHonk < 1.5 ? honks + 1 : 1;
+      lastHonk = k.time();
+      if (honks < HONKS || golden > 0) return;
+      honks = 0;
+      golden = GOLDEN_TIME;
+      flashItsMe();
+      discover(k.vec2(236, 440), "golden");
+    },
+    drawGolden(x, y) {
+      if (!goldenReady) {
+        goldenReady = true;
+        load("stage-golden", goldenFreddy());
+      }
+      drawSpriteAt("stage-golden", x, y);
+    },
+  };
+}

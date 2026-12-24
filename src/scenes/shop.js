@@ -1,161 +1,232 @@
-import { k, WHITE, ORANGE, YELLOW, GREEN, GRAY, RED, atPixel, drawText } from "../engine.js";
+import {
+  k,
+  C,
+  PX,
+  WHITE,
+  ORANGE,
+  YELLOW,
+  GREEN,
+  GRAY,
+  RED,
+  atPixel,
+  drawText,
+  drawSpriteAt,
+  frameAt,
+} from "../engine.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { GAME_WIDTH } from "../config.js";
 import { playSfx, playMusic } from "../audio.js";
-import { drawFreddy } from "../draw.js";
+import { box, drawFreddy } from "../draw.js";
+import { PREVIEW, sceneSprite, refreshTheme } from "../themes.js";
 import { addBackdrop, addPanel, addLabel, addButton, showFeedback } from "../ui.js";
 import {
-  SKINS,
   POWERUPS,
   MAX_ACTIVE,
-  wallet,
-  currentSkin,
-  ownsSkin,
-  buySkin,
-  wearSkin,
+  coins,
+  skins,
+  themes,
   stockOf,
   isActive,
   setActive,
   buyPowerup,
 } from "../shop.js";
-import { enterScene, makeGoOnce } from "./common.js";
+import {
+  enterScene,
+  bindSession,
+  startLevelForAll,
+  leaveRoom,
+  makeGoOnce,
+  addCoinCounter,
+} from "./common.js";
 
 const CX = GAME_WIDTH / 2;
 const CARD_HEIGHT = 162;
 const ROWS = [176, 346];
+const TABS = [
+  { id: "skins", label: "SKINS", open: addSkins },
+  { id: "themes", label: "FUNDOS", open: addThemes },
+  { id: "powerups", label: "POWER-UPS", open: addPowerups },
+];
 
-const price = (n) => `${ICON.ticket} ${n}`;
-const priceColor = (n) => (wallet().tickets >= n ? YELLOW : GRAY);
+const price = (n) => `${ICON.coin} ${n}`;
+const priceColor = (n) => (coins() >= n ? YELLOW : GRAY);
 
 export function registerShopScene() {
   // ==================== SHOP SCENE ====================
-  // next: argumentos do nível que vem depois da loja (null: veio do menu)
-  k.scene("shop", ({ next = null, tab = next ? "powerups" : "skins" } = {}) => {
+  // next: argumentos do nível que vem depois da loja (null: volta para a tela back)
+  // session: sala aberta. Se o host começar um nível, quem está na loja vai junto.
+  // waiting: entre um nível e outro, quem não é host só sai daqui com o host
+  k.scene("shop", ({
+    next = null,
+    back = "menu",
+    session = null,
+    waiting = false,
+    tab = next || waiting ? "powerups" : "skins",
+  } = {}) => {
     enterScene({ inGame: false });
+    bindSession(session);
     playMusic("menu");
     addBackdrop();
     addPanel(900, 456, k.vec2(CX, 264));
 
     addLabel(t("LOJA"), k.vec2(116, 64), { scale: 2, color: ORANGE });
-    k.add([
-      k.z(11),
-      {
-        draw() {
-          drawText({
-            text: `${ICON.ticket} ${wallet().tickets}`,
-            pos: k.vec2(924, 64),
-            scale: 2,
-            anchor: "right",
-            color: YELLOW,
-          });
-        },
-      },
-    ]);
+    addCoinCounter();
 
     const goTo = makeGoOnce();
     const show = (other) => {
-      if (other !== tab) goTo("shop", { tab: other, next });
+      if (other !== tab) goTo("shop", { tab: other, next, back, session, waiting });
     };
-    [["skins", "SKINS"], ["powerups", "POWER-UPS"]].forEach(([id, text], i) => {
-      addButton(text, k.vec2(CX + (i ? 86 : -86), 64), () => show(id), {
-        width: 160,
+    const current = TABS.findIndex(({ id }) => id === tab);
+    TABS.forEach(({ id, label }, i) => {
+      addButton(t(label), k.vec2(CX + (i - 1) * 154, 64), () => show(id), {
+        width: 146,
         height: 36,
         tone: tab === id ? "green" : "dim",
       });
     });
+    TABS[current].open({ session, waiting });
 
-    if (tab === "skins") addSkins();
-    else addPowerups();
-
-    const leave = () => (next ? goTo("game", next) : goTo("menu"));
-    addButton(next ? t("JOGAR NÍVEL {n}", { n: next.level }) : t("VOLTAR"), k.vec2(816, 460), leave, {
-      width: 212,
-      height: 40,
-      tone: next ? "green" : "dim",
-    });
-    const other = () => show(tab === "skins" ? "powerups" : "skins");
-    k.onKeyPress("left", other);
-    k.onKeyPress("right", other);
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      if (waiting) leaveRoom(session);
+      else if (!next) goTo(back, { session });
+      else if (session) startLevelForAll(session, next);
+      else goTo("game", next);
+    };
+    const text = waiting
+      ? t("SAIR DA SALA")
+      : next
+        ? t("JOGAR NÍVEL {n}", { n: next.level })
+        : t("VOLTAR");
+    addButton(text, k.vec2(816, 460), leave, { width: 212, height: 40, tone: next ? "green" : "dim" });
+    const step = (by) => () => show(TABS[(current + by + TABS.length) % TABS.length].id);
+    k.onKeyPress("left", step(-1));
+    k.onKeyPress("right", step(1));
     k.onKeyPress("escape", leave);
   });
 }
 
-function addHint(text) {
+// Na espera entre níveis, a dica reveza com o aviso de que falta o host
+function addHint(text, waiting) {
   k.add([
     k.z(11),
     {
       draw() {
-        drawText({ text, pos: k.vec2(76, 460), anchor: "left", color: GRAY });
+        const notice = waiting && frameAt(0.5, 2);
+        drawText({
+          text: notice ? t("Esperando o host começar...") : text,
+          pos: k.vec2(76, 460),
+          anchor: "left",
+          color: notice ? YELLOW : GRAY,
+        });
       },
     },
   ]);
 }
 
 function bought(text, pos) {
-  playSfx("tickets");
+  playSfx("coins");
   showFeedback(text, pos, { color: YELLOW, scale: 2, duration: 1.2 });
 }
 
 function tooExpensive(cost, pos) {
   playSfx("error");
-  showFeedback(t("Faltam {n} {ticket}", { n: cost - wallet().tickets }), pos, {
+  showFeedback(t("Faltam {n} {coin}", { n: cost - coins() }), pos, {
     color: RED,
     duration: 1.2,
   });
 }
 
-// ---------- Skins: o cartão inteiro é o botão ----------
-function addSkins() {
-  addHint(t("Jogue para ganhar tickets. Sua skin também aparece no online!"));
+// ---------- Skins e fundos: o cartão inteiro é o botão ----------
+// art desenha o conteúdo; as duas linhas de baixo são o nome e o preço (ou "usar")
+function addCard({ shelf, item, pos, width, message, art, onChange }) {
+  const wearing = () => shelf.current() === item.id;
+  const press = () => {
+    if (shelf.owns(item.id)) {
+      shelf.use(item.id);
+      playSfx("interaction");
+    } else if (shelf.buy(item.id)) {
+      bought(message, pos);
+    } else {
+      tooExpensive(item.price, pos);
+    }
+    onChange?.();
+  };
+  const card = addButton("", pos, press, { width, height: CARD_HEIGHT, tone: "dim" });
+  card.onUpdate(() => (card.tone = wearing() ? "green" : "dim"));
 
-  SKINS.forEach((skin, i) => {
-    const pos = k.vec2(CX + ((i % 5) - 2) * 174, ROWS[Math.floor(i / 5)]);
-    const card = addButton(
-      "",
-      pos,
-      () => {
-        if (ownsSkin(skin.id)) {
-          wearSkin(skin.id);
-          playSfx("interaction");
-        } else if (buySkin(skin.id)) {
-          bought(t("SKIN NOVA!"), pos);
-        } else {
-          tooExpensive(skin.price, pos);
-        }
+  k.add([
+    k.z(21),
+    {
+      draw() {
+        const sink = card.pressed ? 4 : 0;
+        atPixel(pos, () => {
+          k.pushTransform();
+          k.pushTranslate(pos.x, pos.y + sink);
+          art({ wearing: wearing(), hovering: card.isHovering() });
+          k.popTransform();
+        });
       },
-      { width: 166, height: CARD_HEIGHT, tone: "dim" },
-    );
-    card.onUpdate(() => (card.tone = currentSkin() === skin.id ? "green" : "dim"));
+    },
+  ]);
+}
 
-    k.add([
-      k.z(21),
-      {
-        draw() {
-          const wearing = currentSkin() === skin.id;
-          atPixel(pos.add(0, card.pressed ? 4 : 0), () => {
-            k.pushTransform();
-            k.pushTranslate(pos.x, pos.y + (card.pressed ? 4 : 0));
-            // Quem está com o mouse em cima (ou em uso) dá uma voltinha
-            drawFreddy({ skin: skin.id, moving: wearing || card.isHovering(), y: -22, offset: i });
-            drawText({ text: t(skin.name), pos: k.vec2(0, 26), outline: true });
-            const [text, color] = wearing
-              ? [`${ICON.check} ${t("EM USO")}`, WHITE]
-              : ownsSkin(skin.id)
-                ? [t("USAR"), GREEN]
-                : [price(skin.price), priceColor(skin.price)];
-            drawText({ text, pos: k.vec2(0, 54), color, outline: true });
-            k.popTransform();
-          });
-        },
+function priceTag(shelf, item) {
+  if (shelf.current() === item.id) return [`${ICON.check} ${t("EM USO")}`, WHITE];
+  if (shelf.owns(item.id)) return [t("USAR"), GREEN];
+  return [price(item.price), priceColor(item.price)];
+}
+
+function addSkins({ session, waiting }) {
+  addHint(t("Jogue para ganhar moedas. Sua skin também aparece no online!"), waiting);
+  skins.list.forEach((skin, i) => {
+    addCard({
+      shelf: skins,
+      item: skin,
+      pos: k.vec2(CX + ((i % 5) - 2) * 174, ROWS[Math.floor(i / 5)]),
+      width: 166,
+      message: t("SKIN NOVA!"),
+      onChange: () => session?.updateSkin(),
+      art({ wearing, hovering }) {
+        // Quem está com o mouse em cima (ou em uso) dá uma voltinha
+        drawFreddy({ skin: skin.id, moving: wearing || hovering, y: -22, offset: i });
+        const [text, color] = priceTag(skins, skin);
+        drawText({ text: t(skin.name), pos: k.vec2(0, 26), outline: true });
+        drawText({ text, pos: k.vec2(0, 54), color, outline: true });
       },
-    ]);
+    });
   });
 }
 
-// ---------- Power-ups: comprar e ligar são botões separados ----------
-function addPowerups() {
-  addHint(t("Valem no jogo solo. Até {n} ligados: gasta um de cada por nível.", { n: MAX_ACTIVE }));
+function addThemes({ waiting }) {
+  addHint(t("Muda a pizzaria toda, e os animatrônicos entram na festa!"), waiting);
+  themes.list.forEach((theme, i) => {
+    // Metade da largura e da altura do desenho, no tamanho da tela
+    const [width, height] = [(PREVIEW.width * PX) / 2, (PREVIEW.height * PX) / 2];
+    addCard({
+      shelf: themes,
+      item: theme,
+      pos: k.vec2(CX + ((i % 3) - 1) * 290, ROWS[Math.floor(i / 3)]),
+      width: 282,
+      message: t("FUNDO NOVO!"),
+      onChange: refreshTheme,
+      art() {
+        box(-width - 2, -72, width * 2 + 4, height * 2 + 4, C.ink);
+        drawSpriteAt(sceneSprite("preview", theme.id), -width, -70);
+        const [text, color] = priceTag(themes, theme);
+        drawText({ text: t(theme.name), pos: k.vec2(-width, 60), anchor: "left", outline: true });
+        drawText({ text, pos: k.vec2(width, 60), anchor: "right", color, outline: true });
+      },
+    });
+  });
+}
+
+// ---------- Power-ups: comprar e usar são botões separados ----------
+function addPowerups({ waiting }) {
+  addHint(t("Solo e online, cada um com os seus. Até {n} em uso, gasta 1 por nível.", { n: MAX_ACTIVE }), waiting);
 
   POWERUPS.forEach((item, i) => {
     const pos = k.vec2(CX + ((i % 3) - 1) * 290, ROWS[Math.floor(i / 3)]);
@@ -171,7 +242,14 @@ function addPowerups() {
           drawText({ text: t(item.info), pos: k.vec2(left + 60, pos.y - 20), anchor: "left" });
           const stock = stockOf(item.id);
           if (stock) {
-            drawText({ text: `x${stock}`, pos: k.vec2(pos.x + 122, pos.y - 56), anchor: "right", color: YELLOW });
+            // Quantos a pessoa tem
+            drawText({
+              text: `x${stock}`,
+              pos: k.vec2(left + 24, pos.y),
+              scale: 2,
+              color: YELLOW,
+              outline: true,
+            });
           }
         },
       },
@@ -181,7 +259,7 @@ function addPowerups() {
       if (buyPowerup(item.id)) bought("+1", pos);
       else tooExpensive(item.price, pos);
     }, { width: 114, height: 40 });
-    buy.onUpdate(() => (buy.tone = wallet().tickets >= item.price ? "green" : "dim"));
+    buy.onUpdate(() => (buy.tone = coins() >= item.price ? "green" : "dim"));
 
     const use = addButton("", k.vec2(pos.x + 62, pos.y + 44), () => {
       const on = !isActive(item.id);
@@ -195,7 +273,7 @@ function addPowerups() {
     }, { width: 114, height: 40 });
     use.onUpdate(() => {
       const on = isActive(item.id);
-      use.label.text = on ? t("LIGADO") : t("LIGAR");
+      use.label.text = on ? t("EM USO") : t("USAR");
       use.tone = on ? "orange" : stockOf(item.id) ? "blue" : "dim";
     });
   });

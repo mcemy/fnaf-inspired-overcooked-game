@@ -17,7 +17,7 @@ import { currentSkin, isSkin } from "./shop.js";
 // misturar com outros apps que usam o mesmo servidor.
 const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
 // Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
-const PROTOCOL = 3;
+const PROTOCOL = 4;
 
 // Sem I e O para não confundir com 1 e 0
 export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -185,6 +185,15 @@ function startHost(peer, code, { name, mobile }) {
     s.emit("players", s.players);
   }
 
+  function changeSkin(id, skin) {
+    const player = s.players.find((p) => p.id === id);
+    if (!player || !isSkin(skin) || player.skin === skin) return;
+    player.skin = skin;
+    publishPlayers();
+  }
+  // Trocou de skin na loja sem sair da sala
+  s.updateSkin = () => changeSkin(peer.id, currentSkin());
+
   function drop(id) {
     const entry = conns.get(id);
     if (!entry) return;
@@ -247,7 +256,8 @@ function startHost(peer, code, { name, mobile }) {
         return;
       }
       entry.lastSeen = Date.now();
-      if (msg.t !== "ping") s.emit("message", msg, conn.peer);
+      if (msg.t === "skin") changeSkin(conn.peer, msg.skin);
+      else if (msg.t !== "ping") s.emit("message", msg, conn.peer);
     });
     conn.on("close", () => drop(conn.peer));
     conn.on("error", () => drop(conn.peer));
@@ -379,6 +389,7 @@ function startClient(peer, conn, code, welcome) {
   };
   s.broadcast = () => {};
   s.sendTo = () => {};
+  s.updateSkin = () => s.send({ t: "skin", skin: currentSkin() });
 
   s.receive = (msg) => {
     lastSeen = Date.now();

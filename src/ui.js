@@ -20,6 +20,7 @@ import { isMuted, toggleMute, playSfx } from "./audio.js";
 import { isMobile, setNativeKeyboardTarget } from "./device.js";
 import { toggleCrt, isCrtOn } from "./crt.js";
 import { settings, setSetting, VOLUME_MAX } from "./settings.js";
+import { sceneSprite } from "./themes.js";
 
 // Enquanto alguém digita um nome/código, a tecla M não pode mutar o jogo
 const typing = { active: false };
@@ -49,7 +50,7 @@ export function addBackdrop(scene = "backroom") {
     k.z(0),
     {
       draw() {
-        drawSpriteAt(scene, 0, 0);
+        drawSpriteAt(sceneSprite(scene), 0, 0);
       },
     },
   ]);

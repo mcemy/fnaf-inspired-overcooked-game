@@ -8,7 +8,7 @@ A co-op cooking game for 1 to 8 players that runs in the browser, on computers a
 
 [How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Online co-op](#online) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
 
-<img src="docs/art/gameplay.gif" alt="A shift in level 4: Freddy builds and bakes two pizzas, the lights go out, he delivers them in the dark and then walks into Taylor" width="820">
+<img src="docs/art/gameplay.gif" alt="A shift in level 4: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
 
 </div>
 
@@ -33,14 +33,14 @@ Orders show up on the right. Build each pizza at the stations, starting with the
   </tr>
   <tr>
     <td align="center">A yellow hen who never takes<br>the same route twice. The more you<br>score, the closer she gets and<br>the more often she <b>lunges</b> at you.</td>
-    <td align="center">A jack-in-the-box that parks<br>in front of a station and <b>locks</b> it.<br>Bump into it and the <b>jumpscare</b><br>leaves you stunned.</td>
+    <td align="center">A masked puppet in a gift box who<br>parks in front of a station and <b>locks</b> it.<br>Bump into it and the <b>jumpscare</b><br>leaves you stunned.</td>
   </tr>
   <tr>
-    <th><img src="docs/art/turbo.gif" alt="Turbo dashing across the kitchen and knocking the pizza out of Freddy's hands" width="256"><br>TURBO</th>
+    <th><img src="docs/art/turbo.gif" alt="Turbo, a white and purple bear on a skateboard, dashing across the kitchen and knocking the pizza out of Freddy's hands" width="256"><br>TURBO</th>
     <th><img src="docs/art/riff.gif" alt="Riff playing a red V guitar while the sound wave keeps Freddy from getting through" width="256"><br>RIFF</th>
   </tr>
   <tr>
-    <td align="center">Flashes a warning lane,<br>then dashes across.<br>Get hit and you <b>drop</b> the pizza.</td>
+    <td align="center">A little bear on a skateboard,<br>balloon in hand. Flashes a warning<br>lane, then dashes across. Get hit<br>and you <b>drop</b> the pizza.</td>
     <td align="center">A purple rabbit who plays his guitar<br>right in your path. The sound wave<br><b>blocks the way</b>, and touching it<br>costs <b>10 points</b>.</td>
   </tr>
   <tr>
@@ -60,9 +60,15 @@ From level 4 on, the **power goes out** every now and then, and all you see is a
 <img src="docs/screenshots/jumpscare.png" alt="Game over jumpscare" width="49%">
 </div>
 
+Not everyone is out to get you. Once in a while (a 10% chance per level), **Khalid** the orange cat follows someone around the kitchen. He looks like any other cat, until an animatronic goes for his friend: then he stands up, draws a scimitar and blocks the hit. After that he needs 7 seconds to sharpen the blade.
+
+<div align="center">
+<img src="docs/screenshots/cat.png" alt="Khalid, an orange cat, standing up with a scimitar to protect Freddy from Taylor" width="70%">
+</div>
+
 <h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
 
-There are **5 levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
+There are **10 levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
 
 <table align="center">
   <tr>
@@ -78,21 +84,38 @@ There are **5 levels**, and each one lasts until the clock hits zero. The stars 
   <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo</td></tr>
   <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>Pepper, blackouts, Gancho</td></tr>
   <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Two Caixinhas, two Turbos</td></tr>
+  <tr><td align="center"><b>6</b></td><td align="center">4:00</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>Rush hour: orders come in faster</td></tr>
+  <tr><td align="center"><b>7</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo oven: pizzas bake and burn faster</td></tr>
+  <tr><td align="center"><b>8</b></td><td align="center">4:00</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>The stations swap places</td></tr>
+  <tr><td align="center"><b>9</b></td><td align="center">4:30</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Two Taylors</td></tr>
+  <tr><td align="center"><b>10</b></td><td align="center">5:00</td><td align="center">10</td><td align="center">13</td><td align="center">16</td><td>Final night: everyone at once</td></tr>
 </table>
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
 
-<h2 id="shop" align="center"><img src="docs/art/title-shop.png" alt="Endless mode and shop" width="820"></h2>
-
-**Endless mode** is a solo run with no last level. Each level is random: the shift length, the menu, where the stations are, who shows up, and surprises like rush hour or a turbo oven. It gets harder as you go, and the run ends when you finish a level with zero stars.
-
-Every 100 points you make in any mode are worth 1 **ticket** to spend in the shop:
-
-- **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
-- **Power-ups:** small boosts for solo games, like faster shoes or a helmet that blocks the first hit. You can turn on two at a time, and each level uses up one of each.
+In solo games you **pick the level**: every one you've reached is open and shows your best stars, so you can go back and try for three. As for the card full of question marks... that one you have to find.
 
 <div align="center">
-<img src="docs/screenshots/shop.png" alt="The shop with ten Freddy skins and their prices in tickets" width="70%">
+<img src="docs/screenshots/levels.png" alt="Level select screen: levels 1 to 7 open with their best stars, 8 to 10 locked in the dark, and a tall card covered in question marks" width="70%">
+</div>
+
+<h2 id="shop" align="center"><img src="docs/art/title-shop.png" alt="Endless mode and shop" width="820"></h2>
+
+**Endless mode** is one solo run with no levels and no clock. You have **5 lives**: each lost order costs one, and every 10 pizzas give one back. Meanwhile, anything can happen: rush hour, blackouts, stations swapping places, reversed controls, coins raining on the floor. It gets faster until you run out of lives.
+
+<div align="center">
+<img src="docs/screenshots/endless.png" alt="Endless mode: five hearts instead of a clock, and coins all over the kitchen floor" width="70%">
+</div>
+
+Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
+
+- **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
+- **Themes:** Halloween, Christmas, New Year, June Festival and Easter. They redecorate the whole pizzeria, and the animatronics dress up too.
+- **Power-ups:** small boosts, like faster shoes or a helmet that blocks the first hit. You can use two at a time, and each level spends one of each. Online, everyone brings their own.
+
+<div align="center">
+<img src="docs/screenshots/shop.png" alt="The shop with ten Freddy skins and their prices in coins" width="49%">
+<img src="docs/screenshots/theme-christmas.png" alt="The kitchen in the Christmas theme, with a tree, a snowman and the animatronics in Santa hats" width="49%">
 </div>
 
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
@@ -109,8 +132,9 @@ Run the same kitchen with your friends, each one on their own device and with th
 
 - Up to **8 players** on computers. If anyone joins from a phone, the room is capped at **2**.
 - Bigger teams get orders faster and higher star goals. From 3 players on, a third oven opens up.
-- Everyone who worked on a pizza splits its points. Each level ends with the **top 3 players**, and level 5 with the **full room ranking**.
-- Each player sees the game in their own language.
+- Everyone who worked on a pizza splits its points. Each level ends with the **top 3 players**, and level 10 with the **full room ranking**.
+- Each player sees the game in their own language and theme.
+- You can open the shop from the room and between levels.
 - The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
 
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
@@ -189,6 +213,9 @@ The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start
   <tr><td>Double Bacon</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"></td><td align="center">190</td><td align="center">4</td></tr>
   <tr><td>House Special</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"></td><td align="center">320</td><td align="center">5</td></tr>
   <tr><td>Diavola <i>(no cheese)</i></td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"></td><td align="center">240</td><td align="center">5</td></tr>
+  <tr><td>Triple Cheese</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"></td><td align="center">190</td><td align="center">6</td></tr>
+  <tr><td>Veggie</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"></td><td align="center">250</td><td align="center">7</td></tr>
+  <tr><td>Country <i>(no sauce)</i></td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"></td><td align="center">230</td><td align="center">8</td></tr>
 </table>
 
 <h2 id="run" align="center"><img src="docs/art/title-run.png" alt="Run locally" width="820"></h2>
@@ -230,6 +257,6 @@ A fan project made for learning, not affiliated with *Overcooked* or *Five Night
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/continue.gif" alt="Continue? Press here to play" width="820"></a>
 
-<sub>Psst: try clicking Freddy's nose on the start screen.</sub>
+<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it.</sub>
 
 </div>

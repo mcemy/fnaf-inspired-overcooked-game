@@ -23,6 +23,8 @@ import {
   closeModal,
   isModalOpen,
 } from "../ui.js";
+import { dressedFreddy } from "../costumes.js";
+import { addMenuSecrets } from "../secrets.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
@@ -45,15 +47,10 @@ function goTo(next, args = {}) {
 }
 
 function continueTo(next) {
-  if (next === "solo" || next === "endless") {
-    playSfx("start");
-    k.go("game", {
-      level: 1,
-      totalScore: 0,
-      stars: [],
-      runId: newRunId(),
-      endless: next === "endless",
-    });
+  if (next === "solo") {
+    k.go("levels");
+  } else if (next === "endless") {
+    k.go("game", { runId: newRunId(), endless: true });
   } else if (next === "create") {
     k.go("lobby", { create: true });
   } else {
@@ -120,7 +117,7 @@ export function registerMenuScenes() {
       height: 48,
       tone: "blue",
     });
-    addButton(t("{ticket} LOJA"), k.vec2(TX - 108, 420), action("shop"), {
+    addButton(t("{cart} LOJA"), k.vec2(TX - 108, 420), action("shop"), {
       width: 208,
       height: 44,
       tone: "dim",
@@ -166,6 +163,7 @@ export function registerMenuScenes() {
     const top = 38;
     const look = k.vec2(0);
     let squeeze = 0;
+    const secrets = addMenuSecrets({ isBusy: isModalOpen });
 
     const nose = k.add([
       k.rect(NOSE.width * PX, NOSE.height * PX),
@@ -179,6 +177,7 @@ export function registerMenuScenes() {
       if (isModalOpen()) return;
       squeeze = 0.2;
       playSfx("nose");
+      secrets.honk();
     });
 
     k.add([
@@ -194,10 +193,14 @@ export function registerMenuScenes() {
           look.y += (target.y - look.y) * ease;
         },
         draw() {
+          if (secrets.isGolden()) {
+            secrets.drawGolden(left, top);
+            return;
+          }
           const breath = frameAt(1.6, 2) * PX;
           const headY = top + breath;
           drawSpriteAt("stage-body", left, top);
-          drawSpriteAt("stage-face", left, headY);
+          drawSpriteAt(dressedFreddy("stage-face"), left, headY);
           if (squeeze > 0) drawSpriteAt("stage-nose", left + NOSE.x * PX, headY + NOSE.y * PX);
 
           const time = k.time();
@@ -224,11 +227,11 @@ export function registerMenuScenes() {
     solo: {
       title: "JOGAR SOZINHO",
       subtitle: "Seu nome vai pro ranking",
-      confirm: "JOGAR",
+      confirm: "ESCOLHER NÍVEL",
     },
     endless: {
       title: "MODO INFINITO",
-      subtitle: "Níveis sorteados, um atrás do outro, até você perder",
+      subtitle: "Sem níveis e sem relógio: pode acontecer de tudo",
       confirm: "JOGAR",
     },
     create: {

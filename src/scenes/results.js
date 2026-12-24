@@ -43,7 +43,10 @@ import {
   submitGlobal,
   fetchGlobal,
 } from "../ranking.js";
-import { earnTickets } from "../shop.js";
+import { earnCoins } from "../shop.js";
+import { dressedFreddy } from "../costumes.js";
+import { recordLevel, recordNightmare } from "../progress.js";
+import { NIGHTMARE } from "../nightmare.js";
 import {
   enterScene,
   bindSession,
@@ -52,11 +55,13 @@ import {
   startLevelForAll,
   backToLobby,
   leaveRoom,
+  starsFor,
 } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
 const MEDALS = [ICON.medal1, ICON.medal2, ICON.medal3];
 
+const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const sum = (list) => list.reduce((total, n) => total + n, 0);
 
 // ==================== RANKING ====================
@@ -106,14 +111,14 @@ function saveRun(data, score, stars) {
   return { ...rankingLine(mine, "coop"), global };
 }
 
-// Os pontos do nível viram tickets da loja. Na sala, cada um ganha pelos próprios pontos.
-function payTickets(data) {
+// Os pontos do nível viram moedas da loja. Na sala, cada um ganha pelos próprios pontos.
+function payCoins(data) {
   const mine = data.session
     ? data.levelBoard?.find((e) => e.id === data.session.selfId)?.points
     : data.score;
-  const earned = earnTickets(mine ?? 0);
-  if (earned) k.wait(0.3, () => playSfx("tickets"));
-  return t("+{n} {ticket} tickets", { n: earned });
+  const earned = earnCoins(mine ?? 0);
+  if (earned) k.wait(0.3, () => playSfx("coins"));
+  return t(earned === 1 ? "+1 {coin} moeda" : "+{n} {coin} moedas", { n: earned });
 }
 
 // Mostra a posição do aparelho e troca pela global quando ela chega
@@ -189,12 +194,19 @@ function addWaitingForHost(y) {
   return label;
 }
 
-function addLeaveRoom(session, y) {
-  addButton(t("SAIR DA SALA"), k.vec2(CX, y), () => leaveRoom(session), {
+function addLeaveRoom(session, y, { shop = false } = {}) {
+  addButton(t("SAIR DA SALA"), k.vec2(shop ? CX - 84 : CX, y), () => leaveRoom(session), {
     width: 220,
     height: 38,
     tone: "dim",
   });
+  if (shop) {
+    addButton(t("{cart} LOJA"), k.vec2(CX + 116, y), () => k.go("shop", { session, waiting: true }), {
+      width: 160,
+      height: 38,
+      tone: "blue",
+    });
+  }
   k.onKeyPress("escape", () => leaveRoom(session));
 }
 
@@ -227,22 +239,30 @@ function addConfetti() {
 export function registerResultScenes() {
   // ==================== LEVEL COMPLETE SCENE ====================
   k.scene("levelcomplete", (data) => {
-    enterScene({ inGame: false });
+    enterScene({ inGame: false, theme: data.nightmare ? NIGHTMARE : null });
     playMusic(null);
+    if (data.nightmare) {
+      playSfx("levelComplete");
+      showNightmareResults(data);
+      return;
+    }
     addBackdrop();
 
     const session = data.session ?? null;
     const role = session ? session.role : "solo";
     bindSession(session);
 
-    if (data.level >= LEVELS.length && !data.endless) {
+    // No solo, passar de um nível abre o seguinte na tela de escolher
+    if (!session) recordLevel(data.level, data.stars[data.stars.length - 1]);
+
+    if (data.level >= LEVELS.length) {
       showVictory(data);
       return;
     }
 
     // Guarda o progresso no ranking (a mesma partida só atualiza a linha)
     saveRun(data, data.totalScore, data.stars);
-    const tickets = payTickets(data);
+    const coins = payCoins(data);
 
     const thresholds = data.thresholds ?? STAR_THRESHOLDS;
     const levelStars = data.stars[data.stars.length - 1];
@@ -255,7 +275,6 @@ export function registerResultScenes() {
       stars: data.stars,
       runId: data.runId,
       standings: data.standings ?? [],
-      endless: data.endless,
     };
 
     let buttonY = 374;
@@ -271,7 +290,7 @@ export function registerResultScenes() {
         `${t("Receitas: {n}  ·  Pontos da fase: {score}", {
           n: data.completedRecipes,
           score: data.score,
-        })}  ·  ${tickets}`,
+        })}  ·  ${coins}`,
         k.vec2(CX, 154),
         { color: BLUE },
       );
@@ -302,7 +321,7 @@ export function registerResultScenes() {
         scale: 2,
         color: ORANGE,
       });
-      addLabel(tickets, k.vec2(CX, 282), { color: YELLOW });
+      addLabel(coins, k.vec2(CX, 282), { color: YELLOW });
       if (levelStars < STAR_THRESHOLDS.length) {
         const missing = thresholds[levelStars] - data.completedRecipes;
         addLabel(
@@ -319,7 +338,7 @@ export function registerResultScenes() {
 
     if (role === "client") {
       addWaitingForHost(buttonY - 6);
-      addLeaveRoom(session, buttonY + 48);
+      addLeaveRoom(session, buttonY + 48, { shop: true });
       return;
     }
 
@@ -332,16 +351,28 @@ export function registerResultScenes() {
     };
     const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
-    let countdown = session ? 10 : 8;
+    let countdown = session ? 15 : 8;
     const label = () => t("NÍVEL {n} ({seconds})", { n: data.level + 1, seconds: countdown });
-    const nextButton = addButton(label(), k.vec2(session ? CX : CX + 84, buttonY), goNextLevel, {
-      width: 280,
-    });
-    if (!session) {
-      addButton(t("{ticket} LOJA"), k.vec2(CX - 148, buttonY), () => goShop(goTo, nextLevel), {
-        width: 160,
-        tone: "dim",
+    // Solo com menos de 3 estrelas: dá para repetir na hora e tentar melhorar.
+    // Repete a mesma partida, com o placar de antes deste nível.
+    const canRepeat = !session && levelStars < STAR_THRESHOLDS.length;
+    const repeat = {
+      ...nextLevel,
+      level: data.level,
+      totalScore: data.totalScore - data.score,
+      stars: data.stars.slice(0, -1),
+    };
+    const shop = () => goTo("shop", { next: nextLevel, session });
+    const [nextX, nextWidth] = canRepeat ? [CX + 148, 212] : [CX + 84, 280];
+    const nextButton = addButton(label(), k.vec2(nextX, buttonY), goNextLevel, { width: nextWidth });
+    if (canRepeat) {
+      addButton(t("{cart} LOJA"), k.vec2(CX - 186, buttonY), shop, { width: 136, tone: "dim" });
+      addButton(t("REPETIR"), k.vec2(CX - 39, buttonY), () => goTo("game", repeat), {
+        width: 146,
+        tone: "orange",
       });
+    } else {
+      addButton(t("{cart} LOJA"), k.vec2(CX - 148, buttonY), shop, { width: 160, tone: "dim" });
     }
     k.loop(1, () => {
       countdown--;
@@ -363,7 +394,7 @@ export function registerResultScenes() {
 
   // ==================== GAME OVER SCENE (with jumpscare) ====================
   k.scene("gameover", (data) => {
-    enterScene({ inGame: false });
+    enterScene({ inGame: false, theme: data.nightmare ? NIGHTMARE : null });
     bindSession(data.session ?? null);
     playMusic(null);
     playScreech();
@@ -383,7 +414,7 @@ export function registerResultScenes() {
           const scale = [0.5, 1, 1.5, 2, 2.5][Math.min(4, Math.floor(age * 18))];
           const jitter = () => snap(k.rand(-7, 7));
           drawSpriteAt(
-            "freddy-scare",
+            data.nightmare ? "golden-scare" : dressedFreddy("freddy-scare"),
             CX - 120 * scale + jitter(),
             GAME_HEIGHT / 2 - 150 * scale + jitter(),
             { scale },
@@ -405,14 +436,15 @@ export function registerResultScenes() {
     // Depois de 1.6 segundos, tira o susto e mostra o resultado
     k.wait(1.6, () => {
       jumpscare.destroy();
-      showGameOverResults(data);
+      if (data.nightmare) showNightmareResults(data);
+      else showGameOverResults(data);
     });
   });
 }
 
 // ==================== VITÓRIA (todos os níveis) ====================
 function showVictory(data) {
-  const tickets = payTickets(data);
+  const coins = payCoins(data);
   const session = data.session ?? null;
   const role = session ? session.role : "solo";
   const goTo = makeGoOnce();
@@ -422,7 +454,9 @@ function showVictory(data) {
   addConfetti();
 
   const ranking = saveRun(data, data.totalScore, data.stars);
-  const maxStars = LEVELS.length * STAR_THRESHOLDS.length;
+  // Quem escolheu começar mais à frente jogou só uma parte dos níveis
+  const levels = data.stars.length;
+  const maxStars = levels * STAR_THRESHOLDS.length;
 
   addPanel(640, 468, k.vec2(CX, 250));
   addLabel(
@@ -431,11 +465,11 @@ function showVictory(data) {
     { scale: 2, color: YELLOW },
   );
   addLabel(
-    `${t("{levels} níveis  ·  {star} {stars}  ·  {score} pontos", {
-      levels: LEVELS.length,
+    `${t(levels > 1 ? "{levels} níveis  ·  {star} {stars}  ·  {score} pontos" : "1 nível  ·  {star} {stars}  ·  {score} pontos", {
+      levels,
       stars: `${sum(data.stars)}/${maxStars}`,
       score: data.totalScore,
-    })}  ·  ${tickets}`,
+    })}  ·  ${coins}`,
     k.vec2(CX, 90),
     { color: ORANGE },
   );
@@ -490,17 +524,54 @@ function showVictory(data) {
   k.onKeyPress("escape", goMenu);
 }
 
-// ==================== GAME OVER ====================
-// Compra power-ups e segue direto para o nível
-const goShop = (goTo, nextLevel) => goTo("shop", { next: nextLevel });
+// ==================== FIM DO PESADELO ====================
+// A fase secreta fica fora do ranking: vale moedas e estrelas na lista de níveis.
+// Quem veio pela pelúcia acorda no nível em que estava.
+function showNightmareResults(data) {
+  const coins = payCoins(data);
+  const goTo = makeGoOnce();
+  const levelStars = starsFor(data.completedRecipes, data.thresholds);
+  recordNightmare(levelStars);
 
+  addBackdrop();
+  addPanel(600, 400, k.vec2(CX, 250));
+  addLabel(t(levelStars ? "{moon} VOCÊ SOBREVIVEU!" : "{moon} O PESADELO TE PEGOU!"), k.vec2(CX, 88), {
+    scale: 2,
+    color: levelStars ? GREEN : RED,
+  });
+  addStars(levelStars, 150);
+  addLabel(
+    t("Receitas: {n}  ·  precisa de {goal} para {star}", {
+      n: data.completedRecipes,
+      goal: data.thresholds[0],
+    }),
+    k.vec2(CX, 212),
+    { color: BLUE },
+  );
+  addLabel(t("Pontos do nível: {score}", { score: data.score }), k.vec2(CX, 242));
+  addLabel(coins, k.vec2(CX, 272), { color: YELLOW });
+
+  const again = () => goTo("game", { nightmare: true, level: data.level, wakeUpTo: data.wakeUpTo });
+  const wakeUp = () => (data.wakeUpTo ? goTo("game", data.wakeUpTo) : goTo("levels"));
+  const leave = () => goTo("menu");
+  addButton(t(data.wakeUpTo ? "ACORDAR" : "NÍVEIS"), k.vec2(CX - 176, 338), wakeUp, { width: 180 });
+  addButton(t("JOGAR DE NOVO"), k.vec2(CX + 26, 338), again, { width: 200, tone: "orange" });
+  addButton("MENU", k.vec2(CX + 200, 338), leave, { width: 124, tone: "dim" });
+  addKeyHint(t("ESPAÇO: continuar · ESC: menu"), 392);
+  k.onKeyPress("space", wakeUp);
+  k.onKeyPress("enter", wakeUp);
+  k.onKeyPress("escape", leave);
+}
+
+// ==================== GAME OVER ====================
 function showGameOverResults(data) {
-  const tickets = payTickets(data);
+  const coins = payCoins(data);
   const session = data.session ?? null;
   const role = session ? session.role : "solo";
   const thresholds = data.thresholds ?? STAR_THRESHOLDS;
   const runScore = data.previousScore + data.score;
-  const ranking = saveRun(data, runScore, data.stars);
+  // No infinito não há estrelas: vai o número de pizzas
+  const ranking = saveRun(data, runScore, data.endless ? [data.completedRecipes] : data.stars);
 
   addBackdrop();
   playMusic("menu");
@@ -518,7 +589,7 @@ function showGameOverResults(data) {
       }),
       k.vec2(CX, 106),
     );
-    addLabel(tickets, k.vec2(CX, 402), { color: YELLOW });
+    addLabel(coins, k.vec2(CX, 318), { color: YELLOW });
     addLabel(t("Pontuação da equipe: {score}", { score: runScore }), k.vec2(CX, 142), {
       scale: 2,
       color: ORANGE,
@@ -534,19 +605,26 @@ function showGameOverResults(data) {
     buttonY = 352;
   } else {
     addPanel(600, 420, k.vec2(CX, 250));
-    addLabel(t("{clock} TEMPO ESGOTADO! {clock}"), k.vec2(CX, 80), { scale: 2, color: RED });
+    const title = !data.endless
+      ? "{clock} TEMPO ESGOTADO! {clock}"
+      : data.lives > 0
+        ? "{infinity} FIM DA PARTIDA!"
+        : "{heartEmpty} ACABARAM AS VIDAS!";
+    addLabel(t(title), k.vec2(CX, 80), { scale: 2, color: RED });
     addLabel(
       data.endless
-        ? t("{infinity} MODO INFINITO  ·  você chegou no nível {n}", { n: data.level })
+        ? t("{infinity} MODO INFINITO  ·  você aguentou {time}", { time: minutes(data.elapsed) })
         : t("NÍVEL {n}", { n: data.level }),
       k.vec2(CX, 126),
       { color: PURPLE },
     );
     addLabel(
-      t("Receitas: {n}  ·  precisa de {goal} para {star}", {
-        n: data.completedRecipes,
-        goal: thresholds[0],
-      }),
+      data.endless
+        ? t("Receitas entregues: {n}", { n: data.completedRecipes })
+        : t("Receitas: {n}  ·  precisa de {goal} para {star}", {
+            n: data.completedRecipes,
+            goal: thresholds[0],
+          }),
       k.vec2(CX, 162),
     );
     addLabel(t("Pontuação: {score}", { score: runScore }), k.vec2(CX, 206), {
@@ -554,19 +632,19 @@ function showGameOverResults(data) {
       color: ORANGE,
     });
     addRankingLine(ranking, 248);
-    addLabel(tickets, k.vec2(CX, 284), { color: YELLOW });
+    addLabel(coins, k.vec2(CX, 284), { color: YELLOW });
   }
 
   if (role === "client") {
     addWaitingForHost(buttonY - 6);
-    addLeaveRoom(session, buttonY + 48);
+    addLeaveRoom(session, buttonY + 48, { shop: true });
     return;
   }
 
   const goTo = makeGoOnce();
-  // No infinito não dá para repetir o nível: perdeu, começa outra partida
+  // No infinito, perdeu, começa outra partida
   const retryData = data.endless
-    ? { level: 1, totalScore: 0, stars: [], runId: newRunId(), endless: true }
+    ? { runId: newRunId(), endless: true }
     : {
         level: data.level,
         totalScore: data.previousScore,
@@ -584,17 +662,14 @@ function showGameOverResults(data) {
   const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
   const retryText = t(data.endless ? "JOGAR DE NOVO" : "TENTAR DE NOVO");
-  if (role === "host") {
-    addButton(retryText, k.vec2(CX - 125, buttonY), retryLevel, { width: 230 });
-    addButton(t("SALA"), k.vec2(CX + 125, buttonY), leave, { width: 200, tone: "dim" });
-  } else {
-    addButton(retryText, k.vec2(CX - 155, buttonY), retryLevel, { width: 230 });
-    addButton(t("{ticket} LOJA"), k.vec2(CX + 42, buttonY), () => goShop(goTo, retryData), {
-      width: 148,
-      tone: "dim",
-    });
-    addButton("MENU", k.vec2(CX + 196, buttonY), leave, { width: 144, tone: "dim" });
-  }
+  // Compra power-ups e segue direto para o nível
+  const shop = () => goTo("shop", { next: retryData, session });
+  addButton(retryText, k.vec2(CX - 155, buttonY), retryLevel, { width: 230 });
+  addButton(t("{cart} LOJA"), k.vec2(CX + 42, buttonY), shop, { width: 148, tone: "dim" });
+  addButton(role === "host" ? t("SALA") : "MENU", k.vec2(CX + 196, buttonY), leave, {
+    width: 144,
+    tone: "dim",
+  });
 
   addKeyHint(
     role === "host"

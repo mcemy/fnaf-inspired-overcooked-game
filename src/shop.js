@@ -1,11 +1,12 @@
 import { k } from "./engine.js";
 import { ICON } from "./icons.js";
 
-// ==================== TICKETS E LOJA ====================
-// No fim de cada nível, os pontos viram tickets. Eles compram skins (valem em
-// todos os modos) e power-ups (gastos um por nível, só no jogo solo).
+// ==================== MOEDAS E LOJA ====================
+// No fim de cada nível, os pontos viram moedas. Eles compram skins e fundos da
+// pizzaria e power-ups (gastos um por nível). Valem no solo e no online, e cada
+// pessoa usa os seus.
 // Tudo fica salvo no aparelho.
-export const POINTS_PER_TICKET = 100;
+export const POINTS_PER_COIN = 100;
 // Power-ups ligados ao mesmo tempo
 export const MAX_ACTIVE = 2;
 
@@ -23,58 +24,89 @@ export const SKINS = [
   { id: "golden", name: "Dourado", price: 400 },
 ];
 
+// O desenho de cada um está em src/themes.js, e os chapéus em src/costumes.js
+export const THEMES = [
+  { id: "classic", name: "Clássico", price: 0 },
+  { id: "halloween", name: "Halloween", price: 80 },
+  { id: "christmas", name: "Natal", price: 80 },
+  { id: "newyear", name: "Ano Novo", price: 120 },
+  { id: "june", name: "Festa Junina", price: 120 },
+  { id: "easter", name: "Páscoa", price: 120 },
+];
+
 // blackout: só serve (e só é gasto) em nível com apagão
 export const POWERUPS = [
   { id: "shoes", icon: ICON.shoe, name: "Tênis leve", info: "Você anda 10%\nmais rápido", price: 12 },
   { id: "coffee", icon: ICON.coffee, name: "Café da casa", info: "Os clientes esperam\n15% a mais", price: 12 },
-  { id: "wood", icon: ICON.wood, name: "Lenha seca", info: "O forno assa 1s\nmais rápido", price: 12 },
-  { id: "mitt", icon: ICON.mitt, name: "Luva térmica", info: "A pizza demora 50%\na mais pra queimar", price: 8 },
+  { id: "wood", icon: ICON.wood, name: "Lenha seca", info: "Sua pizza assa 1s\nmais rápido", price: 12 },
+  { id: "mitt", icon: ICON.mitt, name: "Luva térmica", info: "Sua pizza demora 50%\na mais pra queimar", price: 8 },
   { id: "helmet", icon: ICON.helmet, name: "Capacete", info: "Aguenta a primeira\ntrombada do nível", price: 15 },
   { id: "lantern", icon: ICON.lantern, name: "Lanterna", info: "Luz maior no apagão\n(só gasta se apagar)", price: 8, blackout: true },
 ];
 
 const KEY = "wallet";
-const EMPTY = { tickets: 0, skins: ["classic"], skin: "classic", stock: {}, active: [] };
+// tickets: as moedas. É o nome antigo, que ficou para ninguém perder o que já juntou.
+const EMPTY = {
+  tickets: 0,
+  skins: ["classic"],
+  skin: "classic",
+  themes: ["classic"],
+  theme: "classic",
+  stock: {},
+  active: [],
+};
 
-export const isSkin = (id) => SKINS.some((s) => s.id === id);
 export const wallet = () => ({ ...EMPTY, ...k.getData(KEY, null) });
+
+export const coins = () => wallet().tickets;
 
 function save(changes) {
   k.setData(KEY, { ...wallet(), ...changes });
 }
 
 function pay(price) {
-  const { tickets } = wallet();
-  if (tickets < price) return false;
-  save({ tickets: tickets - price });
+  if (coins() < price) return false;
+  save({ tickets: coins() - price });
   return true;
 }
 
-// Troca os pontos de um nível por tickets e devolve quantos ganhou
-export function earnTickets(points) {
-  const earned = Math.max(0, Math.floor(points / POINTS_PER_TICKET));
-  if (earned) save({ tickets: wallet().tickets + earned });
+export function giveCoins(amount) {
+  save({ tickets: coins() + amount });
+}
+
+// Troca os pontos de um nível por moedas e devolve quantas ganhou
+export function earnCoins(points) {
+  const earned = Math.max(0, Math.floor(points / POINTS_PER_COIN));
+  if (earned) giveCoins(earned);
   return earned;
 }
 
-// ==================== SKINS ====================
-export function currentSkin() {
-  const { skin } = wallet();
-  return isSkin(skin) ? skin : "classic";
+// ==================== SKINS E FUNDOS ====================
+// Compra uma vez e fica: list é o catálogo, owned e worn são os campos salvos
+function collection(list, owned, worn) {
+  const has = (id) => list.some((item) => item.id === id);
+  const owns = (id) => wallet()[owned].includes(id);
+  return {
+    list,
+    has,
+    owns,
+    current: () => (has(wallet()[worn]) ? wallet()[worn] : "classic"),
+    use(id) {
+      if (owns(id)) save({ [worn]: id });
+    },
+    buy(id) {
+      if (owns(id) || !pay(list.find((item) => item.id === id).price)) return false;
+      save({ [owned]: [...wallet()[owned], id], [worn]: id });
+      return true;
+    },
+  };
 }
 
-export const ownsSkin = (id) => wallet().skins.includes(id);
-
-export function buySkin(id) {
-  const skin = SKINS.find((s) => s.id === id);
-  if (ownsSkin(id) || !pay(skin.price)) return false;
-  save({ skins: [...wallet().skins, id], skin: id });
-  return true;
-}
-
-export function wearSkin(id) {
-  if (ownsSkin(id)) save({ skin: id });
-}
+export const skins = collection(SKINS, "skins", "skin");
+export const themes = collection(THEMES, "themes", "theme");
+export const isSkin = skins.has;
+export const currentSkin = skins.current;
+export const currentTheme = themes.current;
 
 // ==================== POWER-UPS ====================
 export const stockOf = (id) => wallet().stock[id] ?? 0;
@@ -96,7 +128,13 @@ export function buyPowerup(id) {
   return true;
 }
 
-// Começo de um nível solo: gasta um de cada power-up ligado e devolve quais valem
+// Lista que chega pela rede: só o que existe, e no máximo o que dá para ligar
+export function powerupsFrom(ids) {
+  const known = POWERUPS.filter(({ id }) => Array.isArray(ids) && ids.includes(id));
+  return new Set(known.slice(0, MAX_ACTIVE).map(({ id }) => id));
+}
+
+// Começo de um nível: gasta um de cada power-up ligado e devolve quais valem
 export function spendPowerups({ blackout }) {
   const used = POWERUPS.filter((p) => isActive(p.id) && (blackout || !p.blackout));
   const stock = { ...wallet().stock };
