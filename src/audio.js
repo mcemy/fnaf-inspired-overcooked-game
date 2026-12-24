@@ -145,6 +145,30 @@ const SFX = {
   },
   star: (at) =>
     jingle(at, [["G5", 0.06], ["C6", 0.06], ["E6", 0.06], ["G6", 0.24]]),
+  // Taylor mirando: dois cacarejos subindo
+  cluck: (at) =>
+    [0, 0.13, 0.26].forEach((d, i) =>
+      tone(sfxBus, { at: at + d, freq: 480 + i * 160, to: 900 + i * 200, length: 0.1, gain: 0.16, wave: "pulse" }),
+    ),
+  // Gancho arrastando no metal
+  hook: (at) => {
+    noise(sfxBus, { at, length: 0.7, gain: 0.12, highpass: 4500 });
+    tone(sfxBus, { at, freq: 1900, to: 2700, length: 0.6, gain: 0.05, wave: "sawtooth" });
+    tone(sfxBus, { at: at + 0.55, freq: 900, to: 380, length: 0.25, gain: 0.12, wave: "pulse" });
+  },
+  // Mola da caixinha
+  spring: (at) =>
+    [0, 0.09, 0.18, 0.27].forEach((d, i) =>
+      tone(sfxBus, { at: at + d, freq: 260 + i * 90, to: 620 + i * 120, length: 0.09, gain: 0.2, wave: "triangle" }),
+    ),
+  // Choque no som do Riff
+  shock: (at) => {
+    tone(sfxBus, { at, freq: 120, to: 70, length: 0.16, gain: 0.22, wave: "sawtooth" });
+    noise(sfxBus, { at, length: 0.1, gain: 0.12, highpass: 2500 });
+  },
+  // Máquina de tickets
+  tickets: (at) =>
+    jingle(at, [["E6", 0.05], ["G6", 0.05], ["E6", 0.05], ["C7", 0.18]], { gain: 0.14 }),
   nose: (at) => {
     if (!noseSound) return;
     const src = ctx.createBufferSource();

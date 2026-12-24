@@ -6,12 +6,14 @@ import { createHash } from "node:crypto";
 //
 // Os dados ficam num Redis (Upstash), fora do site: um deploy novo não apaga nada.
 // As variáveis abaixo são criadas pela Vercel ao conectar o banco ao projeto.
-const MODES = new Set(["solo", "coop"]);
+// Cada modo tem o próprio ranking. O número é o máximo de estrelas de uma partida:
+// no infinito não há último nível, então o teto é bem folgado.
+const MAX_STARS = { solo: 15, coop: 15, endless: 3000 };
+const MODES = new Set(Object.keys(MAX_STARS));
 const TOP = 10;
 // Guarda mais que o top 10 para poder dizer "você ficou em 37º"
 const KEEP = 500;
 const MAX_SCORE = 500000;
-const MAX_STARS = 15;
 const POSTS_PER_MINUTE = 30;
 
 const json = (body, status = 200) =>
@@ -87,7 +89,7 @@ function parseRun(body) {
     typeof runId === "string" && runId.length >= 6 && runId.length <= 120 &&
     typeof name === "string" && /^[A-Z0-9]{1,4}$/.test(name) &&
     Number.isInteger(score) && score > 0 && score <= MAX_SCORE &&
-    Number.isInteger(stars) && stars >= 0 && stars <= MAX_STARS;
+    Number.isInteger(stars) && stars >= 0 && stars <= MAX_STARS[mode];
   return valid ? { mode, runId, name, score, stars } : null;
 }
 

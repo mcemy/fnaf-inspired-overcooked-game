@@ -433,6 +433,105 @@ const ART = {
     ..........
     ..........
     ..........`,
+  ticket: `
+    ..........
+    yyyyyyyyyy
+    yaaaaaaaay
+    .yaayyaay.
+    .yayaayay.
+    .yayaayay.
+    .yaayyaay.
+    yaaaaaaaay
+    yyyyyyyyyy
+    ..........`,
+  shoe: `
+    ..........
+    .ttt......
+    .tttt.....
+    .twtttt...
+    .ttwttttt.
+    ttttwttttt
+    rttttttttt
+    wwwwwwwwww
+    .ss.ss.ss.
+    ..........`,
+  mitt: `
+    ..........
+    ...tttt...
+    ..tttttt..
+    ..tttttt..
+    t.ttwwtt..
+    ttttwwtt..
+    .tttttrr..
+    ..ttttrr..
+    ..wwwwww..
+    ..wwwwww..`,
+  wood: `
+    ....y.....
+    ...yo.y...
+    ..yoo.oy..
+    ..yottoy..
+    ...ottoo..
+    ..........
+    dTTTTTTdSS
+    dddddddSdS
+    .bdddddSSd
+    ..bbbbbbd.`,
+  helmet: `
+    ..........
+    ...yyyy...
+    ..ycyyya..
+    .ycyyyyya.
+    .yyyyyyya.
+    .yyyyyyaa.
+    yyyyyyyyaa
+    aaaaaaaaaa
+    ..........
+    ..........`,
+  lantern: `
+    ...ssss...
+    ..s....s..
+    ..hhhhhh..
+    ..lyyyyl..
+    ..lycyyl..
+    ..lyccyl..
+    ..lyyyyl..
+    ..lyyyyl..
+    ..hhhhhh..
+    .hhhhhhhh.`,
+  coffee: `
+    ..l..l....
+    ...l..l...
+    ..l..l....
+    ..........
+    wwwwwww...
+    wbbbbbwww.
+    wwwwwww.w.
+    wwwwwwwww.
+    .wwwwwl...
+    ..llll....`,
+  hook: `
+    ....ss....
+    ....ll....
+    ....ll....
+    ....ll....
+    ....lll...
+    ......ll..
+    .l.....l..
+    .ll....l..
+    ..ll..ll..
+    ...llll...`,
+  infinity: `
+    ..........
+    ..........
+    .CC....CC.
+    C..C..C..C
+    C...CC...C
+    C...CC...C
+    C..C..C..C
+    .CC....CC.
+    ..........
+    ..........`,
 };
 
 const drawn = Object.fromEntries(

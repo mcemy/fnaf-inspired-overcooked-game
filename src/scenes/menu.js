@@ -45,9 +45,15 @@ function goTo(next, args = {}) {
 }
 
 function continueTo(next) {
-  if (next === "solo") {
+  if (next === "solo" || next === "endless") {
     playSfx("start");
-    k.go("game", { level: 1, totalScore: 0, stars: [], runId: newRunId() });
+    k.go("game", {
+      level: 1,
+      totalScore: 0,
+      stars: [],
+      runId: newRunId(),
+      endless: next === "endless",
+    });
   } else if (next === "create") {
     k.go("lobby", { create: true });
   } else {
@@ -79,8 +85,8 @@ export function registerMenuScenes() {
       {
         draw() {
           const color = k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
-          drawText({ text: "FNAF", pos: k.vec2(TX, 100), scale: 4, color, outline: true });
-          drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 160), scale: 3, color, outline: true });
+          drawText({ text: "FNAF", pos: k.vec2(TX, 92), scale: 4, color, outline: true });
+          drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 150), scale: 3, color, outline: true });
         },
       },
     ]);
@@ -90,26 +96,36 @@ export function registerMenuScenes() {
     const action = (next) => () => {
       if (busy || isModalOpen()) return;
       busy = true;
-      if (next === "ranking") goOnce("ranking");
+      if (next === "ranking" || next === "shop") goOnce(next);
       else goTo(next);
     };
 
-    addButton(t("JOGAR SOZINHO"), k.vec2(TX, 254), action("solo"), {
+    addButton(t("JOGAR SOZINHO"), k.vec2(TX, 236), action("solo"), {
       width: 424,
       height: 64,
       scale: 2,
     });
-    addButton(t("CRIAR SALA"), k.vec2(TX - 108, 328), action("create"), {
+    addButton(t("{infinity} MODO INFINITO"), k.vec2(TX, 302), action("endless"), {
+      width: 424,
+      height: 48,
+      tone: "red",
+    });
+    addButton(t("CRIAR SALA"), k.vec2(TX - 108, 362), action("create"), {
       width: 208,
-      height: 52,
+      height: 48,
       tone: "orange",
     });
-    addButton(t("ENTRAR NA SALA"), k.vec2(TX + 108, 328), action("join"), {
+    addButton(t("ENTRAR NA SALA"), k.vec2(TX + 108, 362), action("join"), {
       width: 208,
-      height: 52,
+      height: 48,
       tone: "blue",
     });
-    addButton(`${ICON.trophy} RANKING`, k.vec2(TX, 394), action("ranking"), {
+    addButton(t("{ticket} LOJA"), k.vec2(TX - 108, 420), action("shop"), {
+      width: 208,
+      height: 44,
+      tone: "dim",
+    });
+    addButton(`${ICON.trophy} RANKING`, k.vec2(TX + 108, 420), action("ranking"), {
       width: 208,
       height: 44,
       tone: "dim",
@@ -118,7 +134,7 @@ export function registerMenuScenes() {
     if (options) showOptions();
 
     if (notice) {
-      const label = addLabel(notice, k.vec2(TX, 448), { color: RED, outline: true });
+      const label = addLabel(notice, k.vec2(TX, 466), { color: RED, outline: true });
       k.wait(6, () => label.destroy());
     }
 
@@ -208,6 +224,11 @@ export function registerMenuScenes() {
     solo: {
       title: "JOGAR SOZINHO",
       subtitle: "Seu nome vai pro ranking",
+      confirm: "JOGAR",
+    },
+    endless: {
+      title: "MODO INFINITO",
+      subtitle: "Níveis sorteados, um atrás do outro, até você perder",
       confirm: "JOGAR",
     },
     create: {

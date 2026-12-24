@@ -11,6 +11,7 @@ import { registerLobbyScene } from "./src/scenes/lobby.js";
 import { registerGameScene } from "./src/scenes/game.js";
 import { registerResultScenes } from "./src/scenes/results.js";
 import { registerRankingScene } from "./src/scenes/ranking.js";
+import { registerShopScene } from "./src/scenes/shop.js";
 import { syncGlobal } from "./src/ranking.js";
 
 registerMenuScenes();
@@ -18,6 +19,7 @@ registerLobbyScene();
 registerGameScene();
 registerResultScenes();
 registerRankingScene();
+registerShopScene();
 
 // ==================== START ====================
 initDevice();

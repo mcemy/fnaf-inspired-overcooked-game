@@ -6,7 +6,7 @@ A co-op cooking game for 1 to 8 players that runs in the browser, on computers a
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/button-play.png" alt="Play now" width="300"></a>
 
-[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Online co-op](#online) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
+[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Online co-op](#online) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
 
 <img src="docs/art/gameplay.gif" alt="A shift in level 4: Freddy builds and bakes two pizzas, the lights go out, he delivers them in the dark and then walks into Taylor" width="820">
 
@@ -32,8 +32,8 @@ Orders show up on the right. Build each pizza at the stations, starting with the
     <th><img src="docs/art/caixinha.gif" alt="Caixinha hopping to an oven and locking it" width="256"><br>CAIXINHA</th>
   </tr>
   <tr>
-    <td align="center">A yellow hen carrying<br>a plate of pizza. Bump into her,<br>get <b>pecked</b> and a <b>jumpscare</b>.</td>
-    <td align="center">A jack-in-the-box that parks<br>in front of a station and<br><b>locks</b> it for a few seconds.</td>
+    <td align="center">A yellow hen who never takes<br>the same route twice. The more you<br>score, the closer she gets and<br>the more often she <b>lunges</b> at you.</td>
+    <td align="center">A jack-in-the-box that parks<br>in front of a station and <b>locks</b> it.<br>Bump into it and the <b>jumpscare</b><br>leaves you stunned.</td>
   </tr>
   <tr>
     <th><img src="docs/art/turbo.gif" alt="Turbo dashing across the kitchen and knocking the pizza out of Freddy's hands" width="256"><br>TURBO</th>
@@ -41,13 +41,19 @@ Orders show up on the right. Build each pizza at the stations, starting with the
   </tr>
   <tr>
     <td align="center">Flashes a warning lane,<br>then dashes across.<br>Get hit and you <b>drop</b> the pizza.</td>
-    <td align="center">A purple rabbit who stops anywhere<br>to play his guitar. The sound wave<br><b>blocks the way</b> until he leaves.</td>
+    <td align="center">A purple rabbit who plays his guitar<br>right in your path. The sound wave<br><b>blocks the way</b>, and touching it<br>costs <b>10 points</b>.</td>
+  </tr>
+  <tr>
+    <th colspan="2"><img src="docs/art/gancho.gif" alt="Gancho running out of the dark and hooking Freddy" width="256"><br>GANCHO</th>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">A red fox with an eyepatch and a hook for a hand.<br>When the <b>lights go out</b>, he comes running after you.<br>He turns slowly, so dodge sideways.</td>
   </tr>
 </table>
 
-Bumping into Taylor or Turbo also **costs points**: −30 the first time, and if it happens again within 10 seconds it costs −60, then −90.
+Bumping into Taylor, Turbo or Gancho also **costs points**: −30 the first time, and if it happens again within 10 seconds it costs −60, then −90.
 
-From level 4 on, the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. The music stops too, and something starts playing the *Toreador March*.
+From level 4 on, the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. That's when Gancho hunts. The music stops too, and something starts playing the *Toreador March*.
 
 <div align="center">
 <img src="docs/screenshots/blackout.png" alt="The kitchen during a blackout: a circle of light around Freddy and glowing eyes in the dark" width="49%">
@@ -70,11 +76,24 @@ There are **5 levels**, and each one lasts until the clock hits zero. The stars 
   <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">10</td><td align="center">13</td><td align="center">16</td><td>Taylor</td></tr>
   <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Corn, Caixinha, Riff</td></tr>
   <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo</td></tr>
-  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">16</td><td align="center">19</td><td align="center">22</td><td>Pepper, blackouts, Riff again</td></tr>
-  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">18</td><td align="center">21</td><td align="center">24</td><td>Two Caixinhas, two Turbos</td></tr>
+  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>Pepper, blackouts, Gancho</td></tr>
+  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Two Caixinhas, two Turbos</td></tr>
 </table>
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
+
+<h2 id="shop" align="center"><img src="docs/art/title-shop.png" alt="Endless mode and shop" width="820"></h2>
+
+**Endless mode** is a solo run with no last level. Each level is random: the shift length, the menu, where the stations are, who shows up, and surprises like rush hour or a turbo oven. It gets harder as you go, and the run ends when you finish a level with zero stars.
+
+Every 100 points you make in any mode are worth 1 **ticket** to spend in the shop:
+
+- **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
+- **Power-ups:** small boosts for solo games, like faster shoes or a helmet that blocks the first hit. You can turn on two at a time, and each level uses up one of each.
+
+<div align="center">
+<img src="docs/screenshots/shop.png" alt="The shop with ten Freddy skins and their prices in tickets" width="70%">
+</div>
 
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
 
@@ -96,7 +115,7 @@ Run the same kitchen with your friends, each one on their own device and with th
 
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
 
-Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is one top 10 for solo runs and one for online games, where each player enters with the points they made.
+Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is a top 10 for solo runs, one for endless mode and one for online games, where each player enters with the points they made.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">

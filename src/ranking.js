@@ -20,10 +20,12 @@ export function newRunId() {
 
 export function getRanking() {
   const stored = k.getData("ranking", null);
-  if (stored) return { solo: stored.solo ?? [], coop: stored.coop ?? [] };
+  if (stored) {
+    return { solo: stored.solo ?? [], coop: stored.coop ?? [], endless: stored.endless ?? [] };
+  }
 
   // Versões antigas guardavam só o recorde, sem nome
-  const ranking = { solo: [], coop: [] };
+  const ranking = { solo: [], coop: [], endless: [] };
   const legacy = k.getData("highScore", 0);
   if (legacy > 0) {
     ranking.solo.push({

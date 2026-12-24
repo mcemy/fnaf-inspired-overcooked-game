@@ -172,7 +172,7 @@ function showRoom(session) {
             continue;
           }
 
-          drawFreddyHead(player.color, pos.x - SLOT_W / 2 + 38, pos.y, i);
+          drawFreddyHead({ skin: player.skin, hat: player.color, x: pos.x - SLOT_W / 2 + 38, y: pos.y, offset: i });
           drawText({
             text: player.name,
             pos: pos.add(-SLOT_W / 2 + 74, 0),

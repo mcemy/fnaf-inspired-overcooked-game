@@ -17,6 +17,8 @@ export const STATION_SIZE = 84;
 export const HIT_PENALTY = 30;
 export const HIT_PENALTY_MAX = 90;
 export const HIT_STREAK_WINDOW = 10;
+// Encostar no Riff (ou no som dele) tira sempre o mesmo tanto
+export const RIFF_PENALTY = 10;
 
 // Online: até 8 no computador; se alguém estiver no celular, a sala vai até 2
 export const MAX_PLAYERS = 8;
@@ -29,7 +31,7 @@ export const NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 // Tempo dos pedidos = tempo da receita * orderTimeFactor.
 // A cada nível: turno mais longo, metas maiores, pizzas novas e mais animatrônicos.
 // stars: receitas entregues para 1, 2 e 3 estrelas (jogando sozinho).
-// blackout: as luzes apagam de tempos em tempos (segundos).
+// blackout: as luzes apagam de tempos em tempos (segundos), e o Gancho sai para caçar.
 export const LEVELS = [
   {
     maxTime: 180,
@@ -57,6 +59,7 @@ export const LEVELS = [
       { type: "taylor", speed: 100 },
       { type: "caixinha" },
       { type: "turbo" },
+      { type: "riff" },
     ],
   },
   {
@@ -64,14 +67,15 @@ export const LEVELS = [
     orderTimeFactor: 0.75,
     maxOrders: 4,
     spawnInterval: 7,
-    stars: [16, 19, 22],
-    intro: "{bolt} CUIDADO: AS LUZES VÃO APAGAR!",
+    stars: [13, 16, 19],
+    intro: "{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!",
     blackout: { first: 12, every: [18, 26], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 110 },
       { type: "caixinha" },
       { type: "turbo" },
       { type: "riff" },
+      { type: "gancho" },
     ],
   },
   {
@@ -79,7 +83,7 @@ export const LEVELS = [
     orderTimeFactor: 0.7,
     maxOrders: 5,
     spawnInterval: 6,
-    stars: [18, 21, 24],
+    stars: [12, 15, 18],
     intro: "{moon} NOITE FINAL: TODO MUNDO ACORDOU!",
     blackout: { first: 10, every: [14, 20], duration: 6 },
     animatronics: [
@@ -88,17 +92,29 @@ export const LEVELS = [
       { type: "caixinha", x: 90, delay: 3 },
       { type: "turbo" },
       { type: "turbo", delay: 4 },
+      { type: "riff" },
+      { type: "gancho" },
     ],
   },
 ];
 
 // Com mais gente na cozinha: mais pedidos ao mesmo tempo, pedidos chegando
-// mais rápido e metas de estrela maiores
+// mais rápido e metas de estrela maiores.
+// Devolve o mesmo formato que endlessSettings (src/endless.js):
+// tier: tamanho do cardápio (1 a 5) · cookTime e burnTime: tempos do forno
+// pointsFactor: quanto as pizzas valem · rage: braveza extra da Taylor
 export function levelSettings(level, playerCount) {
   const base = LEVELS[level - 1];
   const extra = Math.max(0, playerCount - 1);
   return {
     ...base,
+    tier: level,
+    cookTime: OVEN_COOK_TIME,
+    burnTime: OVEN_BURN_TIME,
+    pointsFactor: 1,
+    rage: 0,
+    intro: base.intro ? [base.intro] : [],
+    stations: stationLayout(playerCount, level),
     maxOrders: base.maxOrders + Math.floor(extra / 2),
     spawnInterval: base.spawnInterval / (1 + 0.3 * extra),
     thresholds: base.stars.map((n) => Math.round(n * (1 + 0.4 * extra))),

@@ -15,6 +15,7 @@ import { enterScene, makeGoOnce } from "./common.js";
 const CX = GAME_WIDTH / 2;
 const TABS = [
   { mode: "solo", label: "SOLO" },
+  { mode: "endless", label: "INFINITO" },
   { mode: "coop", label: "ONLINE" },
 ];
 
@@ -42,7 +43,7 @@ export function registerRankingScene() {
       if (next !== mode) goTo("ranking", { mode: next, highlight });
     };
     TABS.forEach((tab, i) => {
-      addButton(tab.label, k.vec2(CX + (i === 0 ? -90 : 90), 98), () => switchTab(tab.mode), {
+      addButton(t(tab.label), k.vec2(CX + (i - 1) * 176, 98), () => switchTab(tab.mode), {
         width: 160,
         height: 34,
         tone: tab.mode === mode ? "green" : "dim",
@@ -132,9 +133,12 @@ export function registerRankingScene() {
       tone: "dim",
     });
 
-    const other = () => switchTab(mode === "solo" ? "coop" : "solo");
-    k.onKeyPress("left", other);
-    k.onKeyPress("right", other);
+    const step = (by) => () => {
+      const i = TABS.findIndex((tab) => tab.mode === mode);
+      switchTab(TABS[(i + by + TABS.length) % TABS.length].mode);
+    };
+    k.onKeyPress("left", step(-1));
+    k.onKeyPress("right", step(1));
     k.onKeyPress(["escape", "space", "enter"], goMenu);
   });
 }

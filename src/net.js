@@ -6,6 +6,7 @@ import {
   NAME_LENGTH,
 } from "./config.js";
 import { t } from "./i18n.js";
+import { currentSkin, isSkin } from "./shop.js";
 
 // ==================== SALAS ONLINE (PeerJS) ====================
 // Quem cria a sala é o "host": o jogo roda no navegador dele e os outros se
@@ -16,7 +17,7 @@ import { t } from "./i18n.js";
 // misturar com outros apps que usam o mesmo servidor.
 const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
 // Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
-const PROTOCOL = 2;
+const PROTOCOL = 3;
 
 // Sem I e O para não confundir com 1 e 0
 export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -155,7 +156,14 @@ function startHost(peer, code, { name, mobile }) {
   current = s;
   s.code = code;
   s.players = [
-    { id: peer.id, name: cleanName(name), color: 0, mobile: !!mobile, host: true },
+    {
+      id: peer.id,
+      name: cleanName(name),
+      color: 0,
+      skin: currentSkin(),
+      mobile: !!mobile,
+      host: true,
+    },
   ];
 
   // id do jogador -> { conn, lastSeen }
@@ -221,6 +229,7 @@ function startHost(peer, code, { name, mobile }) {
       id: conn.peer,
       name: cleanName(hello.name),
       color,
+      skin: isSkin(hello.skin) ? hello.skin : "classic",
       mobile: !!hello.mobile,
       host: false,
     });
@@ -320,7 +329,13 @@ export function joinRoom(code, { name, mobile }) {
         });
 
         conn.on("open", () => {
-          conn.send({ t: "hello", name: cleanName(name), mobile: !!mobile, v: PROTOCOL });
+          conn.send({
+            t: "hello",
+            name: cleanName(name),
+            skin: currentSkin(),
+            mobile: !!mobile,
+            v: PROTOCOL,
+          });
         });
 
         conn.on("data", (msg) => {

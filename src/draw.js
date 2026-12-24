@@ -1,5 +1,6 @@
 import { k, C, PX, snap, drawSpriteAt, frameAt } from "./engine.js";
-import { FREDDY, SHADE } from "./sprites.js";
+import { SHADE } from "./sprites.js";
+import { FREDDY, FRAMES, TRAYS, freddySprite } from "./freddy.js";
 
 // ==================== DRAWING HELPERS ====================
 // Retângulo que ignora tamanho zero (barras vazias)
@@ -82,23 +83,21 @@ export function walkFrame(moving, idle, walk, offset = 0) {
   return moving ? idle + frameAt(11, walk) : frameAt(2, idle, offset);
 }
 
-const TRAYS = ["none", "raw", "cooked", "burnt"];
-
-// hat: -1 é a cartola preta do solo; 0 a 7, a cor de cada jogador.
+// skin: uma das de src/shop.js. hat: -1 no solo; 0 a 7, a cor de cada jogador.
 // tray: o que ele leva na bandeja (none, raw, cooked, burnt)
-export function drawFreddy({ facing = 1, moving = false, hat = -1, tray = "none", x = 0, y = 0, offset = 0 } = {}) {
+export function drawFreddy({ skin = "classic", facing = 1, moving = false, hat = -1, tray = "none", x = 0, y = 0, offset = 0 } = {}) {
   const frame = walkFrame(moving, FREDDY.idle, FREDDY.walk, offset);
   drawShadow(x, y + 23);
-  drawCharacter(`freddy-${hat}`, FREDDY, TRAYS.indexOf(tray) * 6 + frame, facing, { x, y });
+  drawCharacter(freddySprite(skin, hat), FREDDY, TRAYS.indexOf(tray) * FRAMES + frame, facing, { x, y });
 }
 
 // Só a cabeça, para as listas de jogadores. (x, y) é o centro.
-export function drawFreddyHead(hat, x, y, offset = 0) {
+export function drawFreddyHead({ skin = "classic", hat = -1, x, y, offset = 0 }) {
   const [top, rows] = [1, 21];
   const width = FREDDY.width * PX;
   const height = rows * PX;
   k.drawSprite({
-    sprite: `freddy-${hat}`,
+    sprite: freddySprite(skin, hat),
     frame: frameAt(2, FREDDY.idle, offset),
     pos: k.vec2(snap(x - width / 2), snap(y - height / 2)),
     quad: k.quad(0, top / FREDDY.height, 1, rows / FREDDY.height),

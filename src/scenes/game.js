@@ -22,20 +22,20 @@ import {
   GAME_HEIGHT,
   HUD_HEIGHT,
   KITCHEN_RIGHT,
-  OVEN_COOK_TIME,
-  OVEN_BURN_TIME,
   INTERACT_RANGE,
   PLAYER_SPEED,
   STATION_SIZE,
   HIT_PENALTY,
   HIT_PENALTY_MAX,
   HIT_STREAK_WINDOW,
+  RIFF_PENALTY,
   INGREDIENT_ICONS,
   RECIPES,
   LEVELS,
   levelSettings,
-  stationLayout,
 } from "../config.js";
+import { endlessSettings } from "../endless.js";
+import { POWERUPS, currentSkin, spendPowerups } from "../shop.js";
 import {
   isMobile,
   mobileInput,
@@ -48,7 +48,7 @@ import { t } from "../i18n.js";
 import { playSfx, playScreech, playMusic, setMusicSpeed } from "../audio.js";
 import { burstStatic } from "../crt.js";
 import { settings, setSetting } from "../settings.js";
-import { BELT, BEAM } from "../sprites.js";
+import { BELT, BEAM, BEAM_BIG } from "../sprites.js";
 import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
 import { tutorialStep } from "../tutorial.js";
 import {
@@ -92,6 +92,21 @@ const PLAYER_MIN_Y = HUD_HEIGHT + 40;
 const HURRY_TIME = 30;
 const TICK_TIME = 10;
 
+// Com quantos pontos por jogador a Taylor chega a uns 2/3 da braveza máxima
+const RAGE_POINTS = 7000;
+
+// O que acontece com quem esbarra em cada animatrônico. stun: segundos parado;
+// safe: segundos sem levar outra; scare: a cara dele pula na tela; free: não tira pontos
+const HITS = {
+  taylor: { stun: 1.2, safe: 2.5, text: "{anger} BICADA!", color: "YELLOW", scare: true },
+  gancho: { stun: 1.2, safe: 2.5, text: "{hook} GANCHADA!", color: "RED", scare: true },
+  caixinha: { stun: 1, safe: 2.5, text: "{box} SURPRESA!", color: "PURPLE", scare: true, free: true },
+  turbo: { stun: 0.6, safe: 1.5, text: ICON.boom, color: "RED" },
+};
+
+// Barulho que avisa o que um animatrônico vai fazer
+const CUES = { "riff play": "riff", "taylor aim": "cluck", "gancho peek": "hook" };
+
 export function registerGameScene() {
   k.scene("game", gameScene);
 }
@@ -110,6 +125,8 @@ function gameScene({
   roster = null,
   // Placar acumulado dos jogadores nas fases anteriores: [{ id, name, color, points, pizzas }]
   standings = [],
+  // Modo infinito (só no solo): cada nível é sorteado
+  endless = false,
 } = {}) {
   enterScene({ inGame: true });
   playMusic("kitchen");
@@ -118,8 +135,15 @@ function gameScene({
   const online = role !== "solo";
   const authority = role !== "client";
   const selfId = session ? session.selfId : "local";
-  const team = roster ?? [{ id: "local", name: getPlayerName(), color: -1 }];
-  const cfg = levelSettings(level, team.length);
+  const team = roster ?? [{ id: "local", name: getPlayerName(), color: -1, skin: currentSkin() }];
+  const cfg = endless ? endlessSettings(level) : levelSettings(level, team.length);
+
+  // Power-ups da loja valem só no solo
+  const perks = online ? new Set() : spendPowerups(cfg);
+  const cookTime = cfg.cookTime - (perks.has("wood") ? 1 : 0);
+  const burnTime = cfg.burnTime * (perks.has("mitt") ? 1.5 : 1);
+  const walkSpeed = PLAYER_SPEED * (perks.has("shoes") ? 1.1 : 1);
+  const patience = cfg.orderTimeFactor * (perks.has("coffee") ? 1.15 : 1);
 
   let score = 0;
   let combo = 0;
@@ -151,8 +175,9 @@ function gameScene({
       k.shake(8);
       burstStatic(0.4, 0.3);
     },
-    // Encostou na Taylor: a cara dela pula na tela (só de quem levou)
-    scare: () => {
+    // A cara do animatrônico pula na tela (só de quem esbarrou)
+    scare: ({ who }) => {
+      if (who === "caixinha") playSfx("spring");
       playScreech(0.7);
       k.shake(25);
       burstStatic(1.2, 0.7);
@@ -170,7 +195,7 @@ function gameScene({
             const scale = [0.5, 1, 1.5, 2][Math.min(3, Math.floor(age * 20))];
             const jitter = () => snap(k.rand(-8, 8));
             drawSpriteAt(
-              "taylor-scare",
+              `${who}-scare`,
               GAME_WIDTH / 2 - 130 * scale + jitter(),
               GAME_HEIGHT / 2 - 130 * scale + jitter(),
               { scale },
@@ -241,7 +266,7 @@ function gameScene({
   function ovenStatus(oven) {
     if (!oven.item) return "empty";
     if (oven.item.burnt) return "burnt";
-    return oven.elapsed < OVEN_COOK_TIME ? "cooking" : "done";
+    return oven.elapsed < cookTime ? "cooking" : "done";
   }
 
   // Aviso em cima do forno quando a pizza fica pronta.
@@ -266,12 +291,9 @@ function gameScene({
     const width = 72;
     const left = x - width / 2;
     if (status === "cooking") {
-      drawBar(left, y, width, 6, oven.elapsed / OVEN_COOK_TIME, ORANGE);
+      drawBar(left, y, width, 6, oven.elapsed / cookTime, ORANGE);
     } else if (status === "done") {
-      const burnProgress = Math.min(
-        1,
-        (oven.elapsed - OVEN_COOK_TIME) / OVEN_BURN_TIME,
-      );
+      const burnProgress = Math.min(1, (oven.elapsed - cookTime) / burnTime);
       const blinking = burnProgress > 0.5 && frameAt(6, 2) === 0;
       drawBar(left, y, width, 6, 1, GREEN);
       box(left, y, snap(width * burnProgress), 6, blinking ? YELLOW : RED);
@@ -286,7 +308,7 @@ function gameScene({
     return OVEN_FRAMES[ovenStatus(oven)] ?? 1 + frameAt(9, 3, offset);
   }
 
-  const stationObjects = stationLayout(team.length, level).map((s, index) =>
+  const stationObjects = cfg.stations.map((s, index) =>
     k.add([
       k.pos(s.x, s.y),
       k.z(5),
@@ -386,7 +408,8 @@ function gameScene({
           const beams = [...players.values()].map((p) =>
             k.vec2(snap(p.pos.x), snap(p.pos.y) - 10),
           );
-          const outer = BEAM * PX / 2;
+          const big = perks.has("lantern");
+          const outer = (big ? BEAM_BIG : BEAM) * PX / 2;
           k.drawSubtracted(
             () => k.drawRect({ ...kitchen, color: C.ink }),
             () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 3 })),
@@ -395,7 +418,9 @@ function gameScene({
           k.drawSubtracted(
             () =>
               beams.forEach((pos) =>
-                drawSpriteAt("beam", pos.x - outer, pos.y - outer, { frame: frameAt(6, 2) }),
+                drawSpriteAt(big ? "beam-big" : "beam", pos.x - outer, pos.y - outer, {
+                  frame: frameAt(6, 2),
+                }),
               ),
             () => beams.forEach((pos) => k.drawCircle({ pos, radius: outer - 36 })),
           );
@@ -445,12 +470,14 @@ function gameScene({
         nick: info.name,
         accent: online ? playerColor(info.color) : null,
         hat: online ? info.color : -1,
+        skin: info.skin,
         isLocal: info.id === selfId,
         heldItem: null,
         facing: 1,
         moving: false,
         stun: 0,
         hitCooldown: 0,
+        shockCooldown: 0,
         hitStreak: 0,
         lastHitAt: -Infinity,
         target: null,
@@ -469,6 +496,7 @@ function gameScene({
 
     const stunned = p.stun > 0;
     drawFreddy({
+      skin: p.skin,
       facing: p.facing,
       moving: p.moving,
       hat: p.hat,
@@ -518,7 +546,7 @@ function gameScene({
   team.forEach((info, i) => addPlayer(info, i, team.length));
   const me =
     players.get(selfId) ??
-    addPlayer({ id: selfId, name: getPlayerName(), color: 0 }, 0, 1);
+    addPlayer({ id: selfId, name: getPlayerName(), color: 0, skin: currentSkin() }, 0, 1);
 
   function removePlayer(id) {
     const p = players.get(id);
@@ -579,7 +607,13 @@ function gameScene({
           color: hurry ? (frameAt(4, 2) ? RED : WHITE) : WHITE,
         });
 
-        const levelLabel = t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
+        // Power-ups valendo neste nível
+        const active = POWERUPS.filter(({ id }) => perks.has(id)).map(({ icon }) => icon);
+        drawText({ text: active.join(""), pos: at(676), anchor: "left" });
+
+        const levelLabel = endless
+          ? `${ICON.infinity} ${t("NÍVEL {n}", { n: level })}`
+          : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
         drawText({
           text: online ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
           pos: at(890),
@@ -599,22 +633,22 @@ function gameScene({
     if (orders.length >= cfg.maxOrders) return;
 
     const unlocked = RECIPES.map((_, i) => i).filter(
-      (i) => RECIPES[i].from <= level,
+      (i) => RECIPES[i].from <= cfg.tier,
     );
     const recipeIndex = unlocked[Math.floor(Math.random() * unlocked.length)];
-    const time = Math.round(RECIPES[recipeIndex].time * cfg.orderTimeFactor);
+    const time = Math.round(RECIPES[recipeIndex].time * patience);
     orders.push({ recipeIndex, timeLeft: time, maxTime: time });
   }
 
   if (authority) generateOrder();
 
-  const newRecipes = RECIPES.filter((r) => r.from === level && level > 1);
+  const newRecipes = RECIPES.filter((r) => r.from === level && level > 1 && !endless);
   const intro = [
     t("NÍVEL {level} · meta: {n} receitas pra {star}", { level, n: cfg.thresholds[0] }),
     newRecipes.length
       ? t("Pizzas novas: {names}", { names: newRecipes.map((r) => t(r.name)).join(", ") })
       : "",
-    t(cfg.intro ?? ""),
+    ...cfg.intro.map((text) => t(text)),
   ].filter(Boolean);
   k.wait(0.4, () => {
     showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 242), {
@@ -774,7 +808,8 @@ function gameScene({
       return;
     }
 
-    const pts = RECIPES[orders[orderIndex].recipeIndex].points + combo * 10;
+    const base = RECIPES[orders[orderIndex].recipeIndex].points;
+    const pts = Math.round(base * cfg.pointsFactor) + combo * 10;
     const starsBefore = starsFor(completedRecipes, cfg.thresholds);
     touch(item, p);
     credit(item, pts);
@@ -954,31 +989,40 @@ function gameScene({
   // Animatrônico esbarrou em alguém (decidido por quem roda a partida)
   function hitPlayer(a, p) {
     const at = { x: Math.round(p.pos.x), y: Math.round(p.pos.y - 48) };
-    if (a.type === "turbo") {
-      const dropped = !!p.heldItem;
-      p.heldItem = null;
-      p.stun = 0.6;
-      p.hitCooldown = 1.5;
-      fx("text", {
-        ...at,
-        text: dropped ? "{boom} DERRUBOU!" : ICON.boom,
-        color: "RED",
-      });
-    } else {
-      p.stun = 1.2;
-      p.hitCooldown = 2.5;
-      fx("text", { ...at, text: "{anger} BICADA!", color: "YELLOW" });
-    }
-    fxFor(p, a.type === "taylor" ? "scare" : "hurt");
-    penalizeHit(p, at);
-  }
 
-  // Esbarrar tira pontos do time e de quem esbarrou; esbarrar seguido tira mais
-  function penalizeHit(p, at) {
+    // O Riff só dá um choque: tira pontos, mas não segura ninguém
+    if (a.type === "riff") {
+      p.shockCooldown = 1.5;
+      fxFor(p, "sfx", { name: "shock" });
+      losePoints(p, RIFF_PENALTY, at);
+      return;
+    }
+
+    if (perks.delete("helmet")) {
+      p.hitCooldown = 2;
+      fx("sfx", { name: "trash" });
+      fx("text", { ...at, text: "{helmet} O CAPACETE SALVOU!", color: "YELLOW", duration: 1.3 });
+      return;
+    }
+
+    const hit = HITS[a.type];
+    const dropped = a.type === "turbo" && p.heldItem;
+    if (dropped) p.heldItem = null;
+    p.stun = hit.stun;
+    p.hitCooldown = hit.safe;
+    fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
+    fxFor(p, hit.scare ? "scare" : "hurt", { who: a.type });
+    if (hit.free) return;
+
+    // Esbarrar de novo logo em seguida tira mais
     const now = k.time();
     p.hitStreak = now - p.lastHitAt < HIT_STREAK_WINDOW ? p.hitStreak + 1 : 1;
     p.lastHitAt = now;
-    const penalty = Math.min(HIT_PENALTY * p.hitStreak, HIT_PENALTY_MAX);
+    losePoints(p, Math.min(HIT_PENALTY * p.hitStreak, HIT_PENALTY_MAX), at);
+  }
+
+  // Tira pontos do time e de quem esbarrou
+  function losePoints(p, penalty, at) {
     score -= penalty;
     const entry = levelStats.get(p.pid);
     if (entry) entry.points -= penalty;
@@ -997,6 +1041,12 @@ function gameScene({
     animatronics,
     players: () => [...players.values()],
     hit: hitPlayer,
+    lights: () => lights,
+    // Sobe rápido no começo e devagar depois, sem nunca passar de 1
+    rage() {
+      const points = Math.max(0, totalScore + score) / Math.max(1, players.size);
+      return Math.min(1, cfg.rage + 1 - Math.exp(-points / RAGE_POINTS));
+    },
   };
 
   // ==================== LEVEL END ====================
@@ -1031,6 +1081,7 @@ function gameScene({
       score,
       completedRecipes,
       runId,
+      endless,
       thresholds: cfg.thresholds,
       roster: online ? session.players : team,
       ...boards(),
@@ -1426,12 +1477,12 @@ function gameScene({
       if (!oven?.item || oven.item.burnt) return;
 
       oven.elapsed += dt;
-      const burnProgress = (oven.elapsed - OVEN_COOK_TIME) / OVEN_BURN_TIME;
+      const burnProgress = (oven.elapsed - cookTime) / burnTime;
       if (!oven.warned && burnProgress >= 0.5) {
         oven.warned = true;
         fx("sfx", { name: "beep" });
       }
-      if (oven.elapsed >= OVEN_COOK_TIME + OVEN_BURN_TIME) {
+      if (oven.elapsed >= cookTime + burnTime) {
         oven.item.burnt = true;
         fx("sfx", { name: "error" });
         stationFeedback(station, "QUEIMOU!", "RED");
@@ -1489,7 +1540,7 @@ function gameScene({
     if (second <= TICK_TIME && second > 0 && second < lastTick) playSfx("tick");
     lastTick = second;
     animatronics.forEach((a) => {
-      if (a.type === "riff" && a.state === "play" && a.heard !== "play") playSfx("riff");
+      if (a.heard !== a.state) playSfx(CUES[`${a.type} ${a.state}`]);
       a.heard = a.state;
     });
   }
@@ -1510,7 +1561,7 @@ function gameScene({
     animatronics.forEach((a) => smoothAnimatronic(a, dt));
     stationObjects.forEach(({ oven }) => {
       if (!oven?.item || oven.item.burnt) return;
-      oven.elapsed = Math.min(oven.elapsed + dt, OVEN_COOK_TIME + OVEN_BURN_TIME);
+      oven.elapsed = Math.min(oven.elapsed + dt, cookTime + burnTime);
     });
     orders.forEach((o) => (o.timeLeft = Math.max(0, o.timeLeft - dt)));
     gameTime = Math.max(0, gameTime - dt);
@@ -1528,6 +1579,7 @@ function gameScene({
     players.forEach((p) => {
       p.stun = Math.max(0, p.stun - dt);
       p.hitCooldown = Math.max(0, p.hitCooldown - dt);
+      p.shockCooldown = Math.max(0, p.shockCooldown - dt);
       p.z = 10 + p.pos.y / 20;
       // Jogadores dos outros aparelhos deslizam até a última posição recebida
       if (!p.isLocal && p.target) {
@@ -1540,7 +1592,7 @@ function gameScene({
     const dir = me.stun > 0 || menuLayer ? k.vec2(0, 0) : readMoveInput();
     me.moving = dir.len() > 0.1;
     if (Math.abs(dir.x) > 0.1) me.facing = Math.sign(dir.x);
-    me.pos = me.pos.add(dir.scale(PLAYER_SPEED * dt));
+    me.pos = me.pos.add(dir.scale(walkSpeed * dt));
     pushOutOfWaves(animatronics, me.pos, dt);
     me.pos.x = clampX(me.pos.x);
     me.pos.y = k.clamp(

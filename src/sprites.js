@@ -7,110 +7,11 @@ import { PLAYER_COLORS, GAME_WIDTH, GAME_HEIGHT, HUD_HEIGHT, KITCHEN_RIGHT } fro
 // Tudo é desenhado uma vez, ao abrir o jogo, e guardado pelo Kaplay numa
 // spritesheet só. Medidas em pixels de verdade (o dobro disso na tela do jogo).
 
-const load = (name, frames) => {
+export const load = (name, frames) => {
   const list = Array.isArray(frames) ? frames : [frames];
   k.loadSprite(name, sheet(list), { sliceX: list.length });
 };
-const range = (n) => Array.from({ length: n }, (_, i) => i);
-const mirrored = (p, draw) => {
-  // Desenha dos dois lados: side = 1 (esquerda) e -1 (direita)
-  draw((x) => x);
-  draw((x) => p.width - 1 - x);
-};
-const span = (fx, a, b) => [Math.min(fx(a), fx(b)), Math.max(fx(a), fx(b))];
-
-// ==================== FREDDY ====================
-// Quadros: 0-1 parado, 2-5 andando. Olha para a direita; o jogo espelha.
-export const FREDDY = { width: 28, height: 38, originX: 14, originY: 25, idle: 2, walk: 4 };
-
-function freddy(frame, hat, tray) {
-  const carrying = tray !== "none";
-  const p = new Pix(28, 38);
-  const walking = frame >= 2;
-  const step = walking ? frame - 2 : 0;
-  const lift = walking ? [[0, 0], [2, 0], [0, 0], [0, 2]][step] : [0, 0];
-  const y = walking ? -(step % 2) : frame;
-  const body = walking ? y : 0;
-
-  // Pernas
-  [[8, 0], [15, 1]].forEach(([x, i]) => {
-    p.rect(x, 30 + body, x + 4, 34 - lift[i], "b");
-    p.rect(x - 1, 34 - lift[i], x + 5, 36 - lift[i], "d", 1);
-  });
-
-  // Tronco
-  p.rect(7, 21 + body, 20, 32 + body, "d", 2);
-  p.ell(9, 23 + body, 18, 32 + body, "S");
-  p.shade(7, 28 + body, 20, 32 + body, "T", 0.5, ["S"]);
-  p.shade(7, 21 + body, 9, 32 + body, "b", 0.4, ["d"]);
-
-  // Braços: balançam andando, seguram a bandeja quando carrega alguma coisa
-  mirrored(p, (fx) => {
-    const right = fx(0) !== 0;
-    if (carrying) {
-      const [a, b] = span(fx, 3, 6);
-      p.rect(a, 22 + body, b, 27 + body, "d", 1);
-      return;
-    }
-    const swing = walking ? [0, 1, 0, -1][step] * (right ? -1 : 1) : 0;
-    const [a, b] = span(fx, 3, 6);
-    p.rect(a, 22 + body + swing, b, 29 + body + swing, "d", 1);
-    p.rect(a, 28 + body + swing, b, 30 + body + swing, "T", 1);
-  });
-
-  // Orelhas e cabeça
-  const h = y;
-  mirrored(p, (fx) => {
-    const [a, b] = span(fx, 3, 8);
-    p.ell(a, 7 + h, b, 12 + h, "d");
-    const [c, d] = span(fx, 5, 6);
-    p.rect(c, 9 + h, d, 10 + h, "S");
-  });
-  p.ell(5, 7 + h, 22, 22 + h, "d");
-  p.shade(5, 17 + h, 22, 22 + h, "b", 0.5, ["d"]);
-  p.shade(8, 8 + h, 14, 11 + h, "T", 0.4, ["d"]);
-
-  // Focinho
-  p.ell(9, 15 + h, 19, 22 + h, "S");
-  p.rect(12, 15 + h, 16, 16 + h, "k").px(13, 15 + h, "s");
-  p.rect(13, 17 + h, 14, 18 + h, "b");
-  p.rect(11, 19 + h, 17, 19 + h, "b");
-
-  // Olhos (deslocados para a direita: é para lá que ele olha)
-  [9, 16].forEach((x) => {
-    p.rect(x, 11 + h, x + 3, 14 + h, "w");
-    p.rect(x + 2, 12 + h, x + 3, 14 + h, "B").px(x + 3, 12 + h, "C");
-    p.rect(x - 1, 10 + h, x + 3, 10 + h, "b");
-  });
-
-  // Gravata
-  p.rect(10, 23 + h, 12, 25 + h, "k").rect(15, 23 + h, 17, 25 + h, "k").rect(13, 24 + h, 14, 24 + h, "i");
-
-  // Cartola: preta no solo, na cor do jogador no online
-  p.rect(7, 7 + h, 20, 8 + h, hat);
-  p.rect(10, 1 + h, 17, 6 + h, hat);
-  p.rect(10, 5 + h, 17, 6 + h, hat === "k" ? "i" : "k");
-  if (hat === "k") p.rect(11, 2 + h, 11, 4 + h, "p").rect(8, 7 + h, 12, 7 + h, "p");
-  else p.rect(11, 2 + h, 11, 4 + h, "w");
-
-  if (carrying) {
-    const [crust, top, dots] = { raw: ["P", "c", "t"], cooked: ["T", "y", "r"], burnt: ["K", "p", "k"] }[tray];
-    p.ell(4, 23 + body, 23, 30 + body, "k").ell(5, 24 + body, 22, 29 + body, crust);
-    p.ell(7, 24 + body, 20, 28 + body, top);
-    [[9, 25], [13, 26], [17, 25]].forEach(([x, dy]) => p.rect(x, dy + body, x + 1, dy + body, dots));
-    p.rect(2, 29 + body, 25, 31 + body, "k", 1).rect(3, 30 + body, 24, 30 + body, "l");
-    p.rect(3, 28 + body, 5, 30 + body, "T").rect(22, 28 + body, 24, 30 + body, "T");
-  }
-
-  return p.outlined("k");
-}
-
-const TRAYS = ["none", "raw", "cooked", "burnt"];
-const HATS = ["k", ...PLAYER_COLORS.map((name) => PALETTE[name][0])];
-HATS.forEach((hat, i) => {
-  // freddy--1 é o do jogo solo; freddy-0 em diante, um por jogador
-  load(`freddy-${i - 1}`, TRAYS.flatMap((tray) => range(6).map((f) => freddy(f, hat, tray))));
-});
+export const range = (n) => Array.from({ length: n }, (_, i) => i);
 
 // ==================== TAYLOR ====================
 // Quadros: 0-1 parada, 2-5 andando. O último de cada par abre o bico.
@@ -341,7 +242,7 @@ function riff(frame) {
 load("riff", range(10).map(riff));
 
 // Onda de som que barra o corredor. Quadro 0: aviso (só a borda, pontilhada); 1-4: tocando.
-export const WAVE = { width: 76, height: 90, play: 4 };
+export const WAVE = { width: 96, height: 108, play: 4 };
 
 function soundWave(frame) {
   const { width, height } = WAVE;
@@ -364,6 +265,80 @@ function soundWave(frame) {
   return p;
 }
 load("riff-wave", range(1 + WAVE.play).map(soundWave));
+
+// ==================== GANCHO ====================
+// Raposa pirata que ataca no apagão. Quadros: 0-1 parado (ofegante), 2-5 correndo.
+export const GANCHO = { width: 56, height: 50, originX: 24, originY: 37, idle: 2, walk: 4 };
+
+function gancho(frame) {
+  const p = new Pix(56, 50);
+  const running = frame >= 2;
+  const step = running ? frame - 2 : 0;
+  const y = running ? [0, -2, 0, -1][step] : frame;
+  // Correndo ele se inclina: a cabeça vai na frente do corpo
+  const lean = running ? 4 : 0;
+  const hx = lean;
+  const hy = y + (running ? 2 : 0);
+
+  // Rabo peludo com a ponta clara
+  const wag = running ? [0, 2, 0, -2][step] : frame;
+  p.ell(1, 21 + y + wag, 15, 32 + y + wag, "r").ell(0, 19 + y + wag, 7, 27 + y + wag, "c");
+  p.shade(1, 27 + y + wag, 15, 32 + y + wag, "i", 0.5, ["r"]);
+
+  // Pernas: a de trás só no metal, a da frente ainda com pelo
+  const [back, front] = running ? [[-7, 6], [-2, 1], [5, -6], [0, -2]][step] : [0, 0];
+  p.line(17, 37 + y, 16 + back, 44, "s", 2).line(16 + back, 44, 19 + back, 46, "s", 2);
+  p.rect(15 + back, 46, 21 + back, 47, "h");
+  p.line(25, 37 + y, 25 + front, 43, "r", 4);
+  p.ell(23 + front, 43, 32 + front, 48, "i");
+
+  // Corpo, barriga e rasgos com o metal por baixo
+  p.ell(12, 20 + y, 30, 40 + y, "r");
+  p.ell(19, 24 + y, 30, 38 + y, "S");
+  p.shade(12, 31 + y, 30, 40 + y, "i", 0.5, ["r"]);
+  p.shade(19, 32 + y, 30, 38 + y, "T", 0.5, ["S"]);
+  p.rect(14, 26 + y, 17, 30 + y, "u").rect(14, 27 + y, 17, 27 + y, "s").rect(14, 29 + y, 17, 29 + y, "s");
+  // Calça rasgada e cinto
+  p.rect(13, 35 + y, 29, 39 + y, "d", 1);
+  [13, 17, 21, 25].forEach((x) => p.poly([[x, 39 + y], [x + 4, 39 + y], [x + 2, 43 + y]], "d"));
+  p.rect(13, 34 + y, 29, 35 + y, "K").rect(22, 34 + y, 24, 35 + y, "y");
+
+  // Braço de trás solto
+  p.line(14, 24 + y, 9, 31 + y, "i", 3).ell(6, 30 + y, 11, 35 + y, "i");
+
+  // Cabeça: orelhas pontudas, topete, focinho comprido
+  p.poly([[14 + hx, 12 + hy], [13 + hx, 1 + hy], [21 + hx, 7 + hy]], "r").poly([[15 + hx, 10 + hy], [15 + hx, 4 + hy], [19 + hx, 8 + hy]], "m");
+  p.poly([[25 + hx, 8 + hy], [31 + hx, 1 + hy], [32 + hx, 12 + hy]], "r").poly([[27 + hx, 8 + hy], [30 + hx, 4 + hy], [31 + hx, 10 + hy]], "m");
+  p.ell(12 + hx, 6 + hy, 33 + hx, 24 + hy, "r");
+  p.shade(12 + hx, 17 + hy, 33 + hx, 24 + hy, "i", 0.45, ["r"]);
+  p.shade(15 + hx, 7 + hy, 23 + hx, 11 + hy, "t", 0.5, ["r"]);
+  p.poly([[20 + hx, 5 + hy], [22 + hx, 1 + hy], [23 + hx, 5 + hy], [26 + hx, 2 + hy], [26 + hx, 7 + hy]], "t");
+  // Boca aberta com os dentes
+  const jaw = running ? 1 + (step % 2) : 0;
+  p.poly([[25 + hx, 18 + hy], [40 + hx, 19 + hy], [38 + hx, 23 + hy + jaw], [27 + hx, 24 + hy + jaw]], "S");
+  p.poly([[26 + hx, 18 + hy], [40 + hx, 18 + hy], [38 + hx, 21 + hy + jaw], [28 + hx, 21 + hy + jaw]], "m");
+  p.poly([[23 + hx, 12 + hy], [34 + hx, 12 + hy], [43 + hx, 16 + hy], [42 + hx, 19 + hy], [25 + hx, 19 + hy]], "S");
+  p.rect(41 + hx, 14 + hy, 44 + hx, 16 + hy, "k");
+  [28, 31, 34, 37].forEach((x) => p.rect(x + hx, 19 + hy, x + 1 + hx, 20 + hy, "w"));
+  // Olho aceso e tapa-olho
+  p.rect(17 + hx, 11 + hy, 22 + hx, 15 + hy, "k", 1).rect(19 + hx, 12 + hy, 21 + hx, 14 + hy, "y").px(21 + hx, 13 + hy, "k");
+  p.line(12 + hx, 14 + hy, 25 + hx, 8 + hy, "k").rect(25 + hx, 9 + hy, 31 + hx, 15 + hy, "k", 1).px(27 + hx, 11 + hy, "h");
+  p.line(31 + hx, 9 + hy, 33 + hx, 7 + hy, "k");
+
+  // Braço do gancho, esticado para a frente
+  const reach = running ? [0, 1, 2, 1][step] : 0;
+  const [ax, ay] = running ? [38 + reach, 26 + y] : [34, 31 + y];
+  p.line(26, 25 + y, ax - 3, ay - 1, "r", 4);
+  p.rect(ax - 1, ay - 2, ax + 3, ay + 4, "k").rect(ax, ay - 1, ax + 2, ay + 3, "a");
+  const hook = new Pix(56, 50);
+  hook.rect(ax + 4, ay, ax + 7, ay + 1, "l");
+  hook.line(ax + 7, ay, ax + 10, ay + 2, "l", 2).line(ax + 11, ay + 3, ax + 11, ay + 6, "l", 2);
+  hook.line(ax + 10, ay + 7, ax + 7, ay + 8, "s", 2).rect(ax + 5, ay + 5, ax + 6, ay + 7, "w");
+  p.stamp(hook.outlined("k"), 0, 0);
+
+  return p.outlined("k");
+}
+load("gancho", range(GANCHO.idle + GANCHO.walk).map(gancho));
 
 // ==================== CLOSES (menu e jumpscares) ====================
 // A cabeça é a mesma nos dois; (ox, oy) é onde ela começa
@@ -565,6 +540,80 @@ function scaryTaylor() {
   return p.outlined("k");
 }
 load("taylor-scare", scaryTaylor());
+
+function scaryGancho() {
+  const p = new Pix(130, 130);
+  // Orelhas rasgadas e topete
+  p.poly([[16, 52], [8, 2], [50, 26]], "r").poly([[21, 44], [17, 14], [41, 29]], "m");
+  p.poly([[80, 26], [122, 2], [114, 52]], "r").poly([[89, 29], [113, 14], [109, 44]], "m");
+  p.poly([[48, 26], [54, 6], [62, 20], [70, 3], [74, 20], [84, 10], [82, 30]], "t");
+  // Cabeça
+  p.ell(12, 20, 117, 112, "r");
+  p.shade(12, 20, 117, 112, "i", (x, y) => ((x - 65) ** 2 + (y - 54) ** 2) / 4000 - 0.2, ["r"]);
+  // Pelo rasgado, metal por baixo
+  p.poly([[18, 60], [32, 54], [38, 70], [30, 86], [20, 78]], "h");
+  p.line(22, 62, 34, 66, "l", 2).line(22, 72, 34, 76, "l", 2).line(28, 56, 28, 84, "s", 1);
+  // Olho aceso
+  p.ell(28, 38, 58, 64, "m").ell(31, 41, 55, 62, "k").ell(37, 46, 49, 58, "y").ell(41, 49, 46, 55, "k").rect(39, 48, 40, 49, "w");
+  p.line(26, 34, 58, 42, "K", 4);
+  // Tapa-olho
+  p.line(10, 58, 74, 30, "k", 3).line(98, 34, 118, 48, "k", 3);
+  p.poly([[70, 34], [104, 34], [104, 54], [92, 68], [80, 68], [70, 54]], "k").rect(75, 38, 88, 39, "h").rect(74, 40, 75, 48, "p");
+  // Focinho e boca escancarada
+  p.ell(34, 62, 97, 104, "S");
+  p.shade(34, 62, 97, 104, "T", (x, y) => (y - 72) / 44, ["S"]);
+  p.ell(54, 58, 77, 72, "k").rect(59, 61, 64, 62, "s");
+  p.ell(26, 80, 105, 134, "k").ell(36, 96, 95, 134, "m").ell(48, 114, 83, 134, "i");
+  for (let i = 0; i < 8; i++) {
+    const x = 31 + i * 9;
+    const top = 88 - Math.round(Math.sin(((i + 0.5) / 8) * Math.PI) * 6);
+    p.poly([[x, top], [x + 8, top], [x + 4, top + 15]], "c");
+    if (i > 0 && i < 7) p.poly([[x, 129], [x + 8, 129], [x + 4, 114]], "c");
+  }
+  // O gancho, na frente do rosto
+  const hook = new Pix(130, 130);
+  hook.rect(104, 104, 129, 129, "a", 2).rect(104, 104, 129, 108, "y", 2);
+  hook.line(114, 104, 114, 82, "l", 7).line(114, 82, 106, 70, "l", 7).line(106, 70, 92, 70, "l", 7);
+  hook.line(92, 70, 86, 80, "s", 6).poly([[85, 80], [93, 80], [87, 96]], "s");
+  hook.line(116, 100, 116, 84, "w", 1).line(104, 72, 95, 72, "w", 1);
+  p.stamp(hook.outlined("k").outlined("k"), 0, 0);
+  return p.outlined("k");
+}
+load("gancho-scare", scaryGancho());
+
+function scaryCaixinha() {
+  const p = new Pix(130, 130);
+  // Mola do pescoço
+  for (let y = 104; y < 130; y += 6) p.line(48, y, 82, y + 3, "l", 3).line(48, y + 3, 82, y + 5, "h", 1);
+  // Chapéu de bobo, com um guizo em cada ponta
+  p.poly([[66, 42], [44, 4], [4, 22], [16, 50], [30, 40]], "t").poly([[64, 42], [86, 4], [126, 22], [114, 50], [100, 40]], "C");
+  p.shade(4, 4, 65, 50, "r", (x, y) => (y - 6) / 60, ["t"]).shade(65, 4, 126, 50, "Y", (x, y) => (y - 6) / 60, ["C"]);
+  [[4, 42], [112, 42], [36, 0], [80, 0]].forEach(([x, y]) => p.ell(x, y, x + 13, y + 13, "y").ell(x + 2, y + 2, x + 6, y + 6, "c").rect(x + 6, y + 8, x + 7, y + 12, "K"));
+  // Rosto
+  p.ell(20, 28, 109, 118, "P");
+  p.shade(20, 28, 109, 118, "S", (x, y) => ((x - 65) ** 2 + (y - 64) ** 2) / 3400 - 0.25, ["P"]);
+  p.poly([[24, 40], [65, 30], [65, 44], [28, 50]], "t").poly([[106, 40], [65, 30], [65, 44], [102, 50]], "C");
+  // Rachaduras na pintura
+  p.line(84, 46, 92, 58, "b").line(92, 58, 88, 66, "b").line(92, 58, 99, 62, "b");
+  // Olhos fundos, um maior que o outro
+  p.ell(28, 48, 60, 80, "k").ell(39, 59, 50, 70, "t").ell(42, 62, 47, 67, "y");
+  p.ell(72, 52, 98, 76, "k").ell(81, 60, 90, 69, "t").ell(84, 63, 87, 66, "y");
+  p.line(26, 44, 56, 50, "b", 4).line(76, 50, 102, 46, "b", 4);
+  // Sorriso de orelha a orelha
+  p.ell(26, 80, 104, 122, "k");
+  p.ell(36, 98, 94, 124, "m");
+  for (let i = 0; i < 9; i++) {
+    const x = 29 + i * 8;
+    const curve = Math.round(Math.sin(((i + 0.5) / 9) * Math.PI) * 6);
+    p.rect(x, 86 + curve, x + 6, 95 + curve, "c", 1);
+    if (i > 0 && i < 8) p.rect(x, 108 + Math.round(curve / 2), x + 6, 116 + Math.round(curve / 2), "c", 1);
+  }
+  // Bochechas e nariz
+  p.ell(20, 76, 33, 88, "R").ell(97, 74, 109, 86, "R");
+  p.ell(56, 68, 73, 83, "k").ell(57, 69, 72, 82, "t").shade(57, 76, 72, 82, "r", 0.5, ["t"]).rect(60, 71, 63, 73, "P");
+  return p.outlined("k");
+}
+load("caixinha-scare", scaryCaixinha());
 
 // ==================== ESTAÇÕES ====================
 const ST = 42;
@@ -768,19 +817,23 @@ load("shade", [0.25, 0.5, 0.75, 1].map((amount) =>
 ));
 
 // Borda pontilhada do facho de luz no apagão: escuro por fora, aberto no meio
+// (beam-big é o da lanterna da loja)
 export const BEAM = 120;
-load("beam", range(2).map((f) => {
-  const p = new Pix(BEAM, BEAM);
-  const r = BEAM / 2;
-  for (let y = 0; y < BEAM; y++) {
-    for (let x = 0; x < BEAM; x++) {
+export const BEAM_BIG = 176;
+const beam = (size) => range(2).map((f) => {
+  const p = new Pix(size, size);
+  const r = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
       const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) + f;
       const amount = (d - (r - 18)) / 16;
       if (amount > 0 && dithered(x, y, amount)) p.px(x, y, "k");
     }
   }
   return p;
-}));
+});
+load("beam", beam(BEAM));
+load("beam-big", beam(BEAM_BIG));
 
 const noiseAt = (x, y) => {
   const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
