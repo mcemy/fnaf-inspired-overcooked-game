@@ -423,7 +423,12 @@ export function updateAnimatronic(a, dt, world) {
     world.players().forEach((p) => {
       // Quem encosta na onda já foi empurrado para a borda: a folga conta esse toque
       const wave = a.state === "play" && insideWave(a, p.pos, 5) > 0;
-      if (p.shockCooldown <= 0 && (wave || touching(a, p, 28, 28))) world.hit(a, p);
+      if (p.shockCooldown > 0 || !(wave || touching(a, p, 28, 28))) return;
+      // Um dos bichos defendeu: ele para de tocar e foge para o outro lado
+      if (world.hit(a, p)) {
+        a.state = "leave";
+        a.dir = a.x < p.pos.x ? -1 : 1;
+      }
     });
   }
 }

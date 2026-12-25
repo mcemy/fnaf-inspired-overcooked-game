@@ -62,7 +62,7 @@ In levels 5, 8 and 10 the **power goes out** every now and then, and all you see
 <img src="docs/screenshots/jumpscare.png" alt="Game over jumpscare" width="49%">
 </div>
 
-Not everyone is out to get you. Once in a while, a friend follows someone around the kitchen and blocks a hit for them. Each one has a 10% chance of showing up in a level, and they never come together. After helping, they need 7 seconds to recharge: while there's no bar above them, no hit gets through.
+Not everyone is out to get you. Once in a while, a friend follows someone around the kitchen and blocks a hit for them. Each one has a 10% chance of showing up in a level, and they never come together. After helping, they need 7 seconds to recharge: while there's no bar above them, no hit gets through. Block Riff and he stops playing and runs away.
 
 <table align="center">
   <tr>
