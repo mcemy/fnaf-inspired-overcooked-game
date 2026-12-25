@@ -55,15 +55,15 @@ import { sceneSprite, drawThemeAir } from "../themes.js";
 import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare } from "../secrets.js";
 import {
-  CAT_CHANCE,
-  applyCatSnap,
-  catSnap,
-  createCat,
+  applyPetSnap,
+  createPet,
   defend,
-  drawCat,
-  smoothCat,
-  updateCat,
-} from "../cat.js";
+  drawPet,
+  petSnap,
+  pickPet,
+  smoothPet,
+  updatePet,
+} from "../pets.js";
 import { tutorialStep } from "../tutorial.js";
 import {
   addLightFlicker,
@@ -108,6 +108,31 @@ const TICK_TIME = 10;
 
 // Com quantos pontos por jogador a Taylor chega a uns 2/3 da braveza máxima
 const RAGE_POINTS = 7000;
+
+// O que cada bicho (src/pets.js) diz ao chegar, no solo e na sala, e ao defender
+const PET_LINES = {
+  cat: {
+    solo: "MIAU! Khalid veio te defender!",
+    room: "MIAU! Khalid veio com {name}!",
+    block: "MIAU! KHALID DEFENDEU!",
+    arrive: "meow",
+    strike: "meow",
+  },
+  dog: {
+    solo: "AU AU! Toddy veio te defender!",
+    room: "AU AU! Toddy veio com {name}!",
+    block: "AU AU! TODDY DEFENDEU!",
+    arrive: "woof",
+    strike: "woof",
+  },
+  rooster: {
+    solo: "COCORICÓ! Pablin veio te defender!",
+    room: "COCORICÓ! Pablin veio com {name}!",
+    block: "PABLIN DEU UMA BICADA!",
+    arrive: "crow",
+    strike: "peck",
+  },
+};
 
 // O que acontece com quem esbarra em cada animatrônico. stun: segundos parado;
 // safe: segundos sem levar outra; scare: a cara dele pula na tela; free: não tira pontos
@@ -601,16 +626,17 @@ function gameScene({
     p.destroy();
   }
 
-  // ==================== KHALID ====================
-  // Às vezes o gato vem junto e defende uma pessoa da cozinha
-  let cat = null;
-  if (authority && settings.tutorialDone && k.chance(CAT_CHANCE)) {
+  // ==================== KHALID, TODDY E PABLIN ====================
+  // Às vezes um deles vem junto e defende uma pessoa da cozinha
+  let pet = null;
+  const petKind = authority && settings.tutorialDone ? pickPet() : null;
+  if (petKind) {
     const owner = k.choose([...players.values()]);
-    cat = createCat(owner);
+    pet = createPet(petKind, owner);
     k.wait(introLeft + 1.2, () => {
-      fx("sfx", { name: "meow" });
+      fx("sfx", { name: PET_LINES[petKind].arrive });
       fx("text", {
-        text: online ? "MIAU! Khalid veio com {name}!" : "MIAU! Khalid veio te defender!",
+        text: PET_LINES[petKind][online ? "room" : "solo"],
         vars: { name: owner.nick },
         x: KITCHEN_RIGHT / 2,
         y: 306,
@@ -624,20 +650,34 @@ function gameScene({
     k.z(10),
     {
       update() {
-        if (cat) this.z = 10 + cat.y / 20;
+        if (pet) this.z = 10 + pet.y / 20;
       },
       draw() {
-        if (cat) drawCat(cat);
+        if (pet) drawPet(pet);
       },
     },
   ]);
 
-  function moveCat(dt) {
-    if (!cat) return;
+  function movePet(dt) {
+    if (!pet) return;
     // O dono saiu da sala: ele adota outra pessoa
-    const owner = players.get(cat.owner) ?? me;
-    cat.owner = owner.pid;
-    updateCat(cat, owner, dt);
+    const owner = players.get(pet.owner) ?? me;
+    pet.owner = owner.pid;
+    if (updatePet(pet, owner, dt, animatronics)) announceLove(pet.crush);
+  }
+
+  // As falas dos bichos são compridas: perto da parede, elas ficam dentro da cozinha
+  const petTextX = (x) => Math.round(k.clamp(x, 150, KITCHEN_RIGHT - 150));
+
+  function announceLove(taylor) {
+    fx("sfx", { name: "love" });
+    fx("text", {
+      x: petTextX(taylor.x),
+      y: Math.round(taylor.y - 86),
+      text: "{heart} A TAYLOR SE APAIXONOU!",
+      color: "PINK",
+      duration: 2,
+    });
   }
 
   const secrets = addKitchenSecrets({
@@ -1118,16 +1158,26 @@ function gameScene({
     });
   }
 
-  // Animatrônico esbarrou em alguém (decidido por quem roda a partida)
+  // Animatrônico esbarrou em alguém (decidido por quem roda a partida). Devolve true se um
+  // dos bichos defendeu
   function hitPlayer(a, p) {
     const at = { x: Math.round(p.pos.x), y: Math.round(p.pos.y - 48) };
 
-    if (cat && defend(cat, a, p)) {
-      p.hitCooldown = 1.5;
-      p.shockCooldown = 1.5;
-      fx("sfx", { name: "meow" });
-      fx("text", { ...at, text: "MIAU! KHALID DEFENDEU!", color: "ORANGE", duration: 1.3 });
-      return;
+    const defense = pet && defend(pet, a, p);
+    if (defense) {
+      if (defense === "love") {
+        announceLove(a);
+        return true;
+      }
+      fx("sfx", { name: PET_LINES[pet.kind].strike });
+      fx("text", {
+        x: petTextX(at.x),
+        y: at.y,
+        text: PET_LINES[pet.kind].block,
+        color: "ORANGE",
+        duration: 1.3,
+      });
+      return true;
     }
 
     // O Riff só dá um choque: tira pontos, mas não segura ninguém
@@ -1589,7 +1639,7 @@ function gameScene({
       r: completedRecipes,
       tm: Math.round(gameTime * 100) / 100,
       lt: lights,
-      g: cat && catSnap(cat),
+      g: pet && petSnap(pet),
     };
   }
 
@@ -1628,7 +1678,7 @@ function gameScene({
     completedRecipes = s.r;
     gameTime = s.tm;
     lights = s.lt ?? "on";
-    if (s.g) cat = applyCatSnap(cat, s.g);
+    if (s.g) pet = applyPetSnap(pet, s.g);
   }
 
   const clampX = (x) => k.clamp(x, 30, KITCHEN_RIGHT - 20);
@@ -1698,7 +1748,7 @@ function gameScene({
   // ==================== UPDATE ====================
   function simulate(dt) {
     const learning = tutorial && firstLesson;
-    moveCat(dt);
+    movePet(dt);
     if (!learning) {
       director?.update(dt);
       updateLights(dt);
@@ -1799,7 +1849,7 @@ function gameScene({
   function predict(dt) {
     if (hostAway) return;
     animatronics.forEach((a) => smoothAnimatronic(a, dt));
-    if (cat) smoothCat(cat, dt);
+    if (pet) smoothPet(pet, dt);
     stationObjects.forEach(({ oven }) => {
       if (!oven?.item || oven.item.burnt) return;
       oven.elapsed = Math.min(oven.elapsed + dt, oven.cookTime + oven.burnTime);

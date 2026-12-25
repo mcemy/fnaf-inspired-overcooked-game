@@ -17,7 +17,7 @@ import { currentSkin, isSkin } from "./shop.js";
 // misturar com outros apps que usam o mesmo servidor.
 const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
 // Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
-const PROTOCOL = 4;
+const PROTOCOL = 5;
 
 // Sem I e O para não confundir com 1 e 0
 export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";

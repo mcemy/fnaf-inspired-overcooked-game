@@ -161,7 +161,7 @@ function updateTaylor(a, dt, world) {
   a.timer -= dt;
   const rage = world.rage();
 
-  if (a.state === "rest") {
+  if (a.state === "rest" || a.state === "love") {
     if (a.timer <= 0) a.state = "walk";
     return;
   }
@@ -206,12 +206,23 @@ function updateTaylor(a, dt, world) {
   }
 
   world.players().forEach((p) => {
-    if (p.hitCooldown > 0 || !touching(a, p, 26, 24)) return;
-    world.hit(a, p);
+    if (a.state === "love" || p.hitCooldown > 0 || !touching(a, p, 26, 24)) return;
+    const blocked = world.hit(a, p);
+    // Foi para cima do dono do Pablin e se apaixonou no caminho
+    if (a.state === "love") return;
     a.state = "rest";
-    a.timer = 0.7;
+    // Levou o troco do Khalid ou do Toddy: fica tonta um tempo
+    a.timer = blocked ? 2 : 0.7;
     a.path = [];
   });
+}
+
+// A Taylor viu o Pablin (src/pets.js): fica parada, suspirando, sem bicar ninguém
+export function fallInLove(a, seconds, facing) {
+  a.state = "love";
+  a.timer = seconds;
+  a.facing = facing;
+  a.path = [];
 }
 
 function updateGancho(a, dt, world) {
@@ -282,6 +293,7 @@ function updateGancho(a, dt, world) {
 }
 
 // world: { stations, animatronics, players(), hit(animatronic, player), lights(), rage() }
+// hit devolve true se o golpe foi defendido (src/pets.js)
 // rage vai de 0 a 1 e sobe com os pontos do time
 export function updateAnimatronic(a, dt, world) {
   a.moving = false;
@@ -579,6 +591,9 @@ function drawTaylor(a) {
     drawText({ text: ICON.anger, pos: k.vec2(0, -66 - frameAt(8, 2) * 4), scale: 2, outline: true });
   } else if (a.state === "rest") {
     drawText({ text: ICON.stun, pos: k.vec2(frameAt(6, 2) ? -16 : 16, -60), outline: true });
+  } else if (a.state === "love") {
+    drawText({ text: ICON.heart, pos: k.vec2(0, -66 - frameAt(4, 2) * 4), scale: 2, outline: true });
+    drawText({ text: ICON.heart, pos: k.vec2(frameAt(3, 2) ? -28 : 28, -46), outline: true });
   }
 }
 

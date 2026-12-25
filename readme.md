@@ -8,7 +8,7 @@ A co-op cooking game for 1 to 8 players that runs in the browser, on computers a
 
 [How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Online co-op](#online) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
 
-<img src="docs/art/gameplay.gif" alt="A shift in level 4: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
+<img src="docs/art/gameplay.gif" alt="A shift in level 5: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
 
 </div>
 
@@ -53,18 +53,34 @@ Orders show up on the right. Build each pizza at the stations, starting with the
 
 Bumping into Taylor, Turbo or Gancho also **costs points**: −30 the first time, and if it happens again within 10 seconds it costs −60, then −90.
 
-From level 4 on, the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. That's when Gancho hunts. The music stops too, and something starts playing the *Toreador March*.
+You meet them **one at a time**: each of the first five levels brings in someone new. After that they take turns, and only the final night has everyone at once.
+
+In levels 5, 8 and 10 the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. That's when Gancho hunts. The music stops too, and something starts playing the *Toreador March*.
 
 <div align="center">
 <img src="docs/screenshots/blackout.png" alt="The kitchen during a blackout: a circle of light around Freddy and glowing eyes in the dark" width="49%">
 <img src="docs/screenshots/jumpscare.png" alt="Game over jumpscare" width="49%">
 </div>
 
-Not everyone is out to get you. Once in a while (a 10% chance per level), **Khalid** the orange cat follows someone around the kitchen. He looks like any other cat, until an animatronic goes for his friend: then he stands up, draws a scimitar and blocks the hit. After that he needs 7 seconds to sharpen the blade.
+Not everyone is out to get you. Once in a while, a friend follows someone around the kitchen and blocks a hit for them. Each one has a 10% chance of showing up in a level, and they never come together. After helping, they need 7 seconds to recharge: while there's no bar above them, no hit gets through.
 
-<div align="center">
-<img src="docs/screenshots/cat.png" alt="Khalid, an orange cat, standing up with a scimitar to protect Freddy from Taylor" width="70%">
-</div>
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/khalid.png" alt="Khalid, an orange cat, standing up with a scimitar to protect Freddy from Taylor"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/toddy.png" alt="Toddy, a brown miniature pinscher, barking at Taylor to protect Freddy"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/pablin.png" alt="Pablin the rooster next to Taylor, with hearts over their heads"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Khalid</b></td>
+    <td align="center"><b>Toddy</b></td>
+    <td align="center"><b>Pablin</b></td>
+  </tr>
+  <tr>
+    <td align="center">Looks like any other cat, until someone goes for his friend. Then he stands up and draws a scimitar.</td>
+    <td align="center">A brown miniature pinscher with huge ears. He needs no weapon: he gets down on his front paws and <b>barks</b>.</td>
+    <td align="center">A bantam rooster who pecks anyone in the way. But when Taylor comes close, he walks up to her and she <b>falls in love</b>, standing still for 5 seconds.</td>
+  </tr>
+</table>
 
 <h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
 
@@ -79,16 +95,16 @@ There are **10 levels**, and each one lasts until the clock hits zero. The stars
     <th><img src="docs/art/icon-star.png" alt="3 stars" width="20"><img src="docs/art/icon-star.png" alt="" width="20"><img src="docs/art/icon-star.png" alt="" width="20"></th>
     <th>What's new</th>
   </tr>
-  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">10</td><td align="center">13</td><td align="center">16</td><td>Taylor</td></tr>
-  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Corn, Caixinha, Riff</td></tr>
-  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo</td></tr>
-  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>Pepper, blackouts, Gancho</td></tr>
-  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Two Caixinhas, two Turbos</td></tr>
-  <tr><td align="center"><b>6</b></td><td align="center">4:00</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>Rush hour: orders come in faster</td></tr>
-  <tr><td align="center"><b>7</b></td><td align="center">4:00</td><td align="center">14</td><td align="center">17</td><td align="center">20</td><td>Turbo oven: pizzas bake and burn faster</td></tr>
-  <tr><td align="center"><b>8</b></td><td align="center">4:00</td><td align="center">13</td><td align="center">16</td><td align="center">19</td><td>The stations swap places</td></tr>
-  <tr><td align="center"><b>9</b></td><td align="center">4:30</td><td align="center">12</td><td align="center">15</td><td align="center">18</td><td>Two Taylors</td></tr>
-  <tr><td align="center"><b>10</b></td><td align="center">5:00</td><td align="center">10</td><td align="center">13</td><td align="center">16</td><td>Final night: everyone at once</td></tr>
+  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">7</td><td align="center">13</td><td align="center">16</td><td>Taylor</td></tr>
+  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">8</td><td align="center">15</td><td align="center">18</td><td>Corn, Caixinha</td></tr>
+  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">9</td><td align="center">17</td><td align="center">20</td><td>Riff</td></tr>
+  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>Pepper, Turbo</td></tr>
+  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Blackouts, Gancho</td></tr>
+  <tr><td align="center"><b>6</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>Rush hour: orders come in faster</td></tr>
+  <tr><td align="center"><b>7</b></td><td align="center">4:00</td><td align="center">11</td><td align="center">17</td><td align="center">20</td><td>Turbo oven: pizzas bake and burn faster</td></tr>
+  <tr><td align="center"><b>8</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>The stations swap places</td></tr>
+  <tr><td align="center"><b>9</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Two Taylors</td></tr>
+  <tr><td align="center"><b>10</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Final night: everyone at once</td></tr>
 </table>
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.

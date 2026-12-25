@@ -24,6 +24,7 @@ import {
   STAR_THRESHOLDS,
 } from "../config.js";
 import { playSfx, playScreech, playMusic } from "../audio.js";
+import { isMobile } from "../device.js";
 import { burstStatic } from "../crt.js";
 import { box } from "../draw.js";
 import {
@@ -373,6 +374,14 @@ export function registerResultScenes() {
       });
     } else {
       addButton(t("{cart} LOJA"), k.vec2(CX - 148, buttonY), shop, { width: 160, tone: "dim" });
+    }
+    // No celular não tem ESC: sem este botão, a contagem leva a pessoa para o próximo nível
+    if (isMobile) {
+      addButton(role === "host" ? t("SALA") : "MENU", k.vec2(CX, buttonY + 50), leave, {
+        width: 200,
+        height: 42,
+        tone: "dim",
+      });
     }
     k.loop(1, () => {
       countdown--;

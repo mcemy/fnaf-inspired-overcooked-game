@@ -44,7 +44,7 @@ export const PURPLE = C.purple;
 export const GRAY = C.steel;
 
 // Mensagens da rede levam cores pelo nome
-const COLORS = { WHITE, BLACK, INK, ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE, GRAY };
+const COLORS = { WHITE, BLACK, INK, ORANGE, GREEN, RED, YELLOW, BLUE, PURPLE, GRAY, PINK: C.pink };
 
 export function toColor(color) {
   if (typeof color === "string") return COLORS[color] ?? WHITE;

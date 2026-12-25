@@ -6,7 +6,7 @@ export const GAME_HEIGHT = 500;
 export const HUD_HEIGHT = 44;
 export const KITCHEN_RIGHT = 785;
 // Receitas entregues para 1, 2 e 3 estrelas no nível 1 (jogando sozinho)
-export const STAR_THRESHOLDS = [10, 13, 16];
+export const STAR_THRESHOLDS = [7, 13, 16];
 export const OVEN_COOK_TIME = 5;
 export const OVEN_BURN_TIME = 8;
 export const INTERACT_RANGE = 100;
@@ -29,8 +29,10 @@ export const NAME_LENGTH = 4;
 export const NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 // Tempo dos pedidos = tempo da receita * orderTimeFactor.
-// A cada nível: turno mais longo, metas maiores, pizzas novas e mais animatrônicos.
-// stars: receitas entregues para 1, 2 e 3 estrelas (jogando sozinho).
+// Do 1 ao 5, cada nível apresenta um animatrônico. Do 6 ao 9 eles se revezam, no máximo
+// três por vez, e só no 10 vem todo mundo junto.
+// stars: receitas entregues para 1, 2 e 3 estrelas (jogando sozinho). A primeira é fácil
+// de propósito: é ela que abre o próximo nível.
 // blackout: as luzes apagam de tempos em tempos (segundos), e o Gancho sai para caçar.
 // Do 6 em diante cada nível também tem um tema: cookTime e burnTime mudam o forno,
 // shift troca as estações de lugar e rage deixa a Taylor mais brava.
@@ -41,7 +43,7 @@ export const LEVELS = [
     orderTimeFactor: 1,
     maxOrders: 3,
     spawnInterval: 10,
-    stars: [10, 13, 16],
+    stars: [7, 13, 16],
     animatronics: [{ type: "taylor", speed: 70 }],
     host: "taylor",
   },
@@ -50,71 +52,67 @@ export const LEVELS = [
     orderTimeFactor: 0.9,
     maxOrders: 3,
     spawnInterval: 9,
-    stars: [12, 15, 18],
-    animatronics: [{ type: "taylor", speed: 85 }, { type: "caixinha" }, { type: "riff" }],
-    host: "riff",
+    stars: [8, 15, 18],
+    intro: ["{box} CAIXINHA: tranca as estações e dá susto!"],
+    animatronics: [
+      { type: "taylor", speed: 80 },
+      { type: "caixinha" },
+    ],
+    host: "caixinha",
   },
   {
     maxTime: 240,
     orderTimeFactor: 0.8,
     maxOrders: 4,
     spawnInterval: 8,
-    stars: [14, 17, 20],
+    stars: [9, 17, 20],
+    intro: ["{note} RIFF: o som da guitarra não deixa passar!"],
     animatronics: [
-      { type: "taylor", speed: 100 },
+      { type: "taylor", speed: 90 },
       { type: "caixinha" },
-      { type: "turbo" },
+      { type: "riff" },
     ],
-    host: "turbo",
+    host: "riff",
   },
   {
     maxTime: 270,
     orderTimeFactor: 0.75,
     maxOrders: 4,
     spawnInterval: 7,
-    stars: [13, 16, 19],
-    intro: ["{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!"],
-    blackout: { first: 12, every: [18, 26], duration: 5 },
+    stars: [10, 16, 19],
+    intro: ["{warn} TURBO: saia da frente quando a faixa piscar!"],
     animatronics: [
-      { type: "taylor", speed: 110 },
-      { type: "caixinha" },
-      { type: "turbo" },
+      { type: "taylor", speed: 100 },
       { type: "riff" },
-      { type: "gancho" },
+      { type: "turbo" },
     ],
-    host: "gancho",
+    host: "turbo",
   },
   {
     maxTime: 300,
     orderTimeFactor: 0.7,
     maxOrders: 5,
     spawnInterval: 6,
-    stars: [12, 15, 18],
-    intro: ["{warn} CAIXINHA E TURBO EM DOBRO!"],
-    blackout: { first: 10, every: [14, 20], duration: 6 },
+    stars: [9, 15, 18],
+    intro: ["{bolt} AS LUZES VÃO APAGAR: CUIDADO COM O GANCHO!"],
+    blackout: { first: 12, every: [18, 26], duration: 5 },
     animatronics: [
-      { type: "taylor", speed: 120 },
+      { type: "taylor", speed: 100 },
       { type: "caixinha" },
-      { type: "caixinha", x: 90, delay: 3 },
-      { type: "turbo" },
-      { type: "turbo", delay: 4 },
       { type: "gancho" },
     ],
-    host: "caixinha",
+    host: "gancho",
   },
   {
     maxTime: 240,
     orderTimeFactor: 0.75,
     maxOrders: 5,
     spawnInterval: 5,
-    stars: [13, 16, 19],
+    stars: [10, 16, 19],
     intro: ["{players} HORA DO RUSH: mais pedidos!"],
-    blackout: { first: 14, every: [22, 30], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 110 },
-      { type: "caixinha" },
       { type: "riff" },
-      { type: "gancho" },
     ],
     host: "riff",
   },
@@ -123,16 +121,14 @@ export const LEVELS = [
     orderTimeFactor: 0.75,
     maxOrders: 4,
     spawnInterval: 6,
-    stars: [14, 17, 20],
+    stars: [11, 17, 20],
     intro: ["{fire} FORNO TURBINADO: assa e queima mais rápido!"],
     cookTime: 3,
     burnTime: 4.5,
-    blackout: { first: 14, every: [20, 28], duration: 5 },
     animatronics: [
-      { type: "taylor", speed: 115 },
+      { type: "caixinha" },
       { type: "turbo" },
-      { type: "turbo", delay: 4 },
-      { type: "gancho" },
+      { type: "riff" },
     ],
     host: "turbo",
   },
@@ -141,14 +137,12 @@ export const LEVELS = [
     orderTimeFactor: 0.75,
     maxOrders: 4,
     spawnInterval: 6,
-    stars: [13, 16, 19],
+    stars: [10, 16, 19],
     intro: ["{warn} TROCARAM A COZINHA DE LUGAR!"],
     shift: 2,
     blackout: { first: 12, every: [16, 22], duration: 6 },
     animatronics: [
-      { type: "taylor", speed: 115 },
       { type: "turbo" },
-      { type: "riff" },
       { type: "gancho" },
     ],
     host: "gancho",
@@ -158,15 +152,13 @@ export const LEVELS = [
     orderTimeFactor: 0.7,
     maxOrders: 5,
     spawnInterval: 6,
-    stars: [12, 15, 18],
+    stars: [9, 15, 18],
     intro: ["{anger} A TAYLOR TROUXE A IRMÃ: SÃO DUAS!"],
     rage: 0.2,
-    blackout: { first: 12, every: [20, 28], duration: 5 },
     animatronics: [
       { type: "taylor", speed: 105 },
       { type: "taylor", speed: 125, x: 60, y: 395 },
       { type: "caixinha" },
-      { type: "gancho" },
     ],
     host: "taylor",
   },
@@ -175,7 +167,7 @@ export const LEVELS = [
     orderTimeFactor: 0.7,
     maxOrders: 5,
     spawnInterval: 6,
-    stars: [10, 13, 16],
+    stars: [8, 13, 16],
     intro: ["{moon} NOITE FINAL: TODO MUNDO ACORDOU!"],
     shift: 3,
     rage: 0.2,

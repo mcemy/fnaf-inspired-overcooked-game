@@ -174,6 +174,28 @@ const SFX = {
     tone(sfxBus, { at: at + 0.1, freq: 560, to: 980, length: 0.14, gain: 0.16, wave: "pulse" });
     tone(sfxBus, { at: at + 0.24, freq: 980, to: 430, length: 0.3, gain: 0.16, wave: "pulse" });
   },
+  // Toddy: três latidos agudos de cachorro pequeno
+  woof: (at) =>
+    [0, 0.34, 0.68].forEach((delay) => {
+      noise(sfxBus, { at: at + delay, length: 0.06, gain: 0.16, highpass: 900 });
+      tone(sfxBus, { at: at + delay, freq: 360, to: 620, length: 0.05, gain: 0.22, wave: "pulse" });
+      tone(sfxBus, { at: at + delay + 0.05, freq: 620, to: 240, length: 0.11, gain: 0.22, wave: "pulse" });
+    }),
+  // Pablin: canta quando chega, bica, e derrete o coração da Taylor
+  crow: (at) =>
+    [[520, 700, 0.12], [700, 760, 0.1], [760, 1080, 0.16], [1080, 520, 0.5]].reduce((start, [freq, to, length]) => {
+      tone(sfxBus, { at: start, freq, to, length, gain: 0.15, wave: "sawtooth" });
+      return start + length + 0.03;
+    }, at),
+  peck: (at) =>
+    [0, 0.11, 0.22].forEach((delay) => {
+      noise(sfxBus, { at: at + delay, length: 0.03, gain: 0.25, highpass: 1800 });
+      tone(sfxBus, { at: at + delay, freq: 900, to: 420, length: 0.06, gain: 0.16, wave: "square" });
+    }),
+  love: (at) =>
+    [659, 784, 988, 1319].forEach((freq, i) =>
+      tone(sfxBus, { at: at + i * 0.1, freq, length: i === 3 ? 0.45 : 0.12, gain: 0.14, wave: "triangle" }),
+    ),
   // Moedinhas caindo
   coins: (at) =>
     [2093, 2794, 2349, 3136].forEach((freq, i) =>
