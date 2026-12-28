@@ -4,7 +4,7 @@ import {
   NAME_CHARS,
   NAME_LENGTH,
 } from "../config.js";
-import { isMobile } from "../device.js";
+import { isMobile, isTV } from "../device.js";
 import { usingPad } from "../gamepad.js";
 import { playSfx, playMusic } from "../audio.js";
 import { ICON } from "../icons.js";
@@ -33,6 +33,10 @@ import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
+
+// "Mesma tela" é para jogar na sala, em volta da TV. O app de PC também tem: ligado na
+// TV por HDMI, ele não tem como saber que aquela tela é uma TV.
+const HAS_SAME_SCREEN = isTV || desktop !== null;
 
 // Link de convite: ?sala=ABCDE já abre a tela de entrar com o código
 let inviteCode = normalizeCode(
@@ -106,15 +110,23 @@ export function registerMenuScenes() {
       scale: 2,
       first: true,
     });
-    addButton(`${ICON.infinity} ${t("INFINITO")}`, k.vec2(TX - 108, 302), action("endless"), {
-      width: 208,
-      height: 48,
-      tone: "red",
-    });
-    addButton(t("{players} MESMA TELA"), k.vec2(TX + 108, 302), action("local"), {
-      width: 208,
-      height: 48,
-    });
+    if (HAS_SAME_SCREEN) {
+      addButton(`${ICON.infinity} ${t("INFINITO")}`, k.vec2(TX - 108, 302), action("endless"), {
+        width: 208,
+        height: 48,
+        tone: "red",
+      });
+      addButton(t("{players} MESMA TELA"), k.vec2(TX + 108, 302), action("local"), {
+        width: 208,
+        height: 48,
+      });
+    } else {
+      addButton(`${ICON.infinity} ${t("MODO INFINITO")}`, k.vec2(TX, 302), action("endless"), {
+        width: 424,
+        height: 48,
+        tone: "red",
+      });
+    }
     addButton(t("CRIAR SALA"), k.vec2(TX - 108, 362), action("create"), {
       width: 208,
       height: 48,

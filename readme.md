@@ -136,7 +136,7 @@ Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 
 <h2 id="same-screen" align="center"><img src="docs/art/title-same-screen.png" alt="Same screen" width="820"></h2>
 
-Pick **SAME SCREEN** to play with 2 to 4 people on one computer or TV. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard (or the touch controls on a phone).
+On a TV or in the computer app, pick **SAME SCREEN** to play with 2 to 4 people in front of the same screen. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard.
 
 The level ends with everyone's points, and each player gets their own row in the co-op ranking.
 
