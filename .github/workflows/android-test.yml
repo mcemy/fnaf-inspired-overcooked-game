@@ -1,0 +1,49 @@
+# Testa o APK publicado num celular e numa TV virtuais (apps/android/test.mjs).
+# Só roda pelo botão "Run workflow". As fotos da tela ficam na própria execução.
+name: Teste no Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: phone, target: google_apis, arch: x86_64, profile: pixel_6, size: 720x1280, density: 320 }
+          - { device: tv, target: android-tv, arch: x86, profile: tv_1080p, size: 1280x720, density: 213 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: curl -fsSL -o jogo.apk https://fnaf-pizza.vercel.app/apk
+      - name: Libera a aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          cores: 4
+          ram-size: 4096M
+          script: |
+            adb shell wm size ${{ matrix.size }}
+            adb shell wm density ${{ matrix.density }}
+            sleep 5
+            node apps/android/test.mjs ${{ matrix.device }} jogo.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fotos-${{ matrix.device }}
+          path: fotos-${{ matrix.device }}
