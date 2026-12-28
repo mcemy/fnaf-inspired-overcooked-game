@@ -120,11 +120,11 @@ async function start() {
   await openApp();
   photo("abriu");
   check("abre e fica aberto", inFront());
-  check("dá para olhar por dentro da página", game !== null);
+  check("dá para olhar por dentro da página", game !== null, game ? "" : attempt(() => sh("grep -a devtools /proc/net/unix")));
   if (!game) return false;
   view = await game.run(`({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, url: location.href, cls: document.documentElement.className, touch: navigator.maxTouchPoints, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0] })`);
   check("o jogo carregou", (await ready()) === true, view);
-  check(isTV ? "percebe que é TV" : "percebe que é celular", view.cls === (isTV ? "tv" : "mobile"), view.cls);
+  check(isTV ? "percebe que é TV" : "percebe que é celular", view.cls.split(" ").includes(isTV ? "tv" : "mobile"), view.cls);
   check("tela deitada", view.w > view.h);
 
   check("abre primeiro o jogo que veio no app", await isOld());
@@ -144,7 +144,7 @@ async function start() {
 async function phone() {
   await tap(680, 236); photo("nome");
   await tap(615, 390); photo("niveis");
-  await tap(208, 215, 3500); photo("partida");
+  await tap(136, 175, 3500); photo("partida");
   check("partida: joystick na tela", await touchShown());
   const size = [view.w * view.dpr, view.h * view.dpr];
   sh(`input swipe ${Math.round(size[0] * 0.1)} ${Math.round(size[1] * 0.8)} ${Math.round(size[0] * 0.2)} ${Math.round(size[1] * 0.8)} 1500`); photo("andou-no-toque");

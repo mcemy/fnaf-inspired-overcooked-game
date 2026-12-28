@@ -26,6 +26,8 @@ jobs:
       - run: |
           sed -i 's/<title>/<title>ANTIGA /' dist/index.html
           sed -i 's/"id": "[0-9a-f]*"/"id": "0000000000000000"/' dist/update.json
+          # Só neste APK: deixa o teste olhar por dentro do jogo
+          sed -i '1a "android": { "webContentsDebuggingEnabled": true },' apps/android/capacitor.config.json
       - run: npm ci && npm run sync
         working-directory: apps/android
       - run: bash gradlew assembleRelease
