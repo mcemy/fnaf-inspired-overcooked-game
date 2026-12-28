@@ -1,6 +1,6 @@
 # Monta os apps e publica no GitHub Releases quando chega uma tag de versão (v1.0.0).
-# Pelo botão "Run workflow" ele monta e troca só o APK de teste, o do link
-# fnaf-pizza.vercel.app/apk (vercel.json). Os outros arquivos ficam na própria execução.
+# Pelo botão "Run workflow" ele monta e troca os arquivos da versão de teste, que são os dos
+# links do readme e de fnaf-pizza.vercel.app/apk (vercel.json).
 name: Apps
 
 on:
@@ -77,9 +77,9 @@ jobs:
           path: apps/android/android/FNAF-Pizza-Kitchen-Android.apk
           if-no-files-found: error
 
-  test-apk:
+  test:
     if: github.event_name == 'workflow_dispatch'
-    needs: android
+    needs: [desktop, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,12 +89,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: android
-          path: apk
+          path: apps-prontos
+          merge-multiple: true
       - run: |
           gh release view teste > /dev/null 2>&1 || gh release create teste --prerelease --target "$GITHUB_SHA" \
-            --title "APK de teste" --notes "Versão de teste para Android e TV. Para trocar por outra, desinstale antes."
-          gh release upload teste apk/* --clobber
+            --title "Versão de teste" --notes "No Android e na TV, desinstale a versão de teste antes de pôr outra."
+          gh release upload teste apps-prontos/* --clobber
 
   release:
     if: github.ref_type == 'tag'
