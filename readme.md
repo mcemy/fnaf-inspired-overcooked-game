@@ -134,7 +134,7 @@ Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 <img src="docs/screenshots/theme-christmas.png" alt="The kitchen in the Christmas theme, with a tree, a snowman and the animatronics in Santa hats" width="49%">
 </div>
 
-<h2 id="same-screen" align="center">Same screen</h2>
+<h2 id="same-screen" align="center"><img src="docs/art/title-same-screen.png" alt="Same screen" width="820"></h2>
 
 Pick **SAME SCREEN** to play with 2 to 4 people on one computer or TV. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard (or the touch controls on a phone).
 
@@ -159,7 +159,7 @@ Run the same kitchen with your friends, each one on their own device and with th
 - You can open the shop from the room and between levels.
 - The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
 
-<h2 id="install" align="center">Install</h2>
+<h2 id="install" align="center"><img src="docs/art/title-install.png" alt="Install" width="820"></h2>
 
 | Device | How |
 | --- | --- |
