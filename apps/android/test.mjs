@@ -114,7 +114,9 @@ const padCount = () => game.run(`[...navigator.getGamepads()].filter(Boolean).ma
 const touchShown = () => game.run(`document.getElementById("mobileControls").classList.contains("active")`);
 
 async function start() {
-  // Recém-ligado, o Android ainda está se atualizando, e o aviso de tela cheia tapa o jogo
+  // Recém-ligado, o Android ainda está se atualizando, e os avisos dele (tela cheia, outro
+  // app que travou) tapam o jogo
+  sh("settings put global hide_error_dialogs 1");
   sh("settings put secure immersive_mode_confirmations confirmed");
   await sleep(isTV ? 90000 : 20000);
   adb("install", "-r", apk);
