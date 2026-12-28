@@ -1,6 +1,6 @@
 import { k, PX } from "./engine.js";
 import { GAME_WIDTH, GAME_HEIGHT } from "./config.js";
-import { isMobile } from "./device.js";
+import { isMobile, isTV } from "./device.js";
 import { settings, setSetting } from "./settings.js";
 
 // ==================== AMPLIAÇÃO, CRT E TRANSIÇÃO ====================
@@ -106,7 +106,7 @@ let openedAt = 0;
 let staticLevel = 0;
 let staticFade = 1;
 
-export const isCrtOn = () => settings.crt ?? !isMobile;
+export const isCrtOn = () => settings.crt ?? (!isMobile && !isTV);
 export const toggleCrt = () => setSetting("crt", !isCrtOn());
 
 // Chiado de câmera: começa em `amount` e some em `seconds`

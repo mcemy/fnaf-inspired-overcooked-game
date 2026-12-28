@@ -23,6 +23,8 @@ export const RIFF_PENALTY = 10;
 // Online: até 8 no computador; se alguém estiver no celular, a sala vai até 2
 export const MAX_PLAYERS = 8;
 export const MAX_PLAYERS_MOBILE = 2;
+// Na mesma tela, cada um com um controle (o teclado vale como um deles)
+export const MAX_LOCAL = 4;
 
 // "Conta" estilo fliperama: até 4 letras/números
 export const NAME_LENGTH = 4;

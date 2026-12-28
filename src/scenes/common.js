@@ -7,7 +7,8 @@ import {
   setMobileControlsVisible,
   setFocusHandlers,
 } from "../device.js";
-import { addSoundButton, resetTyping } from "../ui.js";
+import { addSoundButton, setTypingActive } from "../ui.js";
+import { startNav } from "../nav.js";
 import { refreshTheme } from "../themes.js";
 import { coins } from "../shop.js";
 
@@ -34,7 +35,8 @@ export function enterScene({ inGame, theme }) {
   mobileInput.action = false;
   refreshTheme(theme);
   setFocusHandlers(null);
-  resetTyping();
+  setTypingActive(false);
+  startNav({ inGame });
   setMobileControlsVisible(inGame);
   k.setCursor("default");
   addSoundButton();

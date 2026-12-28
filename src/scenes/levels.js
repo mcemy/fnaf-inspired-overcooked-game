@@ -7,6 +7,7 @@ import { playSfx, playMusic } from "../audio.js";
 import { box, drawFreddy } from "../draw.js";
 import { drawAnimatronic, eyePositions } from "../animatronics.js";
 import { addBackdrop, addPanel, addLabel, addButton, showFeedback } from "../ui.js";
+import { onArrows, onBack, onConfirm } from "../nav.js";
 import { newRunId } from "../ranking.js";
 import { reachedLevel, bestStars, nightmareStars } from "../progress.js";
 import { nightmareSettings } from "../nightmare.js";
@@ -71,8 +72,9 @@ export function registerLevelsScene() {
           duration: 1.4,
         });
       };
-      const card = addButton("", pos, press, { ...CARD, tone: "dim" });
+      const card = addButton("", pos, press, { ...CARD, tone: "dim", first: level === selected });
       card.onHover(() => select(level));
+      card.onFocus = () => select(level);
       card.onUpdate(() => (card.tone = level === selected ? "green" : "dim"));
       addCardArt({ card, pos, level, host, locked, isSelected: () => level === selected });
     });
@@ -92,6 +94,7 @@ export function registerLevelsScene() {
     };
     const secretCard = addButton("", secretPos, pressSecret, { ...SECRET_CARD, tone: "dim" });
     secretCard.onHover(() => select(SECRET));
+    secretCard.onFocus = () => select(SECRET);
     secretCard.onUpdate(() => (secretCard.tone = selected === SECRET ? "green" : "dim"));
     addSecretArt({ card: secretCard, pos: secretPos, found: secretFound });
 
@@ -121,12 +124,14 @@ export function registerLevelsScene() {
     addButton(t("{cart} LOJA"), k.vec2(682, 460), shop, { width: 156, height: 40, tone: "blue" });
     addButton(t("VOLTAR"), k.vec2(844, 460), back, { width: 156, height: 40, tone: "dim" });
 
-    k.onKeyPress(["left", "a"], previous);
-    k.onKeyPress(["right", "d"], next);
-    k.onKeyPress(["up", "w"], () => jump(-1));
-    k.onKeyPress(["down", "s"], () => jump(1));
-    k.onKeyPress(["space", "enter"], () => play(selected));
-    k.onKeyPress("escape", back);
+    const arrows = { left: previous, right: next, up: () => jump(-1), down: () => jump(1) };
+    onArrows(arrows);
+    k.onKeyPress("a", arrows.left);
+    k.onKeyPress("d", arrows.right);
+    k.onKeyPress("w", arrows.up);
+    k.onKeyPress("s", arrows.down);
+    onConfirm(() => play(selected));
+    onBack(back);
   });
 }
 

@@ -410,7 +410,7 @@ export function setMusicSpeed(value) {
 
 // O navegador só libera áudio depois de uma interação, então tentamos de novo a cada gesto
 // (no iPhone, trocar de aba ou bloquear a tela deixa o som "interrupted", e não "suspended")
-const unlock = () => {
+export const unlockAudio = () => {
   if (ctx.state !== "running" && !document.hidden) ctx.resume().catch(() => {});
 };
-["click", "touchend", "keydown"].forEach((event) => window.addEventListener(event, unlock));
+["click", "touchend", "keydown"].forEach((event) => window.addEventListener(event, unlockAudio));

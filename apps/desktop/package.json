@@ -1,0 +1,17 @@
+{
+  "name": "fnaf-pizza-desktop",
+  "productName": "FNAF Pizza Kitchen",
+  "private": true,
+  "version": "0.0.0",
+  "description": "FNAF Pizza Kitchen para computador",
+  "author": "mcemy",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --config electron-builder.config.cjs --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

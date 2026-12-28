@@ -20,6 +20,7 @@ import { playSfx, playMusic } from "../audio.js";
 import { box, drawFreddy } from "../draw.js";
 import { PREVIEW, sceneSprite, refreshTheme } from "../themes.js";
 import { addBackdrop, addPanel, addLabel, addButton, showFeedback } from "../ui.js";
+import { onArrows, onBack, onTabs } from "../nav.js";
 import {
   POWERUPS,
   MAX_ACTIVE,
@@ -102,10 +103,10 @@ export function registerShopScene() {
         ? t("JOGAR NÍVEL {n}", { n: next.level })
         : t("VOLTAR");
     addButton(text, k.vec2(816, 460), leave, { width: 212, height: 40, tone: next ? "green" : "dim" });
-    const step = (by) => () => show(TABS[(current + by + TABS.length) % TABS.length].id);
-    k.onKeyPress("left", step(-1));
-    k.onKeyPress("right", step(1));
-    k.onKeyPress("escape", leave);
+    const step = (by) => show(TABS[(current + by + TABS.length) % TABS.length].id);
+    onArrows({ left: () => step(-1), right: () => step(1) });
+    onTabs(step);
+    onBack(leave);
   });
 }
 
@@ -142,7 +143,7 @@ function tooExpensive(cost, pos) {
 
 // ---------- Skins e fundos: o cartão inteiro é o botão ----------
 // art desenha o conteúdo; as duas linhas de baixo são o nome e o preço (ou "usar")
-function addCard({ shelf, item, pos, width, message, art, onChange }) {
+function addCard({ shelf, item, pos, width, message, art, onChange, first = false }) {
   const wearing = () => shelf.current() === item.id;
   const press = () => {
     if (shelf.owns(item.id)) {
@@ -155,7 +156,7 @@ function addCard({ shelf, item, pos, width, message, art, onChange }) {
     }
     onChange?.();
   };
-  const card = addButton("", pos, press, { width, height: CARD_HEIGHT, tone: "dim" });
+  const card = addButton("", pos, press, { width, height: CARD_HEIGHT, tone: "dim", first });
   card.onUpdate(() => (card.tone = wearing() ? "green" : "dim"));
 
   k.add([
@@ -166,7 +167,7 @@ function addCard({ shelf, item, pos, width, message, art, onChange }) {
         atPixel(pos, () => {
           k.pushTransform();
           k.pushTranslate(pos.x, pos.y + sink);
-          art({ wearing: wearing(), hovering: card.isHovering() });
+          art({ wearing: wearing(), hovering: card.isHot() });
           k.popTransform();
         });
       },
@@ -186,6 +187,7 @@ function addSkins({ session, waiting }) {
     addCard({
       shelf: skins,
       item: skin,
+      first: i === 0,
       pos: k.vec2(CX + ((i % 5) - 2) * 174, ROWS[Math.floor(i / 5)]),
       width: 166,
       message: t("SKIN NOVA!"),
@@ -209,6 +211,7 @@ function addThemes({ waiting }) {
     addCard({
       shelf: themes,
       item: theme,
+      first: i === 0,
       pos: k.vec2(CX + ((i % 3) - 1) * 290, ROWS[Math.floor(i / 3)]),
       width: 282,
       message: t("FUNDO NOVO!"),
@@ -258,7 +261,7 @@ function addPowerups({ waiting }) {
     const buy = addButton(price(item.price), k.vec2(pos.x - 62, pos.y + 44), () => {
       if (buyPowerup(item.id)) bought("+1", pos);
       else tooExpensive(item.price, pos);
-    }, { width: 114, height: 40 });
+    }, { width: 114, height: 40, first: i === 0 });
     buy.onUpdate(() => (buy.tone = coins() >= item.price ? "green" : "dim"));
 
     const use = addButton("", k.vec2(pos.x + 62, pos.y + 44), () => {

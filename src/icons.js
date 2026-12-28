@@ -586,6 +586,26 @@ const turned = (p) => {
   return out;
 };
 
+// ---------- Botões de controle ----------
+const PAD_SIGNS = {
+  padA: ["g", ".##.|#..#|####|#..#|#..#"],
+  padB: ["r", "###.|#..#|###.|#..#|###."],
+  padX: ["B", "#..#|#..#|.##.|#..#|#..#"],
+  padY: ["d", "#..#|#..#|.###|...#|.##."],
+  padCross: ["B", "#..#|####|.##.|####|#..#"],
+  padCircle: ["r", ".##.|#..#|#..#|#..#|.##."],
+  padSquare: ["v", "####|#..#|#..#|#..#|####"],
+  padTriangle: ["g", ".##.|.##.|#..#|#..#|####"],
+};
+const padButton = ([color, sign]) => {
+  const p = new Pix(10, 10).ell(0, 0, 9, 9, color);
+  sign.split("|").forEach((row, y) => [...row].forEach((c, x) => c === "#" && p.px(x + 3, y + 3, "w")));
+  return p;
+};
+const padButtons = Object.fromEntries(
+  Object.entries(PAD_SIGNS).map(([name, sign]) => [name, padButton(sign)]),
+);
+
 export const ICON_ART = {
   ...drawn,
   starEmpty: drawn.star.recolor({ "*": "p" }),
@@ -594,6 +614,11 @@ export const ICON_ART = {
   down: flipY(drawn.up),
   left: turned(drawn.up),
   right: turned(flipY(drawn.up)),
+  // Start (três riscos), Select (duas janelas) e direcional
+  padStart: new Pix(10, 10).rect(0, 1, 9, 8, "h", 1).rect(2, 3, 7, 3, "w").rect(2, 5, 7, 5, "w").rect(2, 7, 7, 7, "w"),
+  padSelect: new Pix(10, 10).rect(0, 1, 9, 8, "h", 1).frame(2, 3, 5, 5, "w").frame(4, 5, 7, 7, "w"),
+  padDpad: new Pix(10, 10).rect(3, 0, 6, 9, "l").rect(0, 3, 9, 6, "l").rect(4, 4, 5, 5, "s"),
+  ...padButtons,
 };
 
 // Cada ícone vira um caractere da área de uso privado do Unicode

@@ -16,7 +16,7 @@ function fromOldRuns() {
   return { reached: Math.min(LEVELS.length, passed + 1), stars: [] };
 }
 
-const progress = () => k.getData(KEY, null) ?? fromOldRuns();
+export const progress = () => k.getData(KEY, null) ?? fromOldRuns();
 
 export const reachedLevel = () => progress().reached;
 export const bestStars = (level) => progress().stars[level - 1] ?? 0;

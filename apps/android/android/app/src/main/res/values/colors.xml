@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- As cores "plum" e "ink" de src/palette.js -->
+    <color name="ic_launcher_background">#3D2F58</color>
+    <color name="ink">#0D0B14</color>
+</resources>

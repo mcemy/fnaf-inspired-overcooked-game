@@ -144,11 +144,13 @@ function pickGhost() {
   return k.chance(SHADOW_CHANCE) ? "shadow" : null;
 }
 
-// me: o jogador deste aparelho · lights: estado da luz · isFrozen: jogo parado
-// onNightmare: leva para a fase secreta. Sem ele (online, onde ninguém pode sair no
-// meio), a pelúcia dá o susto e a fase fica esperando na lista de níveis.
+// people: quem joga neste aparelho · lights: estado da luz · isFrozen: jogo parado
+// onNightmare: leva para a fase secreta. Sem ele (com mais gente, onde ninguém pode sair
+// no meio), a pelúcia dá o susto e a fase fica esperando na lista de níveis.
 // asleep: já está no pesadelo, sem aparições
-export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, asleep = false }) {
+export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null, asleep = false }) {
+  const isNear = (pos, distance) => people.some((p) => p.pos.dist(pos) < distance);
+  const closest = (pos) => people.reduce((a, b) => (b.pos.dist(pos) < a.pos.dist(pos) ? b : a));
   const center = k.vec2(KITCHEN_RIGHT / 2, 242);
   let ghost = null;
   let plushButton = null;
@@ -164,8 +166,9 @@ export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, as
       ghostIn -= dt;
       if (ghostIn > 0) return;
       ghostIn = Infinity;
-      // No canto mais longe da pessoa
-      const x = snap(me.pos.x > KITCHEN_RIGHT / 2 ? 70 : KITCHEN_RIGHT - 70);
+      // No canto mais longe das pessoas
+      const middle = people.reduce((sum, p) => sum + p.pos.x, 0) / people.length;
+      const x = snap(middle > KITCHEN_RIGHT / 2 ? 70 : KITCHEN_RIGHT - 70);
       ghost = { pos: k.vec2(x, 400), timeLeft: APPARITION_TIME, clickedAt: -Infinity };
       if (ghostId === "golden") {
         k.setData(PLUSH_KEY, 0);
@@ -176,7 +179,7 @@ export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, as
     }
     ghost.timeLeft -= dt;
     // A sombra some quando alguém encosta; a pelúcia fica ali, só olhando
-    if (ghostId === "shadow" && me.pos.dist(ghost.pos) < 56) {
+    if (ghostId === "shadow" && isNear(ghost.pos, 56)) {
       flashItsMe({ seeThrough: true });
       discover(center, "shadow");
       dismiss();
@@ -237,7 +240,7 @@ export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, as
     }
     if (message && (message.timeLeft -= dt) <= 0) message = null;
     // Só vale quando a luz da pessoa chega no recado
-    if (message && me.pos.dist(message.pos) < 90) discover(center, "message");
+    if (message && isNear(message.pos, 90)) discover(center, "message");
   }
 
   k.add([
@@ -266,7 +269,7 @@ export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, as
         }
         // Afunda um pouco quando apertam
         const squeezed = k.time() - ghost.clickedAt < 0.2;
-        drawPlush(ghost.pos.add(0, squeezed ? PX : 0), me.pos);
+        drawPlush(ghost.pos.add(0, squeezed ? PX : 0), closest(ghost.pos).pos);
       },
     },
   ]);
@@ -280,7 +283,7 @@ export function addKitchenSecrets({ me, lights, isFrozen, onNightmare = null, as
     },
     // Botão de ação: do lado da pelúcia, vale como um clique nela (no celular o
     // joystick fica por cima dela)
-    action: () => ghost && me.pos.dist(ghost.pos) < 64 && clickPlush(),
+    action: (p) => ghost && p.pos.dist(ghost.pos) < 64 && clickPlush(),
   };
 }
 

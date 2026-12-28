@@ -1,0 +1,17 @@
+{
+  "name": "fnaf-pizza-android",
+  "private": true,
+  "version": "0.0.0",
+  "description": "FNAF Pizza Kitchen para Android e Android TV",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

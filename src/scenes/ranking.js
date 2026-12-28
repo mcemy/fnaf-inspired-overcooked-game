@@ -9,6 +9,7 @@ import {
   addLabel,
   addButton,
 } from "../ui.js";
+import { onArrows, onBack, onConfirm, onTabs } from "../nav.js";
 import { getRanking, fetchGlobal, syncGlobal } from "../ranking.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
@@ -16,7 +17,7 @@ const CX = GAME_WIDTH / 2;
 const TABS = [
   { mode: "solo", label: "SOLO" },
   { mode: "endless", label: "INFINITO" },
-  { mode: "coop", label: "ONLINE" },
+  { mode: "coop", label: "CO-OP" },
 ];
 
 // Partidas deste aparelho, no mesmo formato das que vêm do servidor
@@ -132,14 +133,16 @@ export function registerRankingScene() {
       width: 200,
       height: 40,
       tone: "dim",
+      first: true,
     });
 
-    const step = (by) => () => {
+    const step = (by) => {
       const i = TABS.findIndex((tab) => tab.mode === mode);
       switchTab(TABS[(i + by + TABS.length) % TABS.length].mode);
     };
-    k.onKeyPress("left", step(-1));
-    k.onKeyPress("right", step(1));
-    k.onKeyPress(["escape", "space", "enter"], goMenu);
+    onArrows({ left: () => step(-1), right: () => step(1) });
+    onTabs(step);
+    onBack(goMenu);
+    onConfirm(goMenu);
   });
 }

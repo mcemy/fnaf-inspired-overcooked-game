@@ -39,11 +39,15 @@ import { NIGHTMARE, NIGHTMARE_INTRO, nightmareSettings } from "../nightmare.js";
 import { POWERUPS, currentSkin, giveCoins, powerupsFrom, spendPowerups } from "../shop.js";
 import {
   isMobile,
+  isTV,
   mobileInput,
   isPortrait,
   setFocusHandlers,
   setMobileControlsVisible,
+  touchControlsShown,
 } from "../device.js";
+import { isUnplugged, onPadLost, padIcons, pads, padsOf, usesDevice, usingPad } from "../gamepad.js";
+import { closeModal, isModalOpen, onBack, onStart, setLayer } from "../nav.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { playSfx, playScreech, playMusic, setMusicSpeed } from "../audio.js";
@@ -71,10 +75,9 @@ import {
   addLabel,
   addButton,
   addCornerButton,
+  addKeyHint,
   showFeedback,
   openOptions,
-  closeModal,
-  isModalOpen,
 } from "../ui.js";
 import {
   createAnimatronic,
@@ -152,7 +155,7 @@ export function registerGameScene() {
 
 // ==================== GAME SCENE ====================
 // Três jeitos de rodar a mesma cena:
-//   solo   - jogo normal, tudo local
+//   solo   - tudo neste aparelho, com uma pessoa ou várias na mesma tela (local)
 //   host   - roda a partida de verdade e manda o estado para a sala
 //   client - mexe o próprio Freddy e mostra o que o host manda
 function gameScene({
@@ -161,6 +164,9 @@ function gameScene({
   stars = [],
   runId = newRunId(),
   session = null,
+  // Partida local (src/scenes/local.js): todo mundo do roster joga neste aparelho, cada
+  // um com o próprio input (ver src/gamepad.js)
+  local = false,
   roster = null,
   // Placar acumulado dos jogadores nas fases anteriores: [{ id, name, color, points, pizzas }]
   standings = [],
@@ -179,6 +185,8 @@ function gameScene({
 
   const role = session ? session.role : "solo";
   const online = role !== "solo";
+  // Mais gente na cozinha: cor, nome e pontos de cada um aparecem
+  const crew = online || local;
   const authority = role !== "client";
   const selfId = session ? session.selfId : "local";
   const team = roster ?? [{ id: "local", name: getPlayerName(), color: -1, skin: currentSkin() }];
@@ -190,9 +198,9 @@ function gameScene({
 
   // Cada pessoa gasta e usa os próprios power-ups. No online, quem roda a partida
   // precisa saber os de todo mundo: vão junto com o movimento (ver NETWORK).
+  // Na partida local são os deste aparelho: gastam uma vez e valem para todos.
   const myPerks = perks ? powerupsFrom(perks) : spendPowerups(cfg);
   const broughtPerks = [...myPerks];
-  const walkSpeed = PLAYER_SPEED * (myPerks.has("shoes") ? 1.1 : 1);
 
   let score = 0;
   let combo = 0;
@@ -200,7 +208,6 @@ function gameScene({
   let completedRecipes = 0;
   let orders = [];
   let spawnTimer = 0;
-  let nearestStation = null;
   let paused = false;
   let levelOver = false;
   // O pesadelo só começa depois do "IT'S ME"
@@ -230,12 +237,17 @@ function gameScene({
       k.shake(8);
       burstStatic(0.4, 0.3);
     },
-    // A cara do animatrônico pula na tela (só de quem esbarrou)
-    scare: ({ who }) => {
+    // A cara do animatrônico pula na tela (só de quem esbarrou). Na partida local ela
+    // pula em cima da pessoa, para não tampar a cozinha dos outros.
+    scare: ({ who, x, y }) => {
       if (who === "caixinha") playSfx("spring");
-      playScreech(0.7);
-      k.shake(25);
-      burstStatic(1.2, 0.7);
+      playScreech(local ? 0.4 : 0.7);
+      k.shake(local ? 8 : 25);
+      if (!local) burstStatic(1.2, 0.7);
+      const center = local
+        ? k.vec2(k.clamp(x, 100, KITCHEN_RIGHT - 100), k.clamp(y, 150, GAME_HEIGHT - 100))
+        : k.vec2(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+      const sizes = local ? [0.25, 0.5, 0.75] : [0.5, 1, 1.5, 2];
       let age = 0;
       k.add([
         k.z(600),
@@ -245,14 +257,14 @@ function gameScene({
             if (age > 0.75) this.destroy();
           },
           draw() {
-            box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 16) % 2 ? C.maroon : C.ink);
+            if (!local) box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 16) % 2 ? C.maroon : C.ink);
             // Pula em saltos secos, sem deslizar
-            const scale = [0.5, 1, 1.5, 2][Math.min(3, Math.floor(age * 20))];
+            const scale = sizes[Math.min(sizes.length - 1, Math.floor(age * 20))];
             const jitter = () => snap(k.rand(-8, 8));
             drawSpriteAt(
               dressedScare(who),
-              GAME_WIDTH / 2 - 130 * scale + jitter(),
-              GAME_HEIGHT / 2 - 130 * scale + jitter(),
+              center.x - 130 * scale + jitter(),
+              center.y - 130 * scale + jitter(),
               { scale },
             );
           },
@@ -506,7 +518,13 @@ function gameScene({
   }
 
   // ==================== PLAYERS ====================
-  const actionHint = isMobile ? ICON.bolt : "ESPAÇO";
+  // O botão de usar a estação, no aparelho de cada jogador
+  function actionHint({ input }) {
+    if (typeof input === "number") return padIcons(input).south;
+    if (input === "all" && usingPad()) return padIcons().south;
+    if (touchControlsShown()) return ICON.bolt;
+    return isTV ? "OK" : t("ESPAÇO");
+  }
 
   // Linhas de ícones em cima da cabeça: até 4 por linha
   function heldItemLabel(item) {
@@ -534,10 +552,15 @@ function gameScene({
       {
         pid: info.id,
         nick: info.name,
-        accent: online ? playerColor(info.color) : null,
-        hat: online ? info.color : -1,
+        accent: crew ? playerColor(info.color) : null,
+        hat: crew ? info.color : -1,
         skin: info.skin,
-        isLocal: info.id === selfId,
+        // Joga neste aparelho
+        isLocal: local || info.id === selfId,
+        // De onde vêm os comandos: sozinho no aparelho, qualquer coisa vale
+        input: local ? info.input : "all",
+        // A estação que ele alcança agora
+        near: null,
         heldItem: null,
         facing: 1,
         moving: false,
@@ -548,7 +571,7 @@ function gameScene({
         lastHitAt: -Infinity,
         target: null,
         // Os dos outros aparelhos chegam pela rede
-        perks: info.id === selfId ? myPerks : new Set(),
+        perks: new Set(local || info.id === selfId ? myPerks : []),
         draw() {
           atPixel(this.pos, () => drawPlayer(this));
         },
@@ -580,9 +603,9 @@ function gameScene({
       });
     }
 
-    // Online: nome em cima da cartola, na cor do jogador
+    // Com mais gente: nome em cima da cartola, na cor do jogador
     const headY = -64;
-    if (online) {
+    if (crew) {
       const tag = p.nick.length * 12 + 12;
       drawBox(0, headY, tag, 24, {
         fill: p.isLocal ? p.accent : C.ink,
@@ -592,12 +615,12 @@ function gameScene({
       drawText({ text: p.nick, pos: k.vec2(0, headY), color: p.isLocal ? C.ink : p.accent });
     }
 
-    // O que está na mão fica acima da cabeça (acima do nome, no online)
+    // O que está na mão fica acima da cabeça (acima do nome, se tiver)
     if (p.heldItem) {
       const text = heldItemLabel(p.heldItem);
       const rows = text.split("\n");
       const height = rows.length * 26 + 6;
-      const itemY = (online ? headY - 12 : headY + 10) - height / 2;
+      const itemY = (crew ? headY - 12 : headY + 10) - height / 2;
       drawBox(0, itemY, rows[0].length * 22 + 10, height, {
         fill: C.dusk,
         border: C.steel,
@@ -606,15 +629,22 @@ function gameScene({
       drawText({ text, pos: k.vec2(1, itemY + 2) });
     }
 
-    if (p.isLocal && nearestStation && !paused && frameAt(3, 3)) {
-      drawText({ text: t(actionHint), pos: k.vec2(0, 36), color: YELLOW, outline: true });
+    if (p.near && !paused && frameAt(3, 3)) {
+      drawText({ text: actionHint(p), pos: k.vec2(0, 36), color: YELLOW, outline: true });
     }
   }
 
   team.forEach((info, i) => addPlayer(info, i, team.length));
-  const me =
-    players.get(selfId) ??
-    addPlayer({ id: selfId, name: getPlayerName(), color: 0, skin: currentSkin() }, 0, 1);
+  // Quem joga neste aparelho: uma pessoa só, menos na partida local
+  const locals = [...players.values()].filter((p) => p.isLocal);
+  if (!locals.length) {
+    locals.push(addPlayer({ id: selfId, name: getPlayerName(), color: 0, skin: currentSkin() }, 0, 1));
+  }
+  const me = locals[0];
+  const keyboardPlayers = locals.filter((p) => usesDevice(p.input));
+  // Só com controles na partida, o joystick na tela não serve para ninguém
+  const showTouchControls = (visible) => setMobileControlsVisible(visible && keyboardPlayers.length > 0);
+  showTouchControls(true);
 
   function removePlayer(id) {
     const p = players.get(id);
@@ -636,7 +666,7 @@ function gameScene({
     k.wait(introLeft + 1.2, () => {
       fx("sfx", { name: PET_LINES[petKind].arrive });
       fx("text", {
-        text: PET_LINES[petKind][online ? "room" : "solo"],
+        text: PET_LINES[petKind][crew ? "room" : "solo"],
         vars: { name: owner.nick },
         x: KITCHEN_RIGHT / 2,
         y: 306,
@@ -681,11 +711,11 @@ function gameScene({
   }
 
   const secrets = addKitchenSecrets({
-    me,
+    people: locals,
     lights: () => lights,
     isFrozen: () => paused || levelOver || introLeft > 0,
-    // No infinito sair no meio perderia a partida
-    onNightmare: online || endless ? null : fallAsleep,
+    // No infinito sair no meio perderia a partida, e com mais gente ninguém sai sozinho
+    onNightmare: crew || endless ? null : fallAsleep,
     asleep: nightmare,
   });
 
@@ -741,8 +771,8 @@ function gameScene({
         if (endless) drawEvents(at(552));
         else drawClock(at(552), at(570));
 
-        // Power-ups valendo neste nível
-        const active = POWERUPS.filter(({ id }) => me.perks.has(id)).map(({ icon }) => icon);
+        // Power-ups valendo neste nível, enquanto alguém daqui ainda tiver
+        const active = POWERUPS.filter(({ id }) => locals.some((p) => p.perks.has(id))).map(({ icon }) => icon);
         drawText({ text: active.join(""), pos: at(676), anchor: "left" });
 
         const levelLabel = nightmare
@@ -751,7 +781,7 @@ function gameScene({
             ? `${ICON.infinity} ${t("INFINITO")}`
             : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
         drawText({
-          text: online ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
+          text: crew ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
           pos: at(890),
           anchor: "right",
           color: PURPLE,
@@ -1139,22 +1169,21 @@ function gameScene({
     }
   }
 
-  function tryInteract() {
-    secrets.action();
-    if (paused || levelOver || introLeft > 0 || menuLayer || !nearestStation || me.stun > 0) {
-      return;
-    }
+  // p: um dos jogadores deste aparelho
+  function tryInteract(p) {
+    secrets.action(p);
+    if (paused || levelOver || introLeft > 0 || menuLayer || !p.near || p.stun > 0) return;
     if (authority) {
-      interact(me, nearestStation);
+      interact(p, p.near);
       return;
     }
     // Cliente: manda a estação que está vendo; o host confere a distância
-    addRing(me.pos.x, me.pos.y);
+    addRing(p.pos.x, p.pos.y);
     session.send({
       t: "act",
-      s: nearestStation.index,
-      x: Math.round(me.pos.x),
-      y: Math.round(me.pos.y),
+      s: p.near.index,
+      x: Math.round(p.pos.x),
+      y: Math.round(p.pos.y),
     });
   }
 
@@ -1201,7 +1230,7 @@ function gameScene({
     p.stun = hit.stun;
     p.hitCooldown = hit.safe;
     fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
-    fxFor(p, hit.scare ? "scare" : "hurt", { who: a.type });
+    fxFor(p, hit.scare ? "scare" : "hurt", { who: a.type, ...at });
     if (hit.free) return;
 
     // Esbarrar de novo logo em seguida tira mais
@@ -1257,7 +1286,7 @@ function gameScene({
         update() {
           if (paused || levelOver) return;
           timeLeft -= k.dt();
-          if (me.pos.dist(pos) < 40) {
+          if (locals.some((p) => p.pos.dist(pos) < 40)) {
             giveCoins(1);
             playSfx("coins");
             showFeedback(`+1 ${ICON.coin}`, pos, { color: YELLOW });
@@ -1343,6 +1372,7 @@ function gameScene({
       endless,
       nightmare,
       wakeUpTo,
+      local,
       lives,
       elapsed: director?.clock(),
       thresholds: cfg.thresholds,
@@ -1376,10 +1406,11 @@ function gameScene({
   }
 
   // ==================== TUTORIAL ====================
-  // No solo o relógio e os animatrônicos esperam a primeira pizza sair
+  // Fora do online o relógio e os animatrônicos esperam a primeira pizza sair
   let tutorial = level === 1 && !settings.tutorialDone;
   const firstLesson = tutorial && !online;
-  let tutorialBefore = { held: null, recipes: 0 };
+  const heldBefore = new Map();
+  let recipesBefore = 0;
   let guide = null;
 
   function finishTutorial() {
@@ -1390,10 +1421,12 @@ function gameScene({
 
   function updateTutorial() {
     if (!tutorial) return;
-    // Entregou a pizza que estava na mão: aprendeu
+    // Alguém daqui entregou a pizza que estava na mão: aprenderam
     const delivered =
-      tutorialBefore.held?.cooked && !me.heldItem && completedRecipes > tutorialBefore.recipes;
-    tutorialBefore = { held: me.heldItem, recipes: completedRecipes };
+      completedRecipes > recipesBefore &&
+      locals.some((p) => heldBefore.get(p)?.cooked && !p.heldItem);
+    locals.forEach((p) => heldBefore.set(p, p.heldItem));
+    recipesBefore = completedRecipes;
     if (delivered) {
       finishTutorial();
       showFeedback(t("É ISSO AÍ! Agora é com você."), k.vec2(KITCHEN_RIGHT / 2, 240), {
@@ -1403,8 +1436,10 @@ function gameScene({
       });
       return;
     }
+    // Com mais gente, a dica acompanha quem está com a pizza na mão
+    const student = locals.find((p) => p.heldItem) ?? me;
     guide = tutorialStep({
-      held: me.heldItem,
+      held: student.heldItem,
       orders,
       stations: stationObjects,
       ovens: stationObjects
@@ -1437,7 +1472,10 @@ function gameScene({
     },
   ]);
   if (tutorial) {
-    const skipText = () => t(isMobile ? "PULAR" : "PULAR (T)");
+    const skipText = () => {
+      if (usingPad()) return `${t("PULAR")} ${padIcons().select}`;
+      return t(isMobile ? "PULAR" : "PULAR (T)");
+    };
     const skip = addButton(skipText(), k.vec2(KITCHEN_RIGHT - 60, 474), finishTutorial, {
       width: 104,
       height: 32,
@@ -1446,25 +1484,44 @@ function gameScene({
     skip.z = 95;
     skip.onUpdate(() => {
       skip.label.text = skipText();
+      const pressed = !paused && [...pads.values()].some((pad) => pad.pressed.has("select"));
+      if (tutorial && pressed) finishTutorial();
       if (!tutorial) skip.destroy();
     });
     k.onKeyPress("t", () => tutorial && finishTutorial());
   }
 
-  // ==================== PAUSE (solo) ====================
+  // ==================== PAUSE (fora do online) ====================
   function setPaused(value) {
     if (value === paused || levelOver) return;
     paused = value;
-    setMobileControlsVisible(!paused);
+    showTouchControls(!paused);
 
     if (!paused) {
+      padGone = false;
+      setLayer(null);
       pauseLayer.destroy();
       pauseLayer = null;
       return;
     }
 
     pauseLayer = k.add([k.z(400)]);
+    setLayer(pauseLayer);
     addCurtain(pauseLayer);
+    pauseLayer.add([
+      k.z(12),
+      {
+        draw() {
+          drawText({
+            text: missingPads(),
+            pos: k.vec2(GAME_WIDTH / 2, 446),
+            align: "center",
+            color: frameAt(3, 3) ? YELLOW : RED,
+            outline: true,
+          });
+        },
+      },
+    ]);
     addPanel(380, 310, k.vec2(GAME_WIDTH / 2, 250), pauseLayer);
     addLabel(t("PAUSADO"), k.vec2(GAME_WIDTH / 2, 136), {
       scale: 3,
@@ -1483,13 +1540,54 @@ function gameScene({
         parent: pauseLayer,
       });
     });
-    if (!isMobile) {
-      addLabel(t(endless ? "ESC: continuar · Q: terminar" : "ESC: continuar · Q: menu"), k.vec2(GAME_WIDTH / 2, 376), {
-        color: GRAY,
-        parent: pauseLayer,
-      });
-    }
+    addKeyHint(t(endless ? "ESC: continuar · Q: terminar" : "ESC: continuar · Q: menu"), 376, {
+      parent: pauseLayer,
+    });
   }
+
+  // ==================== CONTROLE DESCONECTADO ====================
+  // Fora da partida local: o controle que estava em uso sumiu
+  let padGone = false;
+
+  // Quem está sem controle, para avisar na pausa
+  function missingPads() {
+    if (!local) return padGone && !pads.size ? t("{joystick} O controle desconectou!") : "";
+    const names = locals.filter((p) => isUnplugged(p.input)).map((p) => p.nick);
+    if (!names.length) return "";
+    return [
+      t("{joystick} Sem controle: {names}", { names: names.join(", ") }),
+      t("Ligue de novo, ou aperte {south} em outro controle", padIcons()),
+    ].join("\n");
+  }
+
+  onPadLost((index, inUse) => {
+    if (local ? !locals.some((p) => p.input === index) : !inUse) return;
+    padGone = true;
+    if (!online) {
+      setPaused(true);
+      return;
+    }
+    // A sala não para: só avisa
+    showFeedback(t("{joystick} O controle desconectou!"), k.vec2(KITCHEN_RIGHT / 2, 242), {
+      color: YELLOW,
+      scale: 2,
+      duration: 3,
+      rise: false,
+    });
+  });
+
+  // Controle novo na mão de alguém: fica com o jogador que estava sem
+  function adoptPads() {
+    pads.forEach((pad) => {
+      if (!pad.pressed.size || locals.some((p) => p.input === pad.index)) return;
+      const orphan = locals.find((p) => isUnplugged(p.input));
+      if (!orphan) return;
+      orphan.input = pad.index;
+      // Vale também para os próximos níveis
+      team.find((info) => info.id === orphan.pid).input = pad.index;
+    });
+  }
+  if (local && locals.some((p) => isUnplugged(p.input))) setPaused(true);
 
   // Sair do infinito encerra a partida: os pontos e as moedas valem
   function quit() {
@@ -1536,14 +1634,16 @@ function gameScene({
   function toggleRoomMenu() {
     if (levelOver) return;
     if (menuLayer) {
+      setLayer(null);
       menuLayer.destroy();
       menuLayer = null;
-      setMobileControlsVisible(true);
+      showTouchControls(true);
       return;
     }
 
     menuLayer = k.add([k.z(400)]);
-    setMobileControlsVisible(false);
+    setLayer(menuLayer);
+    showTouchControls(false);
     addCurtain(menuLayer);
     addPanel(420, 320, k.vec2(GAME_WIDTH / 2, 250), menuLayer);
     addLabel(t("SALA {code}", { code: session.code }), k.vec2(GAME_WIDTH / 2, 128), {
@@ -1723,23 +1823,31 @@ function gameScene({
   }
 
   // ==================== INPUT ====================
-  k.onKeyPress("space", tryInteract);
-  k.onKeyPress(["escape", "p"], () => {
+  // Enter é o botão OK do controle remoto da TV
+  k.onKeyPress(["space", "enter"], () => keyboardPlayers.forEach(tryInteract));
+  const toggleMenu = () => {
     if (closeModal()) return;
     if (online) toggleRoomMenu();
     else setPaused(!paused);
-  });
+  };
+  onStart(toggleMenu);
+  k.onKeyPress("p", toggleMenu);
+  // B/O só fecha o menu: no meio da partida, um esbarrão nele não pausa
+  onBack((source) => (source !== "pad" || paused || menuLayer) && toggleMenu());
   k.onKeyPress("q", () => {
     if (paused && !isModalOpen()) quit();
   });
 
-  function readMoveInput() {
+  function readMoveInput({ input }) {
     let dir = k.vec2(0, 0);
-    if (k.isKeyDown("left") || k.isKeyDown("a")) dir.x -= 1;
-    if (k.isKeyDown("right") || k.isKeyDown("d")) dir.x += 1;
-    if (k.isKeyDown("up") || k.isKeyDown("w")) dir.y -= 1;
-    if (k.isKeyDown("down") || k.isKeyDown("s")) dir.y += 1;
-    dir = dir.add(mobileInput.x, mobileInput.y);
+    if (usesDevice(input)) {
+      if (k.isKeyDown("left") || k.isKeyDown("a")) dir.x -= 1;
+      if (k.isKeyDown("right") || k.isKeyDown("d")) dir.x += 1;
+      if (k.isKeyDown("up") || k.isKeyDown("w")) dir.y -= 1;
+      if (k.isKeyDown("down") || k.isKeyDown("s")) dir.y += 1;
+      dir = dir.add(mobileInput.x, mobileInput.y);
+    }
+    padsOf(input).forEach(({ stick }) => (dir = dir.add(stick.x, stick.y)));
     // Sem andar mais rápido na diagonal
     if (dir.len() > 1) dir = dir.unit();
     return mod("dizzy", false) ? dir.scale(-1) : dir;
@@ -1858,11 +1966,27 @@ function gameScene({
     gameTime = Math.max(0, gameTime - dt);
   }
 
+  // Movimento e ação de um jogador deste aparelho
+  function control(p, dt) {
+    const dir = p.stun > 0 || menuLayer ? k.vec2(0, 0) : readMoveInput(p);
+    p.moving = dir.len() > 0.1;
+    if (Math.abs(dir.x) > 0.1) p.facing = Math.sign(dir.x);
+    const speed = PLAYER_SPEED * (p.perks.has("shoes") ? 1.1 : 1) * mod("speed", 1);
+    p.pos = p.pos.add(dir.scale(speed * dt));
+    if (!mod("asleep", false)) pushOutOfWaves(animatronics, p.pos, dt);
+    p.pos.x = clampX(p.pos.x);
+    // Com o joystick na tela, a parte de baixo fica para os dedos
+    p.pos.y = k.clamp(p.pos.y, PLAYER_MIN_Y, GAME_HEIGHT - (touchControlsShown() ? 100 : 30));
+    p.near = p.stun > 0 ? null : findNearestStation(p.pos);
+    if (padsOf(p.input).some(({ pressed }) => pressed.has("south") || pressed.has("west"))) tryInteract(p);
+  }
+
   k.onUpdate(() => {
     const dt = k.dt();
+    if (local) adoptPads();
     if (!paused) introLeft -= dt;
     if (paused || levelOver || introLeft > 0) {
-      me.moving = false;
+      locals.forEach((p) => (p.moving = false));
       mobileInput.action = false;
       return;
     }
@@ -1879,27 +2003,14 @@ function gameScene({
       }
     });
 
-    // Movimento do próprio Freddy (teclado + joystick)
-    const dir = me.stun > 0 || menuLayer ? k.vec2(0, 0) : readMoveInput();
-    me.moving = dir.len() > 0.1;
-    if (Math.abs(dir.x) > 0.1) me.facing = Math.sign(dir.x);
-    me.pos = me.pos.add(dir.scale(walkSpeed * mod("speed", 1) * dt));
-    if (!mod("asleep", false)) pushOutOfWaves(animatronics, me.pos, dt);
-    me.pos.x = clampX(me.pos.x);
-    me.pos.y = k.clamp(
-      me.pos.y,
-      PLAYER_MIN_Y,
-      GAME_HEIGHT - (isMobile ? 100 : 30),
-    );
-
-    nearestStation = me.stun > 0 ? null : findNearestStation(me.pos);
+    locals.forEach((p) => control(p, dt));
     stationObjects.forEach((station) => {
-      station.highlighted = station === nearestStation;
+      station.highlighted = locals.some((p) => p.near === station);
     });
 
     if (mobileInput.action) {
       mobileInput.action = false;
-      tryInteract();
+      keyboardPlayers.forEach(tryInteract);
     }
 
     if (authority) simulate(dt);

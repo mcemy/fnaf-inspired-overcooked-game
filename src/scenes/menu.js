@@ -5,11 +5,13 @@ import {
   NAME_LENGTH,
 } from "../config.js";
 import { isMobile } from "../device.js";
+import { usingPad } from "../gamepad.js";
 import { playSfx, playMusic } from "../audio.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { STAGE, LIDS, NOSE } from "../sprites.js";
 import { setSetting } from "../settings.js";
+import { desktop } from "../platform.js";
 import {
   addBackdrop,
   addLightFlicker,
@@ -20,9 +22,10 @@ import {
   addCodeInput,
   createInputGroup,
   openOptions,
-  closeModal,
-  isModalOpen,
+  addKeyHint,
+  padTypingHint,
 } from "../ui.js";
+import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets } from "../secrets.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
@@ -93,7 +96,7 @@ export function registerMenuScenes() {
     const action = (next) => () => {
       if (busy || isModalOpen()) return;
       busy = true;
-      if (next === "ranking" || next === "shop") goOnce(next);
+      if (["ranking", "shop", "local"].includes(next)) goOnce(next);
       else goTo(next);
     };
 
@@ -101,11 +104,16 @@ export function registerMenuScenes() {
       width: 424,
       height: 64,
       scale: 2,
+      first: true,
     });
-    addButton(t("{infinity} MODO INFINITO"), k.vec2(TX, 302), action("endless"), {
-      width: 424,
+    addButton(`${ICON.infinity} ${t("INFINITO")}`, k.vec2(TX - 108, 302), action("endless"), {
+      width: 208,
       height: 48,
       tone: "red",
+    });
+    addButton(t("{players} MESMA TELA"), k.vec2(TX + 108, 302), action("local"), {
+      width: 208,
+      height: 48,
     });
     addButton(t("CRIAR SALA"), k.vec2(TX - 108, 362), action("create"), {
       width: 208,
@@ -128,6 +136,8 @@ export function registerMenuScenes() {
       tone: "dim",
     });
     addCornerButton(ICON.gear, 1, showOptions);
+    // Em tela cheia o app de PC não tem o X da janela
+    if (desktop) addCornerButton(ICON.door, 2, () => desktop.quit());
     if (options) showOptions();
 
     if (notice) {
@@ -135,23 +145,28 @@ export function registerMenuScenes() {
       k.wait(6, () => label.destroy());
     }
 
-    k.onKeyPress("space", action("solo"));
-    k.onKeyPress("enter", action("solo"));
-    k.onKeyPress("escape", closeModal);
+    onConfirm(action("solo"));
   });
 
   function showOptions() {
     openOptions({
       // Remonta a tela no outro idioma, com as opções ainda abertas
       onLanguage: () => k.go("menu", { options: true }),
-      extra: [{
-        label: `${ICON.warn}  Tutorial`,
-        button: t("VER DE NOVO"),
-        onPress: () => {
-          setSetting("tutorialDone", false);
-          return t("LIGADO");
+      extra: [
+        {
+          label: `${ICON.warn}  Tutorial`,
+          button: t("VER DE NOVO"),
+          onPress: () => {
+            setSetting("tutorialDone", false);
+            return t("LIGADO");
+          },
         },
-      }],
+        {
+          label: t("{phone}  Progresso"),
+          button: t("LEVAR"),
+          onPress: () => k.go("transfer"),
+        },
+      ],
     });
   }
 
@@ -185,7 +200,9 @@ export function registerMenuScenes() {
       {
         update() {
           squeeze = Math.max(0, squeeze - k.dt());
-          const target = k.mousePos().sub(left + 130, top + 124).scale(1 / 60);
+          // Sem mouse, ele olha para os botões
+          const mouse = usingPad() ? k.vec2(680, 260) : k.mousePos();
+          const target = mouse.sub(left + 130, top + 124).scale(1 / 60);
           target.x = k.clamp(target.x, -4, 4);
           target.y = k.clamp(target.y, -2, 3);
           const ease = Math.min(1, k.dt() * 10);
@@ -268,9 +285,9 @@ export function registerMenuScenes() {
       pos: k.vec2(CX, 240),
       label: t("SEU NOME"),
       onSubmit: confirm,
-      onCancel: back,
       onChange: () => (error.text = ""),
     });
+    onBack(back);
     // Com nome salvo, é só confirmar ou começar a digitar por cima
     input.focus(true);
 
@@ -284,13 +301,10 @@ export function registerMenuScenes() {
       () => confirm(input.value()),
       { width: 200 },
     );
-    addLabel(
-      isMobile
-        ? t("Toque na tela pra abrir o teclado, ou use as setas")
-        : t("ENTER: confirmar · ESC: voltar"),
-      k.vec2(CX, 432),
-      { color: GRAY },
-    );
+    addKeyHint(t("ENTER: confirmar · ESC: voltar"), 432, {
+      pad: padTypingHint,
+      touch: t("Toque na tela pra abrir o teclado, ou use as setas"),
+    });
   });
 
   // ==================== JOIN SCENE (ID da sala + nome) ====================
@@ -373,7 +387,6 @@ export function registerMenuScenes() {
       label: t("ID DA SALA"),
       group,
       onSubmit: connect,
-      onCancel: back,
       onChange: clearStatus,
       // Terminou o ID: segue direto pro nome
       onComplete: () => nameInput.focus(true),
@@ -387,9 +400,9 @@ export function registerMenuScenes() {
       label: t("SEU NOME"),
       group,
       onSubmit: connect,
-      onCancel: back,
       onChange: clearStatus,
     });
+    onBack(back);
 
     // Veio pelo link de convite: o ID já está pronto, falta o nome
     if (codeInput.value().length === CODE_LENGTH) nameInput.focus(true);
@@ -399,12 +412,9 @@ export function registerMenuScenes() {
       tone: "dim",
     });
     addButton(t("ENTRAR"), k.vec2(CX + 115, 396), connect, { width: 200 });
-    addLabel(
-      isMobile
-        ? t("Toque num campo pra abrir o teclado, ou use as setas")
-        : t("TAB: trocar campo · ENTER: entrar · ESC: voltar"),
-      k.vec2(CX, 448),
-      { color: GRAY },
-    );
+    addKeyHint(t("TAB: trocar campo · ENTER: entrar · ESC: voltar"), 448, {
+      pad: padTypingHint,
+      touch: t("Toque num campo pra abrir o teclado, ou use as setas"),
+    });
   });
 }

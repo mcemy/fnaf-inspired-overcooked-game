@@ -8,23 +8,29 @@ import "./src/touch.js";
 import "./src/zoom.js";
 import { registerMenuScenes } from "./src/scenes/menu.js";
 import { registerLobbyScene } from "./src/scenes/lobby.js";
+import { registerLocalScene } from "./src/scenes/local.js";
 import { registerGameScene } from "./src/scenes/game.js";
 import { registerResultScenes } from "./src/scenes/results.js";
 import { registerRankingScene } from "./src/scenes/ranking.js";
 import { registerShopScene } from "./src/scenes/shop.js";
 import { registerLevelsScene } from "./src/scenes/levels.js";
+import { registerTransferScene } from "./src/scenes/transfer.js";
 import { syncGlobal } from "./src/ranking.js";
+import { startApp } from "./src/app.js";
 
 registerMenuScenes();
 registerLobbyScene();
+registerLocalScene();
 registerGameScene();
 registerResultScenes();
 registerRankingScene();
 registerShopScene();
 registerLevelsScene();
+registerTransferScene();
 
 // ==================== START ====================
 initDevice();
+startApp();
 k.go("menu");
 // Manda para o ranking global o que ficou na fila (partida jogada sem internet)
 syncGlobal().catch(() => {});

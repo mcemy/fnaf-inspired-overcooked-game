@@ -1,0 +1,9 @@
+{
+  "appId": "app.vercel.fnaf_pizza",
+  "appName": "FNAF Pizza Kitchen",
+  "webDir": "../../dist",
+  "backgroundColor": "#0d0b14",
+  "plugins": {
+    "SystemBars": { "hidden": true }
+  }
+}

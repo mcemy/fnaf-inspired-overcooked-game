@@ -24,3 +24,10 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Instaladores do app de PC
+apps/desktop/release
+
+# Chave que assina o app Android: nunca vai para o GitHub
+*.jks
+*.keystore

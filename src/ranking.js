@@ -1,4 +1,5 @@
 import { k } from "./engine.js";
+import { isApp, siteUrl } from "./platform.js";
 
 // ==================== RANKING ====================
 // O de todo mundo fica no servidor (api/ranking.js). Cada aparelho também guarda
@@ -70,7 +71,7 @@ export function bestScore(mode = "solo") {
 }
 
 // ==================== RANKING GLOBAL ====================
-const API = "/api/ranking";
+const API = isApp ? siteUrl("/api/ranking") : "/api/ranking";
 const TIMEOUT = 6000;
 const MAX_PENDING = 20;
 const MAX_MINE = 50;
@@ -138,15 +139,24 @@ export function syncGlobal() {
   return next;
 }
 
-// Registra a partida e devolve a posição no mundo, ou null se não deu
-export async function submitGlobal(run) {
-  if (run.score <= 0 || !run.name) return null;
-  enqueue(run);
+// Registra as linhas de uma partida (uma por jogador deste aparelho) e devolve a melhor
+// posição entre elas no mundo, ou null se não deu
+export async function submitGlobal(...runs) {
+  const valid = runs.filter((run) => run.score > 0 && run.name);
+  if (!valid.length) return null;
+  valid.forEach(enqueue);
   try {
-    return (await syncGlobal())[run.runId] ?? null;
+    const positions = await syncGlobal();
+    return best(valid.map(({ runId }) => positions[runId]));
   } catch {
     return null;
   }
+}
+
+// A melhor de várias posições (null: fora do ranking)
+export function best(positions) {
+  const placed = positions.filter(Boolean);
+  return placed.length ? Math.min(...placed) : null;
 }
 
 // Os 10 melhores do mundo: [{ id, name, score, stars, mine }]

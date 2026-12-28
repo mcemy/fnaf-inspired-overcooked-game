@@ -2,11 +2,11 @@
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign" width="820"></a>
 
-A co-op cooking game for 1 to 8 players that runs in the browser, on computers and phones, in English and Portuguese.
+A co-op cooking game for 1 to 8 players, in English and Portuguese. Play it in the browser or [install it](#install) on your computer, phone or TV.
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/button-play.png" alt="Play now" width="300"></a>
 
-[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Online co-op](#online) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
+[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
 
 <img src="docs/art/gameplay.gif" alt="A shift in level 5: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
 
@@ -127,12 +127,18 @@ Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 
 - **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
 - **Themes:** Halloween, Christmas, New Year, June Festival and Easter. They redecorate the whole pizzeria, and the animatronics dress up too.
-- **Power-ups:** small boosts, like faster shoes or a helmet that blocks the first hit. You can use two at a time, and each level spends one of each. Online, everyone brings their own.
+- **Power-ups:** small boosts, like faster shoes or a helmet that blocks the first hit. You can use two at a time, and each level spends one of each. Online, everyone brings their own. On the same screen, the ones from that device work for the whole team and are spent only once.
 
 <div align="center">
 <img src="docs/screenshots/shop.png" alt="The shop with ten Freddy skins and their prices in coins" width="49%">
 <img src="docs/screenshots/theme-christmas.png" alt="The kitchen in the Christmas theme, with a tree, a snowman and the animatronics in Santa hats" width="49%">
 </div>
+
+<h2 id="same-screen" align="center">Same screen</h2>
+
+Pick **SAME SCREEN** to play with 2 to 4 people on one computer or TV. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard (or the touch controls on a phone).
+
+The level ends with everyone's points, and each player gets their own row in the co-op ranking.
 
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
 
@@ -153,9 +159,23 @@ Run the same kitchen with your friends, each one on their own device and with th
 - You can open the shop from the room and between levels.
 - The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
 
+<h2 id="install" align="center">Install</h2>
+
+| Device | How |
+| --- | --- |
+| **Windows** | [Download the installer](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Windows.exe) |
+| **Linux** | [Download the AppImage](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Linux.AppImage) and allow it to run as a program |
+| **Android phone, Android TV, Google TV, TV Box** | [Download the APK](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Android.apk) (Android 8 or newer) |
+| **iPhone and iPad** | Open the [site](https://fnaf-pizza.vercel.app) in Safari, tap **Share** and then **Add to Home Screen** |
+
+- Windows and Android may warn that they don't know the app, because it doesn't come from a store.
+- Solo and same-screen games work offline. App and site players can join the same online rooms.
+- An app starts from zero. To bring your coins, skins and levels, open the options, pick **PROGRESS** and type the code shown on the other device. Each side keeps the best of both.
+- No Android on your TV? Plug the computer in with an HDMI cable and turn on **Full screen** in the options.
+
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
 
-Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is a top 10 for solo runs, one for endless mode and one for online games, where each player enters with the points they made.
+Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is a top 10 for solo runs, one for endless mode and one for co-op games (online or on the same screen), where each player enters with the points they made.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">
@@ -171,43 +191,52 @@ Before every game you type a **name of up to 4 characters**, like on an arcade c
   <tr>
     <th></th>
     <th>Keyboard</th>
+    <th>Controller</th>
     <th><img src="docs/art/icon-phone.png" alt="" width="20"> Phone</th>
   </tr>
   <tr>
     <td><b>Move</b></td>
     <td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows</td>
+    <td>Stick or D-pad</td>
     <td>Joystick</td>
   </tr>
   <tr>
     <td><b>Use station</b></td>
     <td><kbd>Space</kbd></td>
+    <td><kbd>A</kbd> (Xbox) or <kbd>✕</kbd> (PlayStation)</td>
     <td><img src="docs/art/icon-bolt.png" alt="Lightning" width="20"> button</td>
   </tr>
   <tr>
     <td><b>Pause / room menu</b></td>
     <td><kbd>Esc</kbd> or <kbd>P</kbd></td>
+    <td><kbd>Start</kbd></td>
     <td><img src="docs/art/icon-pause.png" alt="Pause" width="20"> button (<img src="docs/art/icon-door.png" alt="door" width="20"> online)</td>
   </tr>
   <tr>
     <td><b>Mute</b></td>
     <td><kbd>M</kbd></td>
+    <td>In the menus</td>
     <td><img src="docs/art/icon-sound.png" alt="Speaker" width="20"> button</td>
   </tr>
   <tr>
     <td><b>Skip the tutorial</b></td>
     <td><kbd>T</kbd></td>
+    <td><kbd>Select</kbd></td>
     <td><b>SKIP</b> button</td>
   </tr>
   <tr>
     <td><b>Zoom</b></td>
     <td>—</td>
+    <td>—</td>
     <td><b>+</b> and <b>−</b> buttons on the left edge</td>
   </tr>
 </table>
 
+In the menus, move with the stick or the arrow keys, confirm with <kbd>A</kbd> / <kbd>✕</kbd> and go back with <kbd>B</kbd> / <kbd>○</kbd>. If a controller disconnects, the game pauses and waits for it.
+
 On phones, play in landscape. Solo games pause themselves if you rotate to portrait or switch tabs.
 
-The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language and the CRT screen effect, and brings the tutorial back.
+The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language, full screen and the CRT screen effect, and brings the tutorial back.
 
 <h2 id="recipes" align="center"><img src="docs/art/title-recipes.png" alt="Recipes" width="820"></h2>
 
@@ -247,6 +276,21 @@ npm run dev
 
 Then open the URL Vite prints (usually `http://localhost:5173`). To try the online mode alone, open it in two tabs. `npm run build` creates the production version in `dist/`.
 
+### Building the apps
+
+The apps are the same game, packed: `apps/desktop` (Electron) and `apps/android` (Capacitor). After `npm run build`:
+
+- **Computer:** in `apps/desktop`, run `npm install` and then `npm start` to open it, or `npm run build` to create the installer.
+- **Android:** in `apps/android`, run `npm install`, `npm run sync` and `npm run open` (needs Android Studio).
+
+To publish, raise the version in `package.json` and push a tag with the same number, like `v1.0.0`. GitHub builds everything and puts it in **Releases**. Before the first time, create the Android signing key:
+
+```bash
+keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias fnaf-pizza -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then save two repository secrets: `ANDROID_KEYSTORE_BASE64` (the file in base64) and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of the file and never commit it: without it, nobody can update the app they installed.
+
 ### Turning on the world ranking
 
 The scores live in a Redis database that has to be connected once:
@@ -262,7 +306,8 @@ Without a database, or with `npm run dev` (which doesn't run the `/api` function
 - **[Kaplay](https://kaplayjs.com)**: game engine (scenes, input, drawing, audio)
 - **[PeerJS](https://peerjs.com)**: online rooms. The browsers connect straight to each other (WebRTC), so there is no game server
 - **[Vite](https://vite.dev)**: dev server and build
-- **[Vercel](https://vercel.com)**: hosting, plus one function for the ranking
+- **[Electron](https://www.electronjs.org)** and **[Capacitor](https://capacitorjs.com)**: computer and Android apps
+- **[Vercel](https://vercel.com)**: hosting, plus the functions for the ranking and for moving your progress
 - **[Upstash Redis](https://upstash.com)**: ranking database
 
 <h2 id="license" align="center"><img src="docs/art/title-license.png" alt="License" width="820"></h2>

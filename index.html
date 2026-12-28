@@ -21,7 +21,10 @@
     <meta property="og:image:width" content="1456" />
     <meta property="og:image:height" content="826" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0d0b14" />
     <link rel="icon" href="data:," />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <style>
       * {
         margin: 0;
@@ -72,6 +75,17 @@
           0 0 0 8px #f5852a,
           0 0 0 12px #0d0b14,
           12px 12px 0 12px #171224;
+      }
+
+      /* Full screen: no frame. On the TV, a small margin for sets that crop the edges */
+      .tv #game-frame {
+        width: min(96vw, 192vh);
+        box-shadow: none;
+      }
+
+      .fullscreen:not(.mobile):not(.tv) #game-frame {
+        width: min(100vw, 200vh);
+        box-shadow: none;
       }
 
       /* --zoom comes from src/zoom.js */

@@ -24,6 +24,8 @@ import {
   addButton,
   showFeedback,
 } from "../ui.js";
+import { onBack, onConfirm } from "../nav.js";
+import { siteUrl } from "../platform.js";
 import { getPlayerName, newRunId } from "../ranking.js";
 import { createRoom } from "../net.js";
 import {
@@ -63,7 +65,7 @@ function createNewRoom() {
     width: 200,
     tone: "dim",
   });
-  k.onKeyPress("escape", () => k.go("menu"));
+  onBack(() => k.go("menu"));
 
   let left = false;
   k.onSceneLeave(() => {
@@ -117,7 +119,8 @@ function showRoom(session) {
     },
   ]);
 
-  const link = `${window.location.origin}${window.location.pathname}?sala=${session.code}`;
+  // No app, o convite abre o jogo no site
+  const link = siteUrl(`/?sala=${session.code}`);
   const copyText = t("{clipboard} COPIAR LINK DE CONVITE");
   const copyButton = addButton(
     copyText,
@@ -226,7 +229,7 @@ function showRoom(session) {
       tone: "dim",
     });
     addShop(CX + 112);
-    k.onKeyPress("escape", leave);
+    onBack(leave);
     return;
   }
 
@@ -258,12 +261,13 @@ function showRoom(session) {
   const startButton = addButton(t("INICIAR"), k.vec2(CX + 190, 466), start, {
     width: 200,
     height: 44,
+    first: true,
   });
   // Apagado até ter pelo menos 2 pessoas
   startButton.onUpdate(() => {
     startButton.tone = session.players.length < 2 ? "dim" : "green";
   });
 
-  k.onKeyPress("enter", start);
-  k.onKeyPress("escape", leave);
+  onConfirm(start);
+  onBack(leave);
 }

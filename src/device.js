@@ -1,14 +1,51 @@
+import { desktop, isAndroidApp } from "./platform.js";
+
 // ==================== DEVICE & ORIENTATION ====================
+// TV ou TV Box: Android sem tela de toque, ou navegador que se diz de TV
+export const isTV =
+  (/Android/i.test(navigator.userAgent) && navigator.maxTouchPoints === 0) ||
+  /\bTV\b|SmartTV|GoogleTV|Web0S|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
+
 export const isMobile =
-  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobi/i.test(
+  !isTV &&
+  (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobi/i.test(
     navigator.userAgent,
   ) ||
-  (navigator.maxTouchPoints > 0 &&
-    window.matchMedia("(pointer: coarse)").matches);
+    (navigator.maxTouchPoints > 0 &&
+      window.matchMedia("(pointer: coarse)").matches));
 
-// O index.html usa essa classe para escolher entre o layout de celular e o de
-// computador (a largura da tela enganava: celular deitado passa de 768 px)
+// O index.html usa essas classes para escolher entre o layout de celular, o de
+// computador e o de TV (a largura da tela enganava: celular deitado passa de 768 px)
 document.documentElement.classList.toggle("mobile", isMobile);
+document.documentElement.classList.toggle("tv", isTV);
+
+// ==================== TELA CHEIA ====================
+// O app do Android já abre em tela cheia, e o iPhone não deixa a página pedir
+export const canFullscreen = !isTV && !isAndroidApp && (desktop !== null || document.fullscreenEnabled === true);
+
+// Pela opção do jogo, ou pelo F11 e pelo site instalado (display-mode)
+const displayMode = window.matchMedia("(display-mode: fullscreen)");
+const pageFullscreen = () => document.fullscreenElement !== null || displayMode.matches;
+// No app de PC o navegador não conta que está em tela cheia: vê se a janela cobre a tela toda
+const coversScreen = () => window.innerWidth >= screen.width - 1 && window.innerHeight >= screen.height - 1;
+export const isFullscreen = () => (desktop ? coversScreen() : pageFullscreen());
+
+// O index.html tira a moldura
+const updateFullscreen = () => document.documentElement.classList.toggle("fullscreen", isFullscreen());
+updateFullscreen();
+window.addEventListener("resize", updateFullscreen);
+document.addEventListener("fullscreenchange", updateFullscreen);
+displayMode.addEventListener("change", updateFullscreen);
+
+export async function toggleFullscreen() {
+  const on = !isFullscreen();
+  if (desktop) return desktop.setFullscreen(on);
+  if (!on) return document.exitFullscreen();
+  await document.documentElement.requestFullscreen();
+  // ESC é o botão de pausa: sem isto, o navegador usaria para sair da tela cheia
+  // (segurar ESC continua saindo)
+  await navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
+}
 
 let portrait = false;
 // A cena de jogo registra o que fazer quando a aba some ou o celular fica em pé
@@ -50,9 +87,24 @@ export function initDevice() {
 export const mobileInput = { x: 0, y: 0, action: false };
 const mobileControls = document.getElementById("mobileControls");
 
-export function setMobileControlsVisible(visible) {
+// wanted: a cena usa o joystick · paused: estão jogando com um controle de verdade
+let touchWanted = false;
+let touchPaused = false;
+export const touchControlsShown = () => isMobile && touchWanted && !touchPaused;
+
+function updateTouchControls() {
   releaseJoystick();
-  mobileControls.classList.toggle("active", isMobile && visible);
+  mobileControls.classList.toggle("active", touchControlsShown());
+}
+
+export function setMobileControlsVisible(visible) {
+  touchWanted = visible;
+  updateTouchControls();
+}
+
+export function setTouchPaused(paused) {
+  touchPaused = paused;
+  updateTouchControls();
 }
 
 // Tocar duas vezes rápido (no botão de ação, por exemplo) ampliava a página no Safari e não tinha como voltar.

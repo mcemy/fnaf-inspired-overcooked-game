@@ -17,7 +17,24 @@ import { ICON } from "./icons.js";
 import { t, language, toggleLanguage } from "./i18n.js";
 import { box, drawBox, drawShade } from "./draw.js";
 import { isMuted, toggleMute, playSfx } from "./audio.js";
-import { isMobile, setNativeKeyboardTarget } from "./device.js";
+import {
+  canFullscreen,
+  isFullscreen,
+  isMobile,
+  setNativeKeyboardTarget,
+  toggleFullscreen,
+} from "./device.js";
+import { padIcons, showPadHints, usingTouch } from "./gamepad.js";
+import {
+  closeModal,
+  currentModal,
+  isFocused,
+  isFocusShown,
+  isModalOpen,
+  registerButton,
+  setModal,
+  setTyping,
+} from "./nav.js";
 import { toggleCrt, isCrtOn } from "./crt.js";
 import { settings, setSetting, VOLUME_MAX } from "./settings.js";
 import { sceneSprite } from "./themes.js";
@@ -25,22 +42,9 @@ import { sceneSprite } from "./themes.js";
 // Enquanto alguém digita um nome/código, a tecla M não pode mutar o jogo
 const typing = { active: false };
 
-export function resetTyping() {
-  typing.active = false;
-  modal = null;
-  setNativeKeyboardTarget(null);
-}
-
-// ==================== JANELA POR CIMA ====================
-// Com uma janela aberta (opções), só os botões dela respondem
-let modal = null;
-export const isModalOpen = () => modal !== null;
-
-export function closeModal() {
-  if (!modal) return false;
-  modal.destroy();
-  modal = null;
-  return true;
+export function setTypingActive(active) {
+  typing.active = active;
+  if (!active) setNativeKeyboardTarget(null);
 }
 
 // ==================== UI HELPERS ====================
@@ -127,11 +131,21 @@ const TONES = {
 const PRESS_TIME = 0.07;
 const DEPTH = 4;
 
+// first: o que já vem selecionado para quem joga no controle
+// focusable: false deixa o botão só para o mouse e o toque
 export function addButton(
   text,
   pos,
   onPress,
-  { width = 240, height = 54, scale = 1, tone = "green", parent = k } = {},
+  {
+    width = 240,
+    height = 54,
+    scale = 1,
+    tone = "green",
+    parent = k,
+    first = false,
+    focusable = true,
+  } = {},
 ) {
   const button = parent.add([
     k.rect(width, height),
@@ -142,12 +156,35 @@ export function addButton(
     k.z(20),
     {
       tone,
+      first,
       label: { text },
       pressed: false,
+      // Com o mouse em cima, ou selecionado no controle
+      isHot() {
+        return isFocusShown() ? isFocused(this) : this.isHovering() && canPress();
+      },
+      // Afunda primeiro, age logo depois: dá tempo de ver o botão descer
+      press() {
+        if (this.hidden || this.pressed || !canPress()) return;
+        this.pressed = true;
+        playSfx("blip");
+        k.wait(PRESS_TIME, () => {
+          if (!this.exists()) return;
+          this.pressed = false;
+          onPress();
+        });
+      },
       draw() {
         const [face, light, dark] = TONES[this.tone];
-        const hover = this.isHovering() && canPress();
+        const hover = this.isHot();
         const sink = this.pressed ? DEPTH : 0;
+        // Moldura piscando em volta do selecionado: dá para achar de longe, na TV
+        if (isFocused(this)) {
+          drawBox(0, DEPTH / 2, width + 12, height + 12 + DEPTH, {
+            fill: C.ink,
+            border: frameAt(4, 2) ? YELLOW : ORANGE,
+          });
+        }
         drawBox(0, sink, width, height, {
           fill: hover ? light : face,
           border: hover ? WHITE : C.ink,
@@ -165,21 +202,12 @@ export function addButton(
     },
   ]);
 
-  const canPress = () => modal === null || button.parent === modal;
+  const canPress = () => !isModalOpen() || button.parent === currentModal();
 
   button.onHover(() => canPress() && k.setCursor("pointer"));
   button.onHoverEnd(() => k.setCursor("default"));
-  // Afunda primeiro, age logo depois: dá tempo de ver o botão descer
-  button.onClick(() => {
-    if (button.hidden || button.pressed || !canPress()) return;
-    button.pressed = true;
-    playSfx("blip");
-    k.wait(PRESS_TIME, () => {
-      if (!button.exists()) return;
-      button.pressed = false;
-      onPress();
-    });
-  });
+  button.onClick(() => button.press());
+  if (focusable) registerButton(button);
 
   return button;
 }
@@ -192,6 +220,7 @@ export function addCornerButton(icon, slot, onPress) {
     tone: "dim",
   });
   button.z = 150;
+  button.corner = true;
   return button;
 }
 
@@ -275,12 +304,12 @@ export function addStars(count, y, { spacing = 92 } = {}) {
 // extra: linhas a mais no fim, cada uma { label, button, onPress }
 // onLanguage: trocou o idioma; quem abriu refaz os textos e abre as opções de novo
 export function openOptions({ extra = [], onLanguage } = {}) {
-  if (modal) return;
+  if (isModalOpen()) return;
   const cx = GAME_WIDTH / 2;
-  const height = 338 + extra.length * 48;
+  const height = 338 + (extra.length + (canFullscreen ? 1 : 0)) * 48;
   const top = GAME_HEIGHT / 2 - height / 2;
-  modal = k.add([k.z(500)]);
-  const parent = modal;
+  const parent = k.add([k.z(500)]);
+  setModal(parent);
 
   parent.add([
     k.z(1),
@@ -332,22 +361,21 @@ export function openOptions({ extra = [], onLanguage } = {}) {
   volume(t("{note}  Música"), "music");
   volume(t("{soundOn}  Efeitos"), "sfx");
 
-  const crtY = row(t("{tv}  Tela de tubo (CRT)"));
-  const crtText = () => t(isCrtOn() ? "LIGADA" : "DESLIGADA");
-  const crt = addButton(
-    crtText(),
-    k.vec2(cx + 160, crtY),
-    () => {
-      toggleCrt();
-      refresh();
-    },
-    { width: 156, height: 36, parent },
-  );
-  const refresh = () => {
-    crt.label.text = crtText();
-    crt.tone = isCrtOn() ? "green" : "dim";
+  const toggle = (label, isOn, change) => {
+    const button = addButton("", k.vec2(cx + 160, row(label)), change, { width: 156, height: 36, parent });
+    const refresh = () => {
+      button.label.text = t(isOn() ? "LIGADA" : "DESLIGADA");
+      button.tone = isOn() ? "green" : "dim";
+    };
+    refresh();
+    button.onUpdate(refresh);
   };
-  refresh();
+  toggle(t("{tv}  Tela de tubo (CRT)"), isCrtOn, toggleCrt);
+  if (canFullscreen) {
+    toggle(t("{tv}  Tela cheia"), isFullscreen, () =>
+      toggleFullscreen().catch(() => playSfx("error")),
+    );
+  }
 
   // Com o nome nos dois idiomas, para quem não entende o que está na tela
   const english = language() === "en";
@@ -374,7 +402,7 @@ export function openOptions({ extra = [], onLanguage } = {}) {
     );
   });
 
-  addButton(t("PRONTO"), k.vec2(cx, y + 8), closeModal, { width: 200, height: 44, parent });
+  addButton(t("PRONTO"), k.vec2(cx, y + 8), closeModal, { width: 200, height: 44, parent, first: true });
 }
 
 // ==================== CODE INPUT (estilo fliperama) ====================
@@ -401,6 +429,15 @@ export function createInputGroup() {
   // Um handler por tecla para o grupo todo: se cada campo escutasse sozinho,
   // a letra que completa um campo também cairia no próximo
   const toActive = (key) => (...args) => group.active?.keys[key]?.(...args);
+  setTyping({
+    onStep: (step) => toActive({ left: "onLeft", right: "onRight", up: "onUp", down: "onDown" }[step])(),
+    onPad(pressed) {
+      if (pressed.has("start")) toActive("onEnter")();
+      else if (pressed.has("south")) toActive("onAdvance")();
+      else if (pressed.has("west")) toActive("onBackspace")();
+      else if (pressed.has("north")) group.next();
+    },
+  });
   k.onCharInput(toActive("onChar"));
   k.onKeyPressRepeat("backspace", toActive("onBackspace"));
   k.onKeyPressRepeat("left", toActive("onLeft"));
@@ -408,10 +445,72 @@ export function createInputGroup() {
   k.onKeyPressRepeat("up", toActive("onUp"));
   k.onKeyPressRepeat("down", toActive("onDown"));
   k.onKeyPress("enter", toActive("onEnter"));
-  k.onKeyPress("escape", toActive("onCancel"));
   k.onKeyPress("tab", () => group.next());
 
   return group;
+}
+
+// Casinhas com uma letra cada, sem desenho nenhum: também servem para os nomes da
+// partida local (src/scenes/local.js). onChange(texto) e onComplete são opcionais.
+export function createSlots({ length, charset, initial = "", onChange, onComplete }) {
+  const slots = Array.from({ length }, (_, i) =>
+    charset.includes(initial[i]) ? initial[i] : "",
+  );
+  const last = length - 1;
+  const editor = {
+    slots,
+    cursor: Math.min(slots.filter(Boolean).length, last),
+    // Já veio com texto: a primeira letra digitada substitui tudo
+    fresh: false,
+    value: () => slots.join(""),
+    type(ch) {
+      const c = ch.toUpperCase();
+      if (c.length !== 1 || !charset.includes(c)) return;
+      if (editor.fresh) editor.clear();
+      const filledLast = editor.cursor === last;
+      slots[editor.cursor] = c;
+      editor.cursor = Math.min(editor.cursor + 1, last);
+      changed();
+      if (filledLast) onComplete?.();
+    },
+    clear() {
+      slots.fill("");
+      editor.cursor = 0;
+      editor.fresh = false;
+    },
+    backspace() {
+      if (editor.fresh) editor.clear();
+      else if (slots[editor.cursor]) slots[editor.cursor] = "";
+      else if (editor.cursor > 0) slots[--editor.cursor] = "";
+      changed();
+    },
+    move(step) {
+      editor.fresh = false;
+      editor.cursor = k.clamp(editor.cursor + step, 0, last);
+    },
+    cycle(step, i = editor.cursor) {
+      editor.fresh = false;
+      editor.cursor = i;
+      // indexOf("") daria 0: casinha vazia começa do primeiro caractere
+      const idx = slots[i] ? charset.indexOf(slots[i]) : -1;
+      const next =
+        idx === -1
+          ? step > 0
+            ? 0
+            : charset.length - 1
+          : (idx + step + charset.length) % charset.length;
+      slots[i] = charset[next];
+      changed();
+    },
+    // A/X no controle: vai para a próxima letra e, no fim, devolve true (pode confirmar)
+    advance() {
+      if (editor.fresh || !slots[editor.cursor] || editor.cursor === last) return true;
+      editor.move(1);
+      return false;
+    },
+  };
+  const changed = () => onChange?.(editor.value());
+  return editor;
 }
 
 export function addCodeInput({
@@ -421,7 +520,6 @@ export function addCodeInput({
   pos,
   label = "",
   onSubmit,
-  onCancel,
   onChange,
   // Chamado quando a última casinha é preenchida digitando
   onComplete,
@@ -432,13 +530,10 @@ export function addCodeInput({
 }) {
   typing.active = true;
 
-  const slots = Array.from({ length }, (_, i) =>
-    charset.includes(initial[i]) ? initial[i] : "",
-  );
-  let cursor = Math.min(slots.filter(Boolean).length, length - 1);
+  const editor = createSlots({ length, charset, initial, onChange, onComplete });
+  const { slots, value } = editor;
   let enabled = true;
-  // Acabou de ganhar foco com texto: a primeira tecla substitui tudo
-  let fresh = false;
+  const whenEnabled = (action) => (...args) => enabled && action(...args);
 
   const gap = slotWidth + Math.round(slotWidth * 0.22);
   const startX = pos.x - ((length - 1) * gap) / 2;
@@ -448,80 +543,27 @@ export function addCodeInput({
 
   const input = {};
   const isActive = () => group.active === input;
-  const value = () => slots.join("");
-  const changed = () => onChange?.(value());
-
-  function typeChar(ch) {
-    if (!enabled) return;
-    const c = ch.toUpperCase();
-    if (c.length !== 1 || !charset.includes(c)) return;
-    if (fresh) {
-      slots.fill("");
-      cursor = 0;
-      fresh = false;
-    }
-    const filledLast = cursor === length - 1;
-    slots[cursor] = c;
-    cursor = Math.min(cursor + 1, length - 1);
-    changed();
-    if (filledLast) onComplete?.();
-  }
-
-  function backspace() {
-    if (!enabled) return;
-    if (fresh) {
-      slots.fill("");
-      cursor = 0;
-      fresh = false;
-    } else if (slots[cursor]) {
-      slots[cursor] = "";
-    } else if (cursor > 0) {
-      cursor--;
-      slots[cursor] = "";
-    }
-    changed();
-  }
-
-  function move(step) {
-    if (!enabled) return;
-    fresh = false;
-    cursor = k.clamp(cursor + step, 0, length - 1);
-  }
-
-  function cycle(i, step) {
-    if (!enabled) return;
-    fresh = false;
-    cursor = i;
-    // indexOf("") daria 0: casinha vazia começa do primeiro caractere
-    const idx = slots[i] ? charset.indexOf(slots[i]) : -1;
-    const next =
-      idx === -1
-        ? step > 0
-          ? 0
-          : charset.length - 1
-        : (idx + step + charset.length) % charset.length;
-    slots[i] = charset[next];
-    changed();
-  }
-
-  function submit() {
-    if (enabled) onSubmit?.(value());
-  }
+  const submit = () => onSubmit?.(value());
 
   input.keys = {
-    onChar: typeChar,
-    onBackspace: backspace,
-    onLeft: () => move(-1),
-    onRight: () => move(1),
-    onUp: () => cycle(cursor, 1),
-    onDown: () => cycle(cursor, -1),
-    onEnter: submit,
-    onCancel: () => onCancel?.(),
+    onChar: whenEnabled(editor.type),
+    onBackspace: whenEnabled(editor.backspace),
+    onLeft: whenEnabled(() => editor.move(-1)),
+    onRight: whenEnabled(() => editor.move(1)),
+    onUp: whenEnabled(() => editor.cycle(1)),
+    onDown: whenEnabled(() => editor.cycle(-1)),
+    onEnter: whenEnabled(submit),
+    // No último campo confirma; nos outros, passa para o próximo
+    onAdvance: whenEnabled(() => {
+      if (!editor.advance()) return;
+      if (group.inputs.at(-1) === input) submit();
+      else group.next();
+    }),
   };
   input.focused = (selectAll) => {
-    fresh = selectAll && slots.some(Boolean);
-    if (fresh) cursor = 0;
-    else if (!slots[cursor]) cursor = Math.max(0, slots.indexOf(""));
+    editor.fresh = selectAll && slots.some(Boolean);
+    if (editor.fresh) editor.cursor = 0;
+    else if (!slots[editor.cursor]) editor.cursor = Math.max(0, slots.indexOf(""));
   };
 
   // Clicar/tocar num campo ativa ele
@@ -542,9 +584,9 @@ export function addCodeInput({
           });
         }
         slots.forEach((ch, i) => {
-          const selected = active && i === cursor;
+          const selected = active && i === editor.cursor;
           drawBox(slotX(i), pos.y, slotWidth, slotHeight, {
-            fill: fresh && active ? C.plum : C.ink,
+            fill: editor.fresh && active ? C.plum : C.ink,
             border: selected ? YELLOW : C.haze,
           });
           drawText({
@@ -573,19 +615,20 @@ export function addCodeInput({
     tapArea.onClick(() => {
       if (!enabled) return;
       activate();
-      fresh = false;
-      cursor = i;
+      editor.fresh = false;
+      editor.cursor = i;
     });
 
     const arrow = {
       width: slotWidth - 8,
       height: arrowHeight,
       tone: "dim",
+      focusable: false,
     };
     const press = (step) => () => {
       if (!enabled) return;
       activate();
-      cycle(i, step);
+      editor.cycle(step, i);
     };
     addButton(ICON.up, k.vec2(slotX(i), pos.y - arrowOffset), press(1), arrow);
     addButton(ICON.down, k.vec2(slotX(i), pos.y + arrowOffset), press(-1), arrow);
@@ -605,8 +648,27 @@ export function addCodeInput({
   };
 }
 
-// Texto que só aparece no computador (atalhos de teclado)
-export function addKeyHint(text, y) {
-  if (isMobile) return null;
-  return addLabel(text, k.vec2(GAME_WIDTH / 2, y), { color: GRAY });
+// Troca as teclas de uma dica pelos botões do controle:
+// "ESPAÇO: continuar · ESC: menu" vira "(A) continuar · (B) menu"
+export function withPadButtons(text) {
+  const { south, east } = padIcons();
+  return text
+    .split(" · ")
+    .filter((part) => !/^(TAB|Q): /.test(part))
+    .map((part) => part.replace(/^(\S+): /, (_, key) => `${key === "ESC" ? east : south} `))
+    .join(" · ");
 }
+
+// Dica de atalhos, conforme o que a pessoa está usando. pad: texto próprio para o
+// controle · touch: o que mostrar no celular (sem ele, nada)
+export function addKeyHint(text, y, { pad = () => withPadButtons(text), touch = null, parent = k } = {}) {
+  if (isMobile && !touch) return null;
+  const current = () => (showPadHints() ? pad() : usingTouch() && touch ? touch : text);
+  const label = addLabel(current(), k.vec2(GAME_WIDTH / 2, y), { color: GRAY, parent });
+  label.onUpdate(() => (label.text = current()));
+  return label;
+}
+
+// Dica das telas de digitar com o controle
+export const padTypingHint = () =>
+  t("{dpad} trocar letra · {south} avançar · {west} apagar · {east} voltar", padIcons());
