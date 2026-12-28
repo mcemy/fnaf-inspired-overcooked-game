@@ -5,7 +5,7 @@
   "redirects": [
     {
       "source": "/apk",
-      "destination": "https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/download/teste/FNAF-Pizza-Kitchen-Android.apk",
+      "destination": "https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Android.apk",
       "permanent": false
     }
   ]

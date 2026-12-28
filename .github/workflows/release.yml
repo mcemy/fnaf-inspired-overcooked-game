@@ -1,6 +1,6 @@
 # Monta os apps e publica no GitHub Releases quando chega uma tag de versão (v1.0.0).
-# Pelo botão "Run workflow" ele monta e troca os arquivos da versão de teste, que são os dos
-# links do readme e de fnaf-pizza.vercel.app/apk (vercel.json).
+# Os links do readme e de fnaf-pizza.vercel.app/apk (vercel.json) baixam sempre a mais nova.
+# Pelo botão "Run workflow" ele troca só os arquivos da versão "teste", à parte.
 name: Apps
 
 on:

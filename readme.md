@@ -163,9 +163,9 @@ Run the same kitchen with your friends, each one on their own device and with th
 
 | Device | How |
 | --- | --- |
-| **Windows** | [Download the installer](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/download/teste/FNAF-Pizza-Kitchen-Windows.exe) |
-| **Linux** | [Download the AppImage](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/download/teste/FNAF-Pizza-Kitchen-Linux.AppImage) and allow it to run as a program |
-| **Android phone, Android TV, Google TV, TV Box** | Open [fnaf-pizza.vercel.app/apk](https://fnaf-pizza.vercel.app/apk) to download the test APK (Android 8 or newer). On the TV, type that address in the **Downloader** app |
+| **Windows** | [Download the installer](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Windows.exe) |
+| **Linux** | [Download the AppImage](https://github.com/mcemy/fnaf-inspired-overcooked-game/releases/latest/download/FNAF-Pizza-Kitchen-Linux.AppImage) and allow it to run as a program |
+| **Android phone, Android TV, Google TV, TV Box** | Open [fnaf-pizza.vercel.app/apk](https://fnaf-pizza.vercel.app/apk) to download the APK (Android 8 or newer). On the TV, type that address in the **Downloader** app |
 | **iPhone and iPad** | Open the [site](https://fnaf-pizza.vercel.app) in Safari, tap **Share** and then **Add to Home Screen** |
 
 - Windows and Android may warn that they don't know the app, because it doesn't come from a store.
