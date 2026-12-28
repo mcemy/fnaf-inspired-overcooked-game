@@ -315,7 +315,7 @@ export function registerMenuScenes() {
     );
     addKeyHint(t("ENTER: confirmar · ESC: voltar"), 432, {
       pad: padTypingHint,
-      touch: t("Toque na tela pra abrir o teclado, ou use as setas"),
+      touch: t("Use as setas para escolher as letras"),
     });
   });
 
@@ -426,7 +426,7 @@ export function registerMenuScenes() {
     addButton(t("ENTRAR"), k.vec2(CX + 115, 396), connect, { width: 200 });
     addKeyHint(t("TAB: trocar campo · ENTER: entrar · ESC: voltar"), 448, {
       pad: padTypingHint,
-      touch: t("Toque num campo pra abrir o teclado, ou use as setas"),
+      touch: t("Use as setas para escolher as letras"),
     });
   });
 }

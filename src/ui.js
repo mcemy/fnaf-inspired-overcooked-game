@@ -21,7 +21,6 @@ import {
   canFullscreen,
   isFullscreen,
   isMobile,
-  setNativeKeyboardTarget,
   toggleFullscreen,
 } from "./device.js";
 import { padIcons, showPadHints, usingTouch } from "./gamepad.js";
@@ -44,7 +43,6 @@ const typing = { active: false };
 
 export function setTypingActive(active) {
   typing.active = active;
-  if (!active) setNativeKeyboardTarget(null);
 }
 
 // ==================== UI HELPERS ====================
@@ -407,7 +405,7 @@ export function openOptions({ extra = [], onLanguage } = {}) {
 
 // ==================== CODE INPUT (estilo fliperama) ====================
 // Casinhas de letras: digita direto no teclado, ou ↑↓ troca a letra e ←→ muda de casinha.
-// No toque tem setas em cada casinha e, tocando na tela, abre o teclado do celular.
+// No toque, as setas em cada casinha: o teclado do celular taparia a tela toda.
 //
 // Vários campos na mesma tela (ID da sala + nome) formam um grupo: o teclado
 // vai só para o campo ativo, TAB troca de campo, e tocar num campo ativa ele.
@@ -417,7 +415,6 @@ export function createInputGroup() {
   group.focus = (input, { selectAll = false } = {}) => {
     group.active = input;
     input.focused(selectAll);
-    setNativeKeyboardTarget(input.keys);
   };
 
   group.next = () => {
@@ -513,6 +510,25 @@ export function createSlots({ length, charset, initial = "", onChange, onComplet
   return editor;
 }
 
+// Segurando a seta, as letras vão passando
+const HOLD_FIRST = 0.4;
+const HOLD_NEXT = 0.12;
+function repeatWhileHeld(button, action) {
+  let next = null;
+  button.onClick(() => (next = HOLD_FIRST));
+  button.onUpdate(() => {
+    if (next === null) return;
+    if (!k.isMouseDown() || !button.isHovering()) {
+      next = null;
+      return;
+    }
+    next -= k.dt();
+    if (next > 0) return;
+    next = HOLD_NEXT;
+    action();
+  });
+}
+
 export function addCodeInput({
   length,
   charset,
@@ -538,7 +554,8 @@ export function addCodeInput({
   const gap = slotWidth + Math.round(slotWidth * 0.22);
   const startX = pos.x - ((length - 1) * gap) / 2;
   const slotX = (i) => snap(startX + i * gap);
-  const arrowHeight = Math.round(slotHeight * 0.38);
+  // No celular são o único jeito de escrever: maiores, para o dedo
+  const arrowHeight = isMobile ? 40 : Math.round(slotHeight * 0.38);
   const arrowOffset = slotHeight / 2 + arrowHeight / 2 + 6;
 
   const input = {};
@@ -620,7 +637,7 @@ export function addCodeInput({
     });
 
     const arrow = {
-      width: slotWidth - 8,
+      width: isMobile ? slotWidth : slotWidth - 8,
       height: arrowHeight,
       tone: "dim",
       focusable: false,
@@ -630,8 +647,10 @@ export function addCodeInput({
       activate();
       editor.cycle(step, i);
     };
-    addButton(ICON.up, k.vec2(slotX(i), pos.y - arrowOffset), press(1), arrow);
-    addButton(ICON.down, k.vec2(slotX(i), pos.y + arrowOffset), press(-1), arrow);
+    const addArrow = (icon, y, step) =>
+      repeatWhileHeld(addButton(icon, k.vec2(slotX(i), y), press(step), arrow), press(step));
+    addArrow(ICON.up, pos.y - arrowOffset, 1);
+    addArrow(ICON.down, pos.y + arrowOffset, -1);
   });
 
   group.inputs.push(input);

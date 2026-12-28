@@ -4,7 +4,7 @@ const { version } = require("../../package.json");
 module.exports = {
   appId: "app.vercel.fnaf_pizza",
   extraMetadata: { version },
-  files: ["main.cjs", "preload.cjs", "icon.png", { from: "../../dist", to: "dist" }],
+  files: ["main.cjs", "preload.cjs", "update.cjs", "icon.png", { from: "../../dist", to: "dist" }],
   directories: { output: "release" },
   // O jogo já traz os textos dele: tira as traduções do navegador que não usa
   electronLanguages: ["pt-BR", "en-US"],

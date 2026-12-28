@@ -118,7 +118,7 @@ function showReceive({ goTo, toStep, isOver }) {
   addButton(t("TRAZER"), k.vec2(CX + 115, 390), () => receive(input.value()), { width: 200 });
   addKeyHint(t("ENTER: confirmar · ESC: voltar"), 436, {
     pad: padTypingHint,
-    touch: t("Toque na tela pra abrir o teclado, ou use as setas"),
+    touch: t("Use as setas para escolher as letras"),
   });
   onBack(back);
 }

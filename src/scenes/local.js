@@ -2,7 +2,7 @@ import { k, C, WHITE, ORANGE, GREEN, YELLOW, GRAY, playerColor, drawText, frameA
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { GAME_WIDTH, MAX_LOCAL, NAME_CHARS, NAME_LENGTH } from "../config.js";
-import { isMobile, setNativeKeyboardTarget } from "../device.js";
+import { isMobile } from "../device.js";
 import { onPadLost, padIcons, pads } from "../gamepad.js";
 import { onBack, takeOverPads } from "../nav.js";
 import { playSfx, playMusic } from "../audio.js";
@@ -207,23 +207,6 @@ export function registerLocalScene() {
     const startButton = addButton(t("INICIAR"), k.vec2(CX + 220, 466), start, button);
     startButton.onUpdate(() => {
       startButton.tone = taken().length > 1 && taken().every((seat) => seat.ready) ? "green" : "dim";
-    });
-
-    // No celular, tocar na tela abre o teclado só enquanto há um nome para escrever
-    let keyboardOpen = false;
-    k.onUpdate(() => {
-      const open = typing() !== null;
-      if (open === keyboardOpen) return;
-      keyboardOpen = open;
-      setNativeKeyboardTarget(
-        open
-          ? {
-              onChar: (ch) => typing()?.editor.type(ch),
-              onBackspace: () => press("device", "erase"),
-              onEnter: () => press("device", "confirm"),
-            }
-          : null,
-      );
     });
 
     // Um lugar: vazio convida a entrar; ocupado mostra o Freddy e o nome

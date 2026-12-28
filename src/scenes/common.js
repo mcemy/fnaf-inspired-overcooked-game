@@ -41,6 +41,8 @@ export function enterScene({ inGame, theme }) {
   k.setCursor("default");
   addSoundButton();
   openScreen();
+  // Abriu e está rodando: os apps confirmam a versão baixada (GameUpdate.java e update.cjs)
+  k.wait(1, () => (window.gameReady = true));
 }
 
 export function starsFor(recipes, thresholds = STAR_THRESHOLDS) {

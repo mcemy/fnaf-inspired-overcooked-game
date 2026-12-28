@@ -1,6 +1,7 @@
 // ==================== TESTE NO ANDROID VIRTUAL ====================
 // Roda no GitHub (.github/workflows/android-test.yml): instala o APK num celular ou numa TV
 // virtual, joga com toque, controle remoto e controles virtuais, e guarda fotos da tela.
+// O APK tem que estar marcado como antigo, para o teste ver a atualização.
 //   node test.mjs phone|tv jogo.apk
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -53,7 +54,12 @@ async function connect(port, wait = 20) {
 }
 
 let game = null;
-async function openApp() {
+const until = async (test, seconds) => { for (let i = 0; i < seconds * 2; i++) { if (await test()) return true; await sleep(500); } return false; };
+const ready = () => game?.run("Boolean(window.gameReady)");
+const isOld = async () => (await game.run("document.title")).startsWith("ANTIGA");
+const downloaded = () => sh("logcat -d -s GameUpdate").includes("Versão nova pronta");
+// seconds: quanto esperar o jogo abrir
+async function openApp(seconds = 40) {
   const category = isTV ? "LEANBACK_LAUNCHER" : "LAUNCHER";
   sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.${category} -n ${APP}/.MainActivity`);
   game?.close();
@@ -65,8 +71,8 @@ async function openApp() {
     adb("forward", "tcp:9444", `localabstract:webview_devtools_remote_${pid}`);
     game = await connect(9444, 3);
   }
-  if (game) for (let i = 0; i < 40 && !(await game.run(`document.readyState === "complete" && !document.querySelector(".loading")`)); i++) await sleep(500);
-  await sleep(3000);
+  if (game) await until(ready, seconds);
+  await sleep(1500);
 }
 const inFront = () => /ResumedActivity.*fnaf_pizza/.test(sh("dumpsys activity activities | grep -E 'ResumedActivity'"));
 
@@ -105,6 +111,9 @@ const padCount = () => game.run(`[...navigator.getGamepads()].filter(Boolean).ma
 const touchShown = () => game.run(`document.getElementById("mobileControls").classList.contains("active")`);
 
 async function start() {
+  // Recém-ligado, o Android ainda está se atualizando, e o aviso de tela cheia tapa o jogo
+  sh("settings put secure immersive_mode_confirmations confirmed");
+  await sleep(isTV ? 90000 : 20000);
   adb("install", "-r", apk);
   const listed = sh(`cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.${isTV ? "LEANBACK_LAUNCHER" : "LAUNCHER"}`);
   check(isTV ? "aparece na lista de apps da TV" : "aparece na lista de apps do celular", listed.includes(APP));
@@ -113,16 +122,20 @@ async function start() {
   check("abre e fica aberto", inFront());
   check("dá para olhar por dentro da página", game !== null);
   if (!game) return false;
-  view = await game.run(`({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, url: location.href, cls: document.documentElement.className, touch: navigator.maxTouchPoints, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0], loaded: !document.querySelector(".loading") })`);
-  check("o jogo carregou", view.loaded, view);
+  view = await game.run(`({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, url: location.href, cls: document.documentElement.className, touch: navigator.maxTouchPoints, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0] })`);
+  check("o jogo carregou", (await ready()) === true, view);
   check(isTV ? "percebe que é TV" : "percebe que é celular", view.cls === (isTV ? "tv" : "mobile"), view.cls);
   check("tela deitada", view.w > view.h);
 
+  check("abre primeiro o jogo que veio no app", await isOld());
+  await game.run(`localStorage.setItem("teste", "moedas")`);
+  check("baixa a versão nova do site", await until(downloaded, 60));
   await key("KEYCODE_BACK", 2500);
   check("voltar no menu sai do jogo", !inFront());
   photo("voltar-no-menu");
-  // Com nome salvo e sem tutorial, o resto do teste vai direto ao ponto
   await openApp();
+  check("abre já na versão nova, com o progresso", (await ready()) && !(await isOld()) && (await game.run(`localStorage.getItem("teste")`)) === "moedas", await game.run("document.title"));
+  // Com nome salvo e sem tutorial, o resto do teste vai direto ao ponto
   await game.run(`localStorage.setItem("playerName", '"APP"'); localStorage.setItem("fnaf-pizza-options", '{"tutorialDone":true}'); location.reload()`);
   await sleep(6000);
   return true;
@@ -172,6 +185,17 @@ async function online() {
   site.close(); chrome.kill();
 }
 
+// Uma versão que não abre: depois de 3 tentativas, o app volta para a que veio nele
+async function brokenUpdate() {
+  sh(`pm clear ${APP}`); sh("logcat -c");
+  await openApp(); await until(downloaded, 60); sh(`am force-stop ${APP}`);
+  adb("root"); await sleep(3000); adb("wait-for-device");
+  sh(`for file in /data/data/${APP}/files/jogo/*/assets/*.js; do echo 'throw 1' > $file; done`);
+  const opened = [];
+  for (let i = 0; i < 4; i++) { await openApp(i < 3 ? 6 : 40); opened.push([(await isOld()) ? "antiga" : "nova", Boolean(await ready())].join(" ")); sh(`am force-stop ${APP}`); await sleep(1500); }
+  check("versão que não abre é jogada fora", opened.join() === "nova false,nova false,nova false,antiga true", opened);
+}
+
 async function tv() {
   check("sem joystick na tela", !(await touchShown()));
   // Controle remoto: setas e OK
@@ -193,11 +217,12 @@ async function tv() {
 
 try {
   if (await start()) await (isTV ? tv() : phone());
+  check("sem erros na página", errors.length === 0, errors.slice(0, 5));
+  if (game && !isTV) { sh("svc wifi enable; svc data enable"); await sleep(8000); await brokenUpdate(); }
 } catch (err) {
   check("teste até o fim", false, String(err.stack ?? err).slice(0, 600));
   attempt(() => photo("erro"));
 }
-check("sem erros na página", errors.length === 0, errors.slice(0, 5));
 const crash = attempt(() => adb("logcat", "-b", "crash", "-d").toString()).split("\n").filter((line) => line.includes("fnaf") || line.includes("FATAL"));
 check("o app não travou", crash.length === 0, crash.slice(0, 5));
 writeFileSync(`${SHOTS}/log.txt`, attempt(() => adb("logcat", "-d").toString()).split("\n").filter((line) => /fnaf|Capacitor|chromium|AndroidRuntime|uinput/i.test(line)).slice(-400).join("\n"));

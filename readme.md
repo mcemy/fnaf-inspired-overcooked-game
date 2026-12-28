@@ -169,6 +169,7 @@ Run the same kitchen with your friends, each one on their own device and with th
 | **iPhone and iPad** | Open the [site](https://fnaf-pizza.vercel.app) in Safari, tap **Share** and then **Add to Home Screen** |
 
 - Windows and Android may warn that they don't know the app, because it doesn't come from a store.
+- The apps update themselves: the new version of the game downloads while you play and is there the next time you open it.
 - Solo and same-screen games work offline. App and site players can join the same online rooms.
 - An app starts from zero. To bring your coins, skins and levels, open the options, pick **PROGRESS** and type the code shown on the other device. Each side keeps the best of both.
 - No Android on your TV? Plug the computer in with an HDMI cable and turn on **Full screen** in the options.

@@ -4,9 +4,10 @@ const { app, BrowserWindow, Menu, ipcMain, net, protocol, shell } = require("ele
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { chooseGame, keepUpdated } = require("./update.cjs");
 
 // No app pronto a pasta dist fica junto; rodando do código, é a do projeto
-const DIST = path.join(__dirname, app.isPackaged ? "dist" : "../../dist");
+const BUNDLED = path.join(__dirname, app.isPackaged ? "dist" : "../../dist");
 // Endereço fixo: é nele que ficam guardados o progresso e as moedas, e é ele que o
 // servidor do ranking reconhece (api/_lib/server.js)
 const HOME = "app://fnaf-pizza/";
@@ -15,11 +16,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
-function serveGame() {
+// folder: o jogo que veio no app, ou um mais novo que ele baixou
+function serveGame(folder) {
   protocol.handle("app", (request) => {
     const { host, pathname } = new URL(request.url);
-    const file = path.join(DIST, pathname === "/" ? "index.html" : decodeURIComponent(pathname));
-    const inside = !path.relative(DIST, file).startsWith("..");
+    const file = path.join(folder, pathname === "/" ? "index.html" : decodeURIComponent(pathname));
+    const inside = !path.relative(folder, file).startsWith("..");
     if (host !== "fnaf-pizza" || !inside || !fs.existsSync(file)) return new Response(null, { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
@@ -92,7 +94,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     // Sem o menu padrão, que tem atalhos de recarregar e de zoom
     Menu.setApplicationMenu(null);
-    serveGame();
+    serveGame(chooseGame(BUNDLED));
     win = openWindow();
+    keepUpdated(() => win.webContents.executeJavaScript("Boolean(window.gameReady)"));
   });
 }
