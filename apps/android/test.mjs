@@ -2,11 +2,14 @@
 // Roda no GitHub (.github/workflows/android-test.yml): instala o APK num celular ou numa TV
 // virtual, joga com toque, controle remoto e controles virtuais, e guarda fotos da tela.
 // O APK tem que estar marcado como antigo, para o teste ver a atualização.
-//   node test.mjs phone|tv jogo.apk
+//   node test.mjs phone|tv jogo.apk [partes]
+// Partes, separadas por vírgula (sem nada, faz todas): atualiza, partida, controle, online,
+// internet e quebrada no celular; atualiza, remoto e controle na TV.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const [device, apk] = process.argv.slice(2);
+const [device, apk, parts = ""] = process.argv.slice(2);
+const wants = (...names) => !parts || names.some((name) => parts.split(",").includes(name));
 const isTV = device === "tv";
 const APP = "app.vercel.fnaf_pizza";
 const SITE = "https://fnaf-pizza.vercel.app";
@@ -127,6 +130,14 @@ async function start() {
   check(isTV ? "percebe que é TV" : "percebe que é celular", view.cls.split(" ").includes(isTV ? "tv" : "mobile"), view.cls);
   check("tela deitada", view.w > view.h);
 
+  if (wants("atualiza")) await update();
+  // Com nome salvo e sem tutorial, o resto do teste vai direto ao ponto
+  await game.run(`localStorage.setItem("playerName", '"APP"'); localStorage.setItem("fnaf-pizza-options", '{"tutorialDone":true}'); location.reload()`);
+  await sleep(6000);
+  return true;
+}
+
+async function update() {
   check("abre primeiro o jogo que veio no app", await isOld());
   await game.run(`localStorage.setItem("teste", "moedas")`);
   check("baixa a versão nova do site", await until(downloaded, 60));
@@ -135,13 +146,19 @@ async function start() {
   photo("voltar-no-menu");
   await openApp();
   check("abre já na versão nova, com o progresso", (await ready()) && !(await isOld()) && (await game.run(`localStorage.getItem("teste")`)) === "moedas", await game.run("document.title"));
-  // Com nome salvo e sem tutorial, o resto do teste vai direto ao ponto
-  await game.run(`localStorage.setItem("playerName", '"APP"'); localStorage.setItem("fnaf-pizza-options", '{"tutorialDone":true}'); location.reload()`);
-  await sleep(6000);
-  return true;
 }
 
 async function phone() {
+  if (wants("partida", "controle")) await match();
+  if (wants("online")) { await openApp(); await game.run("location.reload()"); await sleep(6000); await online(); }
+  if (wants("internet")) {
+    sh("svc wifi disable; svc data disable"); sh(`am force-stop ${APP}`); await sleep(1500);
+    await openApp(); check("abre sem internet", inFront() && (await game?.run(`!document.querySelector(".loading")`))); photo("sem-internet");
+    sh("svc wifi enable; svc data enable"); await sleep(8000);
+  }
+}
+
+async function match() {
   await tap(680, 236); photo("nome");
   await tap(615, 390); photo("niveis");
   await tap(136, 175, 3500); photo("partida");
@@ -151,18 +168,13 @@ async function phone() {
 
   await key("KEYCODE_BACK"); check("voltar na partida não sai do jogo", inFront()); photo("voltar-pausou");
   await key("KEYCODE_BACK"); photo("voltar-continuou");
+  if (!wants("controle")) return;
 
   const pad = plugPad(1); await sleep(2500);
   await pad.stick(-1, 0, 900); check("o jogo enxerga o controle", (await padCount())?.length === 1, await padCount());
   check("com o controle, o joystick some", !(await touchShown())); photo("andou-no-controle");
   await pad.press("start"); photo("start-pausou"); await pad.press("east"); photo("b-continuou"); check("o B do controle não fecha o app", inFront());
   pad.unplug(); await sleep(2500); photo("controle-desligou");
-
-  await openApp(); await game.run("location.reload()"); await sleep(6000);
-  await online();
-
-  sh("svc wifi disable; svc data disable"); sh(`am force-stop ${APP}`); await sleep(1500);
-  await openApp(); check("abre sem internet", inFront() && (await game?.run(`!document.querySelector(".loading")`))); photo("sem-internet");
 }
 
 // O app cria a sala, e um Chrome comum entra pelo link de convite do site
@@ -176,10 +188,15 @@ async function online() {
   await tap(500, 166); photo("sala-criada");
   const link = await game.run("window.copied"); check("cria sala, e o convite aponta para o site", String(link).startsWith(`${SITE}/?sala=`), link);
   if (link) {
-    await site.send("Page.navigate", { url: link }); await sleep(5000);
-    for (const type of ["keyDown", "keyUp"]) { await site.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(120); }
-    await sleep(7000); photo("sala-com-o-site");
-    await tap(690, 466, 5000); photo("partida-online");
+    // A rede das máquinas do GitHub às vezes falha: tenta de novo, e conta quantas vezes
+    let tries = 0;
+    do {
+      await site.send("Page.navigate", { url: "about:blank" }); await site.send("Page.navigate", { url: link }); await sleep(5000);
+      for (const type of ["keyDown", "keyUp"]) { await site.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(120); }
+      await sleep(12000); photo("sala-com-o-site");
+      await tap(690, 466, 5000); photo("partida-online");
+    } while (++tries < 3 && !(await touchShown()));
+    check("alguém do site entra, e a partida começa", await touchShown(), `${tries}ª tentativa`);
     const { data } = await site.send("Page.captureScreenshot"); writeFileSync(`${SHOTS}/${String(++shots).padStart(2, "0")}-partida-online-no-site.png`, Buffer.from(data, "base64"));
   }
   site.close(); chrome.kill();
@@ -198,10 +215,17 @@ async function brokenUpdate() {
 
 async function tv() {
   check("sem joystick na tela", !(await touchShown()));
+  if (wants("remoto")) await remote();
+  if (wants("controle")) await twoPads();
+}
+
+async function remote() {
   // Controle remoto: setas e OK
   await key("KEYCODE_DPAD_DOWN", 500); await key("KEYCODE_DPAD_RIGHT", 500); photo("controle-remoto-setas");
   await key("KEYCODE_DPAD_CENTER", 1800); photo("controle-remoto-ok"); await key("KEYCODE_BACK", 1800); check("voltar na tela do time não sai do jogo", inFront()); photo("voltar-ao-menu");
+}
 
+async function twoPads() {
   await game.run("location.reload()"); await sleep(6000);
   const pads = [plugPad(1), plugPad(2)]; await sleep(3000);
   await pads[0].press("down", "right", "south"); photo("mesma-tela");
@@ -218,7 +242,7 @@ async function tv() {
 try {
   if (await start()) await (isTV ? tv() : phone());
   check("sem erros na página", errors.length === 0, errors.slice(0, 5));
-  if (game && !isTV) { sh("svc wifi enable; svc data enable"); await sleep(8000); await brokenUpdate(); }
+  if (game && !isTV && wants("quebrada")) await brokenUpdate();
 } catch (err) {
   check("teste até o fim", false, String(err.stack ?? err).slice(0, 600));
   attempt(() => photo("erro"));

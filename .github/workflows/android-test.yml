@@ -5,6 +5,13 @@ name: Teste no Android
 
 on:
   workflow_dispatch:
+    inputs:
+      device:
+        description: Onde testar
+        type: choice
+        options: [all, phone, tv]
+      parts:
+        description: Só estas partes (nomes em apps/android/test.mjs). Vazio faz todas
 
 permissions:
   contents: read
@@ -43,11 +50,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { device: phone, target: google_apis, arch: x86_64, profile: pixel_6, size: 720x1280, density: 320 }
-          - { device: tv, target: android-tv, arch: x86, profile: tv_1080p, size: 1280x720, density: 213 }
+        device: ${{ fromJSON(inputs.device == 'all' && '["phone", "tv"]' || format('["{0}"]', inputs.device)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      IS_TV: ${{ matrix.device == 'tv' }}
+      PARTS: ${{ inputs.parts }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,16 +72,16 @@ jobs:
       - uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
-          profile: ${{ matrix.profile }}
+          target: ${{ env.IS_TV == 'true' && 'android-tv' || 'google_apis' }}
+          arch: ${{ env.IS_TV == 'true' && 'x86' || 'x86_64' }}
+          profile: ${{ env.IS_TV == 'true' && 'tv_1080p' || 'pixel_6' }}
           cores: 4
           ram-size: 4096M
           script: |
-            adb shell wm size ${{ matrix.size }}
-            adb shell wm density ${{ matrix.density }}
+            adb shell wm size ${{ env.IS_TV == 'true' && '1280x720' || '720x1280' }}
+            adb shell wm density ${{ env.IS_TV == 'true' && 213 || 320 }}
             sleep 5
-            node apps/android/test.mjs ${{ matrix.device }} app-release.apk
+            node apps/android/test.mjs ${{ matrix.device }} app-release.apk "$PARTS"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
