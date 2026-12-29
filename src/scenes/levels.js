@@ -1,4 +1,4 @@
-import { k, C, ORANGE, YELLOW, GRAY, RED, PURPLE, atPixel, drawText, frameAt } from "../engine.js";
+import { k, C, ORANGE, YELLOW, GRAY, RED, PURPLE, atPixel, drawText, drawSpriteAt, frameAt } from "../engine.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { GAME_WIDTH, LEVELS, levelSettings } from "../config.js";
@@ -13,6 +13,10 @@ import { reachedLevel, bestStars, nightmareStars } from "../progress.js";
 import { nightmareSettings } from "../nightmare.js";
 import { drawPlush } from "../apparitions.js";
 import { enterScene, makeGoOnce, starRow, addCoinCounter } from "./common.js";
+import { Pix } from "../pixel.js";
+import { textPix } from "../font.js";
+import { freddy, spr, put, shadow, grow, range, picture } from "../story/kit.js";
+import { manager } from "../story/art.js";
 
 const CX = GAME_WIDTH / 2;
 const COLUMNS = 5;
@@ -255,7 +259,9 @@ function addCardArt({ parent, card, pos, level, host, locked, size, tall, isSele
         atPixel(pos, () => {
           k.pushTransform();
           k.pushTranslate(pos.x, pos.y + sink);
-          if (locked) {
+          if (tall) {
+            drawOvertime(level, locked, height);
+          } else if (locked) {
             box(-width / 2 + 4, -height / 2 + 4, width - 8, height - 8, C.ink);
             // Piscam cada um no seu tempo
             if (frameAt(4, 18, level * 5)) eyes.forEach((eye) => drawEye(eye.x, eye.y + 14));
@@ -321,4 +327,79 @@ function drawEye(x, y) {
   box(x - 4, y - 2, 8, 4, C.wine);
   box(x - 2, y - 4, 4, 8, C.wine);
   box(x - 2, y - 2, 4, 4, RED);
+}
+
+// ==================== CARTÕES DA HORA EXTRA ====================
+// Os níveis 11 a 15 não têm um animatrônico na porta: cada um mostra o que muda.
+// Cada desenho tem 68x80, com o meio em (34, 44).
+const skates = (p, x, y) =>
+  [-7, 3].forEach((dx) => p.rect(x + dx - 1, y, x + dx + 6, y + 1, "t").rect(x + dx - 1, y + 2, x + dx + 1, y + 4, "k").rect(x + dx + 4, y + 2, x + dx + 6, y + 4, "k").px(x + dx, y + 3, "w").px(x + dx + 5, y + 3, "w"));
+const OVERTIME_ART = {
+  11(p, x, y) {
+    range(6).forEach((i) => p.rect(x - 30 + (i % 3) * 4, y - 30 + i * 11, x - 14 + (i % 2) * 6, y - 30 + i * 11, i % 2 ? "Y" : "C"));
+    put(p, freddy("classic", 4), x + 5, y + 21);
+    skates(p, x + 5, y + 21);
+    shadow(p, x + 5, y + 28, 14);
+  },
+  12(p, x, y) {
+    p.stamp(grow(textPix(ICON.pizza), 4).outlined("k", 1), x - 22, y - 26);
+    const tag = new Pix(34, 18).rect(0, 0, 33, 17, "t", 2).rect(1, 1, 32, 16, "r", 2);
+    const two = textPix("2x1", "y");
+    tag.stamp(two, 17 - Math.floor(two.width / 2), 3);
+    p.stamp(tag.outlined("k", 1), x - 8, y + 8);
+  },
+  13(p, x, y) {
+    p.stamp(spr("station-sauce"), x - 30, y - 34).stamp(spr("station-oven", 2), x - 12, y + 2);
+    const arc = (cx, cy, from, to, tip) => {
+      range(16).forEach((i) => {
+        const a = from + ((to - from) * i) / 15;
+        p.rect(cx + Math.cos(a) * 13 - 1, cy + Math.sin(a) * 13 - 1, cx + Math.cos(a) * 13 + 1, cy + Math.sin(a) * 13 + 1, "y");
+      });
+      p.poly(tip, "y");
+    };
+    arc(x + 14, y - 12, -Math.PI / 2, 0.1, [[x + 20, y - 11], [x + 33, y - 11], [x + 27, y - 3]]);
+    arc(x - 16, y + 16, Math.PI / 2, Math.PI + 0.1, [[x - 35, y + 16], [x - 23, y + 16], [x - 29, y + 8]]);
+  },
+  14(p, x, y) {
+    // De cabeça para baixo
+    const a = freddy("classic", 0);
+    const f = new Pix(a.width, a.height);
+    range(a.height).forEach((j) => range(a.width).forEach((i) => f.px(i, j, a.get(a.width - 1 - i, a.height - 1 - j))));
+    put(p, f, x, y + 18);
+    range(26).forEach((i) => {
+      const [r, turn] = [i * 0.9, i * 0.62];
+      const [a1, b1] = [x + Math.cos(turn) * r * 1.15, y - 2 + Math.sin(turn) * r * 1.15];
+      if (r > 14) p.rect(a1 - 1, b1 - 1, a1 + 1, b1 + 1, i % 2 ? "v" : "R");
+    });
+    [[-20, -30], [18, -28], [-24, 24], [22, 22]].forEach(([dx, dy]) => p.stamp(textPix(ICON.star), x + dx - 5, y + dy - 6));
+  },
+  15(p, x, y) {
+    p.rect(x - 32, y - 40, x + 32, y + 32, "k").rect(x - 18, y - 36, x + 18, y + 32, "y").shade(x - 18, y - 36, x + 18, y + 32, "a", (a, b) => Math.hypot((a - x) / 18, (b - y) / 36) - 0.4);
+    const m = manager();
+    const small = new Pix(37, 50);
+    range(50).forEach((j) => range(37).forEach((i) => small.px(i, j, m.get(i * 2, j * 2) ? "k" : null)));
+    p.stamp(small, x - 18, y - 17);
+    [[-27, -22, "R"], [-27, 4, "r"], [26, -26, "a"], [26, 0, "Y"], [-27, 24, "w"], [26, 22, "r"]].forEach(([dx, dy, c]) =>
+      p.rect(x + dx - 3, y + dy, x + dx - 2, y + dy + 1, c).rect(x + dx + 2, y + dy, x + dx + 3, y + dy + 1, c));
+  },
+};
+
+// Desenhado no meio do cartão (o transform já está no meio dele)
+function drawOvertime(level, locked, height) {
+  const name = LEVELS[level - 1].name ?? "";
+  if (locked) {
+    box(-CARD.width / 2 + 4, -height / 2 + 4, CARD.width - 8, height - 8, C.ink);
+    // Dois olhinhos no escuro
+    if (frameAt(4, 18, level * 5)) [-8, 8].forEach((x) => drawEye(x, -37));
+    drawText({ text: ICON.lock, pos: k.vec2(0, height / 2 - 23) });
+  } else {
+    const art = OVERTIME_ART[level];
+    if (art) drawSpriteAt(picture(`overtime-card-${level}`, () => {
+      const p = new Pix(68, 80);
+      art(p, 34, 44);
+      return p;
+    }), -68, -33 - 88);
+    drawText({ text: starRow(bestStars(level)), pos: k.vec2(0, height / 2 - 23), outline: true });
+  }
+  drawText({ text: t(name), pos: k.vec2(0, 91), color: locked ? GRAY : undefined, outline: !locked, align: "center" });
 }

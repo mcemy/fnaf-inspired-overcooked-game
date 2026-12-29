@@ -183,7 +183,103 @@ export const LEVELS = [
     ],
     host: "freddy",
   },
+  // ---------- Hora extra (src/overtime.js) ----------
+  // Os efeitos do modo infinito, mas presos no relógio do nível: todo aparelho vê a
+  // mesma coisa na mesma hora, no online e na mesma tela.
+  // skates: velocidade de quem anda · promo: a cada quantos segundos o sabor da
+  // promoção muda · swap: a cada quantos segundos a cozinha troca de lugar ·
+  // dizzy: quando os controles invertem (primeira vez, a cada quanto, quanto dura)
+  {
+    name: "PATINS",
+    maxTime: 240,
+    orderTimeFactor: 0.7,
+    maxOrders: 5,
+    spawnInterval: 5,
+    stars: [10, 17, 21],
+    intro: ["{shoe} PATINS: todo mundo anda bem mais rápido!"],
+    skates: 1.45,
+    animatronics: [
+      { type: "taylor", speed: 120 },
+      { type: "turbo" },
+      { type: "riff" },
+    ],
+    host: "freddy",
+  },
+  {
+    name: "PROMOÇÃO",
+    maxTime: 270,
+    orderTimeFactor: 0.75,
+    maxOrders: 5,
+    spawnInterval: 5,
+    stars: [9, 15, 19],
+    intro: ["{clipboard} PROMOÇÃO: só querem um sabor, e ele vai mudando!"],
+    promo: 30,
+    animatronics: [
+      { type: "taylor", speed: 110 },
+      { type: "caixinha" },
+      { type: "gancho" },
+    ],
+    host: "freddy",
+  },
+  {
+    name: "COZINHA\nMALUCA",
+    maxTime: 270,
+    orderTimeFactor: 0.75,
+    maxOrders: 4,
+    spawnInterval: 6,
+    stars: [9, 15, 18],
+    intro: ["{warn} COZINHA MALUCA: as estações trocam de lugar!"],
+    swap: 40,
+    animatronics: [
+      { type: "taylor", speed: 110 },
+      { type: "caixinha" },
+      { type: "turbo" },
+    ],
+    host: "freddy",
+  },
+  {
+    name: "TONTURA",
+    maxTime: 270,
+    orderTimeFactor: 0.75,
+    maxOrders: 4,
+    spawnInterval: 6,
+    stars: [9, 15, 18],
+    intro: ["{stun} TONTURA: de vez em quando, os controles invertem!"],
+    dizzy: { first: 25, every: 35, time: 8 },
+    animatronics: [
+      { type: "taylor", speed: 110 },
+      { type: "riff" },
+      { type: "gancho" },
+    ],
+    host: "freddy",
+  },
+  {
+    name: "TURNO\nDOBRADO",
+    maxTime: 300,
+    orderTimeFactor: 0.7,
+    maxOrders: 5,
+    spawnInterval: 6,
+    stars: [8, 13, 16],
+    intro: ["{moon} TURNO DOBRADO: tudo isso junto!"],
+    skates: 1.3,
+    promo: 40,
+    swap: 55,
+    dizzy: { first: 35, every: 45, time: 6 },
+    rage: 0.2,
+    blackout: { first: 14, every: [18, 26], duration: 5 },
+    animatronics: [
+      { type: "taylor", speed: 120 },
+      { type: "caixinha" },
+      { type: "turbo" },
+      { type: "riff" },
+      { type: "gancho" },
+    ],
+    host: "freddy",
+  },
 ];
+
+// O primeiro final: depois dele vem a hora extra (níveis 11 a 15)
+export const FINALE = 10;
 
 // Com mais gente na cozinha: mais pedidos ao mesmo tempo, pedidos chegando
 // mais rápido e metas de estrela maiores.

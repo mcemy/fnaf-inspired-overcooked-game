@@ -86,7 +86,7 @@ Not everyone is out to get you. Once in a while, a friend follows someone around
 
 <h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
 
-There are **10 levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
+There are **10 levels**, plus **5 overtime levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
 
 <table align="center">
   <tr>
@@ -107,11 +107,18 @@ There are **10 levels**, and each one lasts until the clock hits zero. The stars
   <tr><td align="center"><b>8</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>The stations swap places</td></tr>
   <tr><td align="center"><b>9</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Two Taylors</td></tr>
   <tr><td align="center"><b>10</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Final night: everyone at once</td></tr>
+  <tr><td align="center"><b>11</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">17</td><td align="center">21</td><td>Overtime: skates, everyone moves faster</td></tr>
+  <tr><td align="center"><b>12</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">19</td><td>Special: one flavor at a time, and it keeps changing</td></tr>
+  <tr><td align="center"><b>13</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Crazy kitchen: the stations move mid-shift</td></tr>
+  <tr><td align="center"><b>14</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Dizzy: the controls flip now and then</td></tr>
+  <tr><td align="center"><b>15</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Double shift: all of it at once</td></tr>
 </table>
+
+Level 10 is still an ending: the victory screen has an **OVERTIME** button that keeps the same run going into level 11. If you already beat level 10 before, level 11 is waiting for you.
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
 
-In solo games you **pick the level**: every one you've reached is open and shows your best stars, so you can go back and try for three. As for the card full of question marks... that one you have to find.
+In solo games you **pick the level**: every one you've reached is open and shows your best stars, so you can go back and try for three. The overtime levels are on a second page: use the arrows, swipe on the phone, or L1/R1 on a controller. As for the card full of question marks... that one you have to find.
 
 <div align="center">
 <img src="docs/screenshots/levels.png" alt="Level select screen: levels 1 to 7 open with their best stars, 8 to 10 locked in the dark, and a tall card covered in question marks" width="70%">

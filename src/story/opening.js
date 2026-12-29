@@ -127,7 +127,8 @@ export function whereIs() {
 }
 
 // ---------- 3. O gerente ----------
-export function boss() {
+// who: quem está de costas (na hora extra, o funcionário ainda de fantasia)
+export function boss(who = null) {
   const p = new Pix(VIEW.width, VIEW.height).rect(0, 0, 499, 249, "n");
   // Corredor escuro, com a porta aberta para o salão
   for (let y = 0; y < 150; y += 8) for (let x = -((y / 8) % 2) * 9; x < 500; x += 18) p.rect(x, y, x + 16, y + 6, "u");
@@ -158,7 +159,7 @@ export function boss() {
   p.rect(352, 90, 424, 149, "k").rect(355, 93, 421, 149, "p").rect(360, 98, 416, 120, "u").rect(412, 124, 416, 128, "a");
   // O funcionário, de costas
   shadow(p, 128, 204, 16);
-  put(p, worker({ back: true }), 128, 205);
+  put(p, who ?? worker({ back: true }), 128, 205);
   return p;
 }
 

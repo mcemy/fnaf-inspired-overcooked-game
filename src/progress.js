@@ -1,5 +1,5 @@
 import { k } from "./engine.js";
-import { LEVELS, STAR_THRESHOLDS } from "./config.js";
+import { LEVELS, STAR_THRESHOLDS, FINALE } from "./config.js";
 import { getRanking } from "./ranking.js";
 
 // ==================== PROGRESSO NO SOLO ====================
@@ -16,7 +16,14 @@ function fromOldRuns() {
   return { reached: Math.min(LEVELS.length, passed + 1), stars: [] };
 }
 
-export const progress = () => k.getData(KEY, null) ?? fromOldRuns();
+// Antes da hora extra o progresso parava no nível 10: quem tem estrela nele já passou,
+// e encontra o 11 aberto
+function withOvertime(saved) {
+  if (saved.reached !== FINALE || !(saved.stars?.[FINALE - 1] > 0)) return saved;
+  return { ...saved, reached: FINALE + 1 };
+}
+
+export const progress = () => withOvertime(k.getData(KEY, null) ?? fromOldRuns());
 
 export const reachedLevel = () => progress().reached;
 export const bestStars = (level) => progress().stars[level - 1] ?? 0;

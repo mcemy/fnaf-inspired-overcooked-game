@@ -4,6 +4,7 @@ import { show, broken, whereIs, boss, storage, mask, served, stare } from "./ope
 import { card, taylorIn, boxIn, riffIn, turboIn, coveClosed, covePeek, coveOut } from "./arrivals.js";
 import { ACTORS } from "../sprites.js";
 import { clock, six, ring, unmask, dinner } from "./ending.js";
+import { worker } from "./art.js";
 
 // ==================== AS CUTSCENES DA HISTÓRIA ====================
 // Cada quadro: { art, text, small, time, sfx, music, windDown } (src/scenes/cutscene.js).
@@ -96,6 +97,20 @@ ARRIVALS.forEach(({ id, level, frames }) => {
 });
 
 // ---------- Final do nível 10: antes da tela de vitória ----------
+// Antes do nível 11: o turno acabou, mas o gerente aparece na porta
+CUTSCENES.overtime = {
+  before: 11,
+  album: { name: "Hora extra", frame: 0 },
+  frames: [
+    {
+      art: () => picture("overtime-boss", () => boss(worker({ back: true, costume: true }))),
+      text: "\"Dá para ficar mais um pouquinho?\"",
+      small: "Hora extra não remunerada.",
+      time: 4.5,
+    },
+  ],
+};
+
 CUTSCENES["ending-10"] = {
   after: 10,
   album: { name: "6:00", frame: 1 },

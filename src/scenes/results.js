@@ -22,6 +22,7 @@ import {
   GAME_WIDTH,
   GAME_HEIGHT,
   LEVELS,
+  FINALE,
   STAR_THRESHOLDS,
   MAX_LOCAL,
 } from "../config.js";
@@ -290,7 +291,8 @@ export function registerResultScenes() {
     // Na História, guarda onde parou (online, vale o de quem criou a sala)
     if (data.story && role !== "client") recordStory(isCrew(data) ? "crew" : "solo", data.level);
 
-    if (data.level >= LEVELS.length) {
+    // O nível 10 é um final (dali segue a hora extra), e o 15 é o último
+    if (data.level === FINALE || data.level >= LEVELS.length) {
       // Na História, o final do nível 10 entra antes da vitória. Quem não é host espera
       // aqui: o host leva a sala para a cena e depois de volta para cá.
       const ending = data.story && !data.ended ? scenesAfter(data.level) : [];
@@ -528,6 +530,48 @@ function showVictory(data) {
   const levels = data.stars.length;
   const maxStars = levels * STAR_THRESHOLDS.length;
 
+  // Depois do nível 10 dá para seguir na mesma partida, na hora extra
+  const overtime = data.level < LEVELS.length;
+  let advanced = false;
+  const keepGoing = () => {
+    if (advanced) return;
+    advanced = true;
+    playLevel(
+      {
+        level: data.level + 1,
+        totalScore: data.totalScore,
+        stars: data.stars,
+        runId: data.runId,
+        standings: data.standings ?? [],
+        story: data.story,
+        ...localCrew(data),
+      },
+      session,
+      goTo,
+    );
+  };
+  const overtimeText = t("{clock} HORA EXTRA · NÍVEL {n}", { n: data.level + 1 });
+
+  if (overtime && !isCrew(data)) {
+    addPanel(640, 440, k.vec2(CX, 256));
+    addLabel(t("VOCÊ ZEROU O JOGO!"), k.vec2(CX, 76), { scale: 2, color: GREEN });
+    addStars(data.stars[data.stars.length - 1], 146);
+    addLabel(t("Estrelas: {n}", { n: `${sum(data.stars)}/${maxStars}` }), k.vec2(CX, 212), { color: BLUE });
+    addLabel(`Total: ${data.totalScore}`, k.vec2(CX, 246), { scale: 2, color: ORANGE });
+    addLabel(coins, k.vec2(CX, 280), { color: YELLOW });
+    const goMenu = () => goTo("menu");
+    addButton(overtimeText, k.vec2(CX, 332), keepGoing, { width: 460, height: 60, tone: "red", first: true });
+    addButton(t("{trophy} RANKING"), k.vec2(CX - 108, 408), () => goTo("ranking", { mode: "solo", highlight: data.runId }), {
+      width: 200,
+      height: 48,
+      tone: "orange",
+    });
+    addButton("MENU", k.vec2(CX + 108, 408), goMenu, { width: 200, height: 48, tone: "dim" });
+    onConfirm(keepGoing);
+    onBack(goMenu);
+    return;
+  }
+
   addPanel(640, 468, k.vec2(CX, 250));
   addLabel(
     isCrew(data) ? t("{trophy} A EQUIPE VENCEU! {trophy}") : t("{trophy} VOCÊ VENCEU! {trophy}"),
@@ -559,18 +603,22 @@ function showVictory(data) {
       addLeaveRoom(session, 446);
       return;
     }
+    // Com mais gente, a hora extra entra em cima dos outros botões
+    if (overtime) addButton(overtimeText, k.vec2(CX, 402), keepGoing, { width: 460, height: 48, tone: "red", first: true });
+    const buttonsY = overtime ? 456 : 418;
+    const height = overtime ? 42 : 54;
     if (!session) {
       const again = () => goTo("local");
       const goMenu = () => goTo("menu");
-      addButton(t("JOGAR DE NOVO"), k.vec2(CX - 125, 418), again, { width: 220 });
-      addButton("MENU", k.vec2(CX + 125, 418), goMenu, { width: 220, tone: "dim" });
-      onConfirm(again);
+      addButton(t("JOGAR DE NOVO"), k.vec2(CX - 125, buttonsY), again, { width: 220, height });
+      addButton("MENU", k.vec2(CX + 125, buttonsY), goMenu, { width: 220, height, tone: "dim" });
+      onConfirm(overtime ? keepGoing : again);
       onBack(goMenu);
       return;
     }
     const toLobby = () => backToLobby(session);
-    addButton(t("VOLTAR PRA SALA"), k.vec2(CX, 418), toLobby, { width: 300 });
-    onConfirm(toLobby);
+    addButton(t("VOLTAR PRA SALA"), k.vec2(CX, buttonsY), toLobby, { width: 300, height, tone: overtime ? "dim" : "green" });
+    onConfirm(overtime ? keepGoing : toLobby);
     onBack(toLobby);
     return;
   }

@@ -65,6 +65,7 @@ import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from
 import { addPhone } from "../phone.js";
 import { addNews, NEWS_AT } from "../news.js";
 import { addStaffDoor, partyDone, finishParty } from "../door.js";
+import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
 import {
   applyPetSnap,
   createPet,
@@ -235,7 +236,10 @@ function gameScene({
   let lives = LIVES;
   // Sorteia o que acontece no infinito. mod(nome, normal): o que um evento está mudando
   let director = null;
-  const mod = (name, normal) => director?.mod(name, normal) ?? normal;
+  // Hora extra (src/overtime.js): o que vale agora, calculado do relógio a cada quadro
+  const overtime = !endless && !nightmare && isOvertime(cfg);
+  let extra = {};
+  const mod = (name, normal) => (director ? director.mod(name, normal) : name in extra ? extra[name] : normal);
   let pauseLayer = null;
   let menuLayer = null;
   let snapshotTimer = 0;
@@ -1414,17 +1418,55 @@ function gameScene({
     ]);
   }
 
+  // Aviso no meio da cozinha, nos eventos do infinito e da hora extra
+  function announce(text, { name } = {}) {
+    playSfx("glitch");
+    showFeedback(t(text, { name: name && t(name) }), k.vec2(KITCHEN_RIGHT / 2, 242), {
+      color: YELLOW,
+      duration: 2.6,
+      rise: false,
+    });
+  }
+  function moveStations(list) {
+    burstStatic(1.1, 0.5);
+    cfg.stations = list;
+    stationObjects.forEach((station, i) => (station.pos.x = cfg.stations[i].x));
+    // Quem estava trancando uma estação vai junto com ela
+    animatronics.forEach((a) => {
+      if (a.state === "block") a.x = stationObjects[a.station].pos.x;
+    });
+  }
+
+  // Hora extra: cada aparelho olha o próprio relógio (no online, o do host chega junto
+  // com o resto) e avisa quando algo muda
+  const firstStations = cfg.stations;
+  let swapsDone = 0;
+  let promoNow = null;
+  let dizzyNow = false;
+  function updateOvertime() {
+    const elapsed = cfg.maxTime - gameTime;
+    extra = overtimeMods(cfg, elapsed);
+    const swaps = swapsAt(cfg, elapsed);
+    if (swaps !== swapsDone) {
+      swapsDone = swaps;
+      moveStations(swappedKitchen(firstStations, swaps));
+      announce("{warn} TROCARAM A COZINHA DE LUGAR!");
+    }
+    const promo = promoAt(cfg, elapsed);
+    if (promo !== promoNow) {
+      // A primeira já vem no aviso do começo
+      if (promoNow) announce("{clipboard} PROMOÇÃO: só querem {name}!", { name: promo.name });
+      promoNow = promo;
+    }
+    const dizzy = dizzyAt(cfg, elapsed);
+    if (dizzy && !dizzyNow) announce("{stun} TONTURA: os controles inverteram!");
+    dizzyNow = dizzy;
+  }
+
   if (endless) {
     director = createDirector({
       cfg,
-      announce(text, { name } = {}) {
-        playSfx("glitch");
-        showFeedback(t(text, { name: name && t(name) }), k.vec2(KITCHEN_RIGHT / 2, 242), {
-          color: YELLOW,
-          duration: 2.6,
-          rise: false,
-        });
-      },
+      announce,
       // O que os eventos podem fazer
       kitchen: {
         lives: () => lives,
@@ -1435,15 +1477,7 @@ function gameScene({
         darken() {
           if (lights === "on") lightTimer = 0;
         },
-        swap() {
-          burstStatic(1.1, 0.5);
-          cfg.stations = shuffleKitchen(cfg.stations);
-          stationObjects.forEach((station, i) => (station.pos.x = cfg.stations[i].x));
-          // Quem estava trancando uma estação vai junto com ela
-          animatronics.forEach((a) => {
-            if (a.state === "block") a.x = stationObjects[a.station].pos.x;
-          });
-        },
+        swap: () => moveStations(shuffleKitchen(cfg.stations)),
       },
     });
   }
@@ -2124,6 +2158,7 @@ function gameScene({
       }
     });
 
+    if (overtime) updateOvertime();
     locals.forEach((p) => control(p, dt));
     stationObjects.forEach((station) => {
       station.highlighted = locals.some((p) => p.near === station);
