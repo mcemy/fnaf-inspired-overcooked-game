@@ -135,7 +135,7 @@ In solo games you **pick the level**: every one you've reached is open and shows
 Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 
 - **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
-- **Themes:** Halloween, Christmas, New Year, June Festival and Easter. They redecorate the whole pizzeria, and the animatronics dress up too.
+- **Themes:** Halloween, Christmas, New Year, June Festival and Easter. They redecorate the whole pizzeria, and the animatronics dress up too. On October 31 the Halloween theme is free for the day.
 - **Power-ups:** small boosts, like faster shoes or a helmet that blocks the first hit. You can use two at a time, and each level spends one of each. Online, everyone brings their own. On the same screen, the ones from that device work for the whole team and are spent only once.
 
 <div align="center">
@@ -330,6 +330,6 @@ A fan project made for learning, not affiliated with *Overcooked* or *Five Night
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/continue.gif" alt="Continue? Press here to play" width="820"></a>
 
-<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it. The ★ button on the start screen opens the album, with a hint for the next secret and every cutscene you've seen.</sub>
+<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it. The ★ button on the start screen opens the album, with a hint for the next secret and every cutscene you've seen. It also keeps your certificates: awards for how you play a shift, good or terrible, and a few of them unlock skins.</sub>
 
 </div>
