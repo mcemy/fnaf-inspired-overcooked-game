@@ -143,6 +143,11 @@ const SFX = {
     tone(sfxBus, { at, freq: 196, length: 0.13, gain: 0.2 });
     tone(sfxBus, { at: at + 0.14, freq: 131, length: 0.26, gain: 0.2 });
   },
+  // O 87º aperto no nariz do Freddy do menu
+  fart: (at) =>
+    [...Array(9).keys()].forEach((i) =>
+      tone(sfxBus, { at: at + i * 0.045, freq: 62 + (i % 2) * 22 - i * 2, length: 0.05, gain: 0.22, wave: "sawtooth" }),
+    ),
   // Carimbo batendo no papel (a carta de demissão)
   stamp: (at) => {
     tone(sfxBus, { at, freq: 140, to: 45, length: 0.14, gain: 0.5, wave: "triangle" });

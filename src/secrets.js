@@ -4,7 +4,10 @@ import { GAME_WIDTH, GAME_HEIGHT, KITCHEN_RIGHT } from "./config.js";
 import { load, goldenFreddy } from "./sprites.js";
 import { RIFF_SHADOW, PLUSH, drawPlush, drawFallen } from "./apparitions.js";
 import { box, drawCharacter, drawShade } from "./draw.js";
-import { playSfx, playScreech } from "./audio.js";
+import { playSfx, playScreech, playMusic } from "./audio.js";
+import { drawAnimatronic } from "./animatronics.js";
+import { pads } from "./gamepad.js";
+import { takeOverPads } from "./nav.js";
 import { burstStatic } from "./crt.js";
 import { settings } from "./settings.js";
 import { giveCoins } from "./shop.js";
@@ -371,4 +374,99 @@ export function addMenuSecrets({ isBusy }) {
       drawSpriteAt("stage-golden", x, y);
     },
   };
+}
+
+// ==================== EASTER EGGS DO MENU ====================
+// Não contam no álbum: são só para quem acha.
+
+// Digitar RIFF como nome: a sombra dele atravessa o fundo, atrás da tela de nome
+export const RIFF_NAME = "RIFF";
+export function riffPasses() {
+  let x = -60;
+  k.add([
+    k.z(1),
+    {
+      update() {
+        x += 400 * k.dt();
+        if (x > GAME_WIDTH + 60) this.destroy();
+      },
+      draw() {
+        drawCharacter("riff-shadow", RIFF_SHADOW, frameAt(4, RIFF_SHADOW.idle), 1, { x, y: 430 });
+      },
+    },
+  ]);
+}
+
+// Cada aperto no nariz conta, para sempre. O 87º faz outro barulho.
+const NOSE_KEY = "nose";
+const NOSE_PRANK = 87;
+export function noseSound() {
+  const total = (Number(k.getData(NOSE_KEY, 0)) || 0) + 1;
+  k.setData(NOSE_KEY, total);
+  return total % NOSE_PRANK === 0 ? "fart" : "nose";
+}
+
+// Código Konami (cima, cima, baixo, baixo, esquerda, direita, esquerda, direita, B, A):
+// a banda inteira dança na frente do menu. No controle, o B e o A do fim não podem
+// voltar nem apertar botão: depois das setas certas, o controle fica com a gente.
+const KONAMI = ["up", "up", "down", "down", "left", "right", "left", "right", "b", "a"];
+const ARROWS = KONAMI.slice(0, 8).join();
+const DANCERS = ["taylor", "caixinha", "riff", "turbo", "gancho"];
+const DANCE_TIME = 7;
+export function addKonami({ isBusy }) {
+  let typed = [];
+  let dancing = false;
+  const press = (key) => {
+    if (isBusy() || dancing) return;
+    typed = [...typed, key].slice(-KONAMI.length);
+    if (typed.join() === KONAMI.join()) {
+      typed = [];
+      takeOverPads(null);
+      dance();
+      return;
+    }
+    // Setas certas: o B e o A do controle vêm para cá por um tempinho
+    if (typed.slice(-8).join() === ARROWS) {
+      const until = k.time() + 2;
+      takeOverPads((pad) => {
+        if (k.time() > until) return takeOverPads(null);
+        if (pad.pressed.has("east")) press("b");
+        else if (pad.pressed.has("south")) press("a");
+        else if (pad.pressed.size) takeOverPads(null);
+      });
+    }
+  };
+  ["up", "down", "left", "right", "b", "a"].forEach((key) => k.onKeyPress(key, () => press(key)));
+  k.onUpdate(() => {
+    pads.forEach(({ pressed }) => ["up", "down", "left", "right"].forEach((key) => pressed.has(key) && press(key)));
+  });
+
+  function dance() {
+    dancing = true;
+    playMusic("show");
+    let age = 0;
+    k.add([
+      k.z(60),
+      {
+        update() {
+          age += k.dt();
+          if (age < DANCE_TIME) return;
+          dancing = false;
+          playMusic("menu");
+          this.destroy();
+        },
+        draw() {
+          DANCERS.forEach((type, i) => {
+            const beat = age * 4 + i;
+            const x = 140 + i * 180;
+            const hop = Math.abs(Math.sin(beat * 1.6)) * 18;
+            k.pushTransform();
+            k.pushTranslate(snap(x), snap(486 - hop));
+            drawAnimatronic({ type, x: 0, y: 0, dir: 1, facing: Math.floor(beat / 2) % 2 ? -1 : 1, state: "walk", moving: true });
+            k.popTransform();
+          });
+        },
+      },
+    ]);
+  }
 }

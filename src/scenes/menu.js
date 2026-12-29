@@ -27,7 +27,7 @@ import {
 } from "../ui.js";
 import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
-import { addMenuSecrets, SECRET_NAME, nameScare } from "../secrets.js";
+import { addMenuSecrets, SECRET_NAME, nameScare, RIFF_NAME, riffPasses, noseSound, addKonami } from "../secrets.js";
 import { partyDone } from "../door.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
@@ -197,6 +197,7 @@ export function registerMenuScenes() {
     const look = k.vec2(0);
     let squeeze = 0;
     const secrets = addMenuSecrets({ isBusy: isModalOpen });
+    addKonami({ isBusy: isModalOpen });
 
     const nose = k.add([
       k.rect(NOSE.width * PX, NOSE.height * PX),
@@ -209,7 +210,7 @@ export function registerMenuScenes() {
     nose.onClick(() => {
       if (isModalOpen()) return;
       squeeze = 0.2;
-      playSfx("nose");
+      playSfx(noseSound());
       secrets.honk();
     });
 
@@ -299,6 +300,12 @@ export function registerMenuScenes() {
       }
       setPlayerName(value);
       playSfx("start");
+      // RIFF: a sombra dele passa no fundo antes de seguir
+      if (value === RIFF_NAME) {
+        riffPasses();
+        k.wait(2.9, () => continueTo(next));
+        return;
+      }
       continueTo(next);
     };
 
