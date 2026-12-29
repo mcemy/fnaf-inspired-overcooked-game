@@ -90,6 +90,7 @@ import {
   drawAnimatronic,
   drawAnimatronicOverlay,
   eyePositions,
+  eyeGlow,
 } from "../animatronics.js";
 import { getPlayerName, newRunId } from "../ranking.js";
 import {
@@ -508,14 +509,15 @@ function gameScene({
               ),
             () => beams.forEach(({ pos, outer }) => k.drawCircle({ pos, radius: outer - 36 })),
           );
-          // Olhos dos animatrônicos brilhando no escuro
+          // Olhos dos animatrônicos brilhando no escuro. No pesadelo, cada um na sua cor.
           animatronics.forEach((a) => {
+            const glow = eyeGlow(a);
             eyePositions(a).forEach((eye) => {
               const x = snap(a.x + eye.x);
               const y = snap(a.y + eye.y);
               box(x - 4, y - 2, 8, 4, C.wine);
               box(x - 2, y - 4, 4, 8, C.wine);
-              box(x - 2, y - 2, 4, 4, frameAt(3, 7) ? RED : YELLOW);
+              box(x - 2, y - 2, 4, 4, glow ?? (frameAt(3, 7) ? RED : YELLOW));
             });
           });
         },

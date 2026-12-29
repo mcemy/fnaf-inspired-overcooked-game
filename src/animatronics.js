@@ -4,6 +4,8 @@ import { ICON } from "./icons.js";
 import { box, drawCharacter, drawShade, drawShadow, walkFrame } from "./draw.js";
 import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO } from "./sprites.js";
 import { dressed } from "./costumes.js";
+import { activeTheme } from "./themes.js";
+import { NIGHTMARE } from "./nightmare.js";
 
 // ==================== ANIMATRÔNICOS (obstáculos) ====================
 // Quem decide para onde eles vão e em quem esbarram é quem roda a partida
@@ -451,7 +453,23 @@ export function pushOutOfWaves(animatronics, pos, dt) {
 }
 
 // Onde ficam os olhos de cada um (para brilharem no apagão)
+// No pesadelo: onde ficam os olhos de cada um (sempre de frente) e a cor de cada um no escuro
+const NIGHT_EYES = {
+  taylor: [[-13, -61], [13, -61]],
+  riff: [[-11, -59], [11, -59]],
+  gancho: [[-13, -61]],
+  turbo: [[-11, -67], [11, -67]],
+  caixinha: [[-12, -16], [10, -16]],
+  caixinhaOpen: [[-13, -67], [11, -67]],
+};
+const NIGHT_GLOW = { taylor: "red", riff: "pink", gancho: "yellow", turbo: "sky", caixinha: "white" };
+export const eyeGlow = (a) => (activeTheme() === NIGHTMARE ? C[NIGHT_GLOW[a.type]] : null);
+
 export function eyePositions(a) {
+  if (activeTheme() === NIGHTMARE) {
+    const open = a.type === "caixinha" && a.state === "block";
+    return (NIGHT_EYES[open ? "caixinhaOpen" : a.type] ?? []).map(([x, y]) => k.vec2(x, y));
+  }
   const f = a.facing;
   if (a.type === "taylor") return [k.vec2(f * 6, -30)];
   if (a.type === "turbo") return [k.vec2(f * -3, -37), k.vec2(f * 13, -37)];
@@ -583,8 +601,11 @@ export function drawAnimatronic(a) {
   else if (a.type === "gancho") drawGancho(a);
 }
 
-// O animatrônico, com o chapéu do tema em uso
-const drawActor = (name, spec, ...pose) => drawCharacter(...dressed(name, spec), ...pose);
+// O animatrônico, com o chapéu do tema em uso. Os do pesadelo nunca viram.
+function drawActor(name, spec, frame, facing, offset) {
+  const [sprite, size, front] = dressed(name, spec);
+  drawCharacter(sprite, size, frame, front ? 1 : facing, offset);
+}
 
 function drawTaylor(a) {
   const aiming = a.state === "aim";

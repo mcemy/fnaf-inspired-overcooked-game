@@ -2,6 +2,7 @@ import { Pix } from "./pixel.js";
 import { load, range, ACTORS, HATLESS_TURBO, SCARES, freddyFace, freddyScare } from "./sprites.js";
 import { activeTheme } from "./themes.js";
 import { NIGHTMARE } from "./nightmare.js";
+import { NIGHT, NIGHTMARES, balloon } from "./nightmare-art.js";
 
 // ==================== FIGURINOS ====================
 // Com um tema comprado na loja, os animatrônicos entram na festa: cada tema tem
@@ -84,8 +85,19 @@ const HATS = {
   easter: (actor) => (actor === "riff" ? FLOWERS : EARS),
 };
 
-// No pesadelo não tem festa: ninguém muda, menos o Riff, que fica de um roxo bem fundo
-const DEEP_PURPLE = { v: "V", h: "D", p: "D", l: "v", R: "v" };
+// No pesadelo não tem festa: cada um aparece do jeito que o Freddy dourado lembra dele.
+// Para cada quadro de hoje, o quadro do nightmare (0-1 parado, 2-5 andando).
+const NIGHT_FRAMES = {
+  taylor: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.taylor(f)),
+  gancho: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.gancho(f)),
+  // Parado e andando, depois tocando
+  riff: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.riff(f)).concat([0, 1, 2, 3].map((f) => NIGHTMARES.riff(f, true))),
+  // Andando fechada, depois aberta, bloqueando o balcão
+  caixinha: () => [2, 3, 4, 5].map((f) => NIGHTMARES.caixinha(f, true)).concat([0, 1, 0, 1].map((f) => NIGHTMARES.caixinha(f))),
+  // No skate, segurando o balão que morde
+  turbo: () =>
+    [0, 1].map((f) => NIGHTMARES.turbo(f).stamp(balloon(), 37, 2 + f).line(45, 31 + f, 36, 39, "l")),
+};
 
 // Onde a aba do chapéu encosta na cabeça, em cada quadro: [x, y]
 const step = (frame) => -((frame - 2) % 2);
@@ -127,9 +139,8 @@ const once = (name, draw) => {
 const specs = new Map();
 export function dressed(actor, spec) {
   const theme = activeTheme();
-  if (theme === NIGHTMARE && actor === "riff") {
-    return [once(`riff-${theme}`, () => ACTORS.riff.map((art) => art.recolor(DEEP_PURPLE))), spec];
-  }
+  // Os nightmares ficam sempre de frente: virados, o "EAT" da Taylor sairia ao contrário
+  if (theme === NIGHTMARE) return [once(`${actor}-${theme}`, NIGHT_FRAMES[actor]), NIGHT, true];
   if (!HATS[theme]) return [actor, spec];
   if (!specs.has(actor)) {
     specs.set(actor, {
