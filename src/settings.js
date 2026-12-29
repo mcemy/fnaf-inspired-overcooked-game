@@ -10,6 +10,8 @@ const DEFAULTS = {
   tutorialDone: false,
   // null: segue o idioma do navegador (ver src/i18n.js)
   lang: null,
+  // Menos flashes: nada que cubra a tela pisca mais de 3 vezes por segundo (W3C)
+  calm: false,
 };
 export const VOLUME_MAX = 10;
 
@@ -35,3 +37,5 @@ export function setSetting(name, value) {
 }
 
 export const onSettingChange = (fn) => listeners.add(fn);
+
+export const isCalm = () => settings.calm === true;

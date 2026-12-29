@@ -35,7 +35,7 @@ import {
   setTyping,
 } from "./nav.js";
 import { toggleCrt, isCrtOn } from "./crt.js";
-import { settings, setSetting, VOLUME_MAX } from "./settings.js";
+import { settings, setSetting, isCalm, VOLUME_MAX } from "./settings.js";
 import { sceneSprite } from "./themes.js";
 
 // Enquanto alguém digita um nome/código, a tecla M não pode mutar o jogo
@@ -77,7 +77,8 @@ export function addLightFlicker(
         }
       },
       draw() {
-        if (flickerTime > 0 && Math.sin(flickerTime * 60) > 0) {
+        // Com menos flashes, a luz só baixa um pouco, sem piscar
+        if (flickerTime > 0 && (isCalm() || Math.sin(flickerTime * 60) > 0)) {
           drawShade(area.x, area.y, area.width, area.height, 1);
         }
       },
@@ -304,7 +305,8 @@ export function addStars(count, y, { spacing = 92 } = {}) {
 export function openOptions({ extra = [], onLanguage } = {}) {
   if (isModalOpen()) return;
   const cx = GAME_WIDTH / 2;
-  const height = 338 + (extra.length + (canFullscreen ? 1 : 0)) * 48;
+  const ROW = 42;
+  const height = 146 + (5 + extra.length + (canFullscreen ? 1 : 0)) * ROW;
   const top = GAME_HEIGHT / 2 - height / 2;
   const parent = k.add([k.z(500)]);
   setModal(parent);
@@ -331,7 +333,7 @@ export function openOptions({ extra = [], onLanguage } = {}) {
         },
       },
     ]);
-    y += 48;
+    y += ROW;
     return rowY;
   };
 
@@ -369,6 +371,7 @@ export function openOptions({ extra = [], onLanguage } = {}) {
     button.onUpdate(refresh);
   };
   toggle(t("{tv}  Tela de tubo (CRT)"), isCrtOn, toggleCrt);
+  toggle(t("{bolt}  Menos flashes"), isCalm, () => setSetting("calm", !isCalm()));
   if (canFullscreen) {
     toggle(t("{tv}  Tela cheia"), isFullscreen, () =>
       toggleFullscreen().catch(() => playSfx("error")),

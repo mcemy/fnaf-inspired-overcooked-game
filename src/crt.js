@@ -1,7 +1,7 @@
 import { k, PX } from "./engine.js";
 import { GAME_WIDTH, GAME_HEIGHT } from "./config.js";
 import { isMobile, isTV } from "./device.js";
-import { settings, setSetting } from "./settings.js";
+import { settings, setSetting, isCalm } from "./settings.js";
 
 // ==================== AMPLIAÇÃO, CRT E TRANSIÇÃO ====================
 // Um shader só, na hora de ampliar o desenho de 500x250 para a tela:
@@ -111,6 +111,8 @@ export const toggleCrt = () => setSetting("crt", !isCrtOn());
 
 // Chiado de câmera: começa em `amount` e some em `seconds`
 export function burstStatic(amount, seconds = 0.5) {
+  // Chiado é tela piscando: com menos flashes, fica bem mais fraco
+  if (isCalm()) amount *= 0.25;
   staticLevel = Math.max(staticLevel, amount);
   staticFade = amount / seconds;
 }

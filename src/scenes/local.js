@@ -2,7 +2,7 @@ import { k, C, WHITE, ORANGE, GREEN, YELLOW, GRAY, playerColor, drawText, frameA
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { GAME_WIDTH, MAX_LOCAL, NAME_CHARS, NAME_LENGTH } from "../config.js";
-import { isMobile } from "../device.js";
+import { isMobile, isTV } from "../device.js";
 import { onPadLost, padIcons, pads } from "../gamepad.js";
 import { onBack, takeOverPads } from "../nav.js";
 import { playSfx, playMusic } from "../audio.js";
@@ -191,6 +191,16 @@ export function registerLocalScene() {
         draw() {
           const ready = taken().length > 1 && taken().every((seat) => seat.ready);
           const active = POWERUPS.filter(({ id }) => isActive(id)).map(({ icon }) => icon);
+          // Na TV, sem nenhum controle: quase sempre foi pareado com o videogame, e não com a TV
+          if (isTV && pads.size === 0) {
+            drawText({
+              text: t("Sem controle? Pareie ele com a TV pelo Bluetooth, e não com o videogame."),
+              pos: k.vec2(CX, 422),
+              color: YELLOW,
+              outline: true,
+            });
+            return;
+          }
           drawText({
             text: ready
               ? t("Tudo pronto! {south} ou ENTER para começar", padIcons())

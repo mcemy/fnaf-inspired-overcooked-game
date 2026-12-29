@@ -10,7 +10,7 @@ import { playSfx, playMusic } from "../audio.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { STAGE, LIDS, NOSE } from "../sprites.js";
-import { setSetting } from "../settings.js";
+import { setSetting, isCalm } from "../settings.js";
 import { desktop } from "../platform.js";
 import {
   addBackdrop,
@@ -87,7 +87,7 @@ export function registerMenuScenes() {
       k.z(11),
       {
         draw() {
-          const color = k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
+          const color = !isCalm() && k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
           drawText({ text: "FNAF", pos: k.vec2(TX, 92), scale: 4, color, outline: true });
           drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 150), scale: 3, color, outline: true });
         },

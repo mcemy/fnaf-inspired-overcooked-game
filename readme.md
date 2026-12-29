@@ -138,7 +138,7 @@ Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 
 <h2 id="same-screen" align="center"><img src="docs/art/title-same-screen.png" alt="Same screen" width="820"></h2>
 
-On a TV or in the computer app, pick **SAME SCREEN** to play with 2 to 4 people in front of the same screen. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard.
+On a TV or in the computer app, pick **SAME SCREEN** to play with 2 to 4 people in front of the same screen. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard. On a TV with no controller connected, the screen reminds you to pair the controller with the TV over Bluetooth, not with the console.
 
 The level ends with everyone's points, and each player gets their own row in the co-op ranking.
 
@@ -146,7 +146,7 @@ The level ends with everyone's points, and each player gets their own row in the
 
 Run the same kitchen with your friends, each one on their own device and with their own hat color.
 
-- <img src="docs/art/icon-players.png" alt="" width="20"> **Create a room:** pick **CREATE ROOM**, type your name and share the room ID or the invite link. Press **START** when everyone is in.
+- <img src="docs/art/icon-players.png" alt="" width="20"> **Create a room:** pick **CREATE ROOM**, type your name and share the room ID, the invite link or the **QR code** next to the player list (handy on a TV). Press **START** when everyone is in.
 - <img src="docs/art/icon-door.png" alt="" width="20"> **Join a room:** open the invite link, or pick **JOIN ROOM** and type the ID. Then type your name and wait for the host.
 
 <div align="center">
@@ -239,7 +239,7 @@ In the menus, move with the stick or the arrow keys, confirm with <kbd>A</kbd> /
 
 On phones, play in landscape. Solo games pause themselves if you rotate to portrait or switch tabs.
 
-The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language, full screen and the CRT screen effect, and brings the tutorial back.
+The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language, full screen and the CRT screen effect, and brings the tutorial back. **Fewer flashes** keeps anything that covers the screen from flashing more than 3 times a second, following the W3C guideline: jumpscares stay dark, and the static and the flickering lights are toned down.
 
 <h2 id="recipes" align="center"><img src="docs/art/title-recipes.png" alt="Recipes" width="820"></h2>
 

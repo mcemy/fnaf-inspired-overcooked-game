@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "kaplay": "^3001.0.19",
-    "peerjs": "^1.5.5"
+    "peerjs": "^1.5.5",
+    "uqr": "^0.1.3"
   }
 }

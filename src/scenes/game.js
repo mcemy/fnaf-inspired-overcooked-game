@@ -52,7 +52,7 @@ import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
 import { playSfx, playScreech, playMusic, setMusicSpeed } from "../audio.js";
 import { burstStatic } from "../crt.js";
-import { settings, setSetting } from "../settings.js";
+import { settings, setSetting, isCalm } from "../settings.js";
 import { BELT, BEAM, BEAM_BIG } from "../sprites.js";
 import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
 import { sceneSprite, drawThemeAir } from "../themes.js";
@@ -261,7 +261,8 @@ function gameScene({
             if (age > 0.75) this.destroy();
           },
           draw() {
-            if (!local) box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 16) % 2 ? C.maroon : C.ink);
+            // O fundo pisca vermelho 8 vezes por segundo; com menos flashes, fica escuro
+            if (!local) box(0, 0, GAME_WIDTH, GAME_HEIGHT, !isCalm() && Math.floor(age * 16) % 2 ? C.maroon : C.ink);
             // Pula em saltos secos, sem deslizar
             const scale = sizes[Math.min(sizes.length - 1, Math.floor(age * 20))];
             const jitter = () => snap(k.rand(-8, 8));
@@ -484,7 +485,8 @@ function gameScene({
           if (lights === "on") return;
           const area = [0, HUD_HEIGHT, KITCHEN_RIGHT, GAME_HEIGHT - HUD_HEIGHT];
           if (lights === "warn") {
-            if (Math.sin(k.time() * 35) > 0.2) drawShade(...area, 2);
+            // Com menos flashes, pisca devagar (menos de 2 vezes por segundo)
+            if (Math.sin(k.time() * (isCalm() ? 9 : 35)) > 0.2) drawShade(...area, 2);
             return;
           }
           const beams = [...players.values()].map((p) => {

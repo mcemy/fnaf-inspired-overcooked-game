@@ -51,6 +51,7 @@ import { earnCoins } from "../shop.js";
 import { dressedFreddy } from "../costumes.js";
 import { recordLevel, recordNightmare } from "../progress.js";
 import { recordStory, scenesAfter } from "../story.js";
+import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
 import {
   enterScene,
@@ -454,7 +455,8 @@ export function registerResultScenes() {
           age += k.dt();
         },
         draw() {
-          box(0, 0, GAME_WIDTH, GAME_HEIGHT, Math.floor(age * 14) % 2 && age < 0.6 ? C.maroon : C.ink);
+          const flashing = !isCalm() && Math.floor(age * 14) % 2 && age < 0.6;
+          box(0, 0, GAME_WIDTH, GAME_HEIGHT, flashing ? C.maroon : C.ink);
           // Avança em saltos secos até o rosto encher a tela
           const scale = [0.5, 1, 1.5, 2, 2.5][Math.min(4, Math.floor(age * 18))];
           const jitter = () => snap(k.rand(-7, 7));
