@@ -6,6 +6,7 @@ import { seenScenes } from "./story.js";
 import { getPlayerName, getRanking, setPlayerName } from "./ranking.js";
 import { POWERUPS, SKINS, THEMES, wallet } from "./shop.js";
 import { settings, setSetting } from "./settings.js";
+import { CERTIFICATES, earnedCertificates } from "./certificates.js";
 
 // ==================== PROGRESSO EM OUTRO APARELHO ====================
 // O progresso fica em cada aparelho. Um código curto leva uma cópia do site para o app
@@ -39,6 +40,7 @@ export function sendProgress() {
       progress: progress(),
       secrets: k.getData("secrets", null),
       scenes: seenScenes(),
+      certificates: earnedCertificates(),
       ranking: getRanking(),
       globalRuns: k.getData("globalRuns", null),
       tutorialDone: settings.tutorialDone,
@@ -81,6 +83,15 @@ function merge(data) {
   k.setData("globalRuns", Object.fromEntries([...runs, ...mine].slice(-MAX_MINE)));
 
   if (data.tutorialDone === true) setSetting("tutorialDone", true);
+
+  // Certificados: fica o que já tinha aqui, e chegam os que faltam
+  const theirs = record(data.certificates);
+  const certs = { ...earnedCertificates() };
+  CERTIFICATES.forEach(({ id }) => {
+    const c = record(theirs[id]);
+    if (!certs[id] && count(c.n, 9999) && isName(c.name)) certs[id] = { n: c.n, name: c.name };
+  });
+  if (Object.keys(certs).length) k.setData("certificates", certs);
 }
 
 function mergeWallet(theirs) {

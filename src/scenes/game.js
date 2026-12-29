@@ -1080,10 +1080,20 @@ function gameScene({
     ]),
   );
   // O que cada um aprontou, para a carta de demissão do nível 15 (src/fired.js)
-  const misdeed = (id, kind) => {
+  const misdeed = (id, kind, amount = 1) => {
     const entry = levelStats.get(id);
-    if (entry) entry[kind] += 1;
+    if (entry) entry[kind] += amount;
   };
+  // Quanto cada um andou, para o certificado de Pé de Vento
+  const lastSpot = new Map();
+  function countSteps() {
+    players.forEach((p) => {
+      const last = lastSpot.get(p.pid);
+      lastSpot.set(p.pid, p.pos.clone());
+      // Um pulo grande é teleporte (entrou na partida, voltou do susto), não passo
+      if (last && last.dist(p.pos) < 60) misdeed(p.pid, "steps", last.dist(p.pos));
+    });
+  }
 
   function touch(item, p) {
     if (!item.by) item.by = [];
@@ -1358,7 +1368,10 @@ function gameScene({
     const hit = HITS[a.type];
     if (a.type === "taylor") misdeed(p.pid, "chicken");
     const dropped = a.type === "turbo" && p.heldItem;
-    if (dropped) p.heldItem = null;
+    if (dropped) {
+      p.heldItem = null;
+      misdeed(p.pid, "dropped");
+    }
     p.stun = hit.stun;
     p.hitCooldown = hit.safe;
     fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
@@ -2093,6 +2106,8 @@ function gameScene({
         }
       }
     }
+
+    countSteps();
 
     // O quadro de pedidos dá defeito por uns segundos
     if (brokenStart !== null && cfg.maxTime - gameTime >= brokenStart) {

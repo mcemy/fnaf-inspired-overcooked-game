@@ -4,17 +4,24 @@ import { ICON } from "../icons.js";
 import { Pix } from "../pixel.js";
 import { ACTORS, PIX } from "../sprites.js";
 import { addBackdrop, addPanel, addButton } from "../ui.js";
-import { onBack } from "../nav.js";
+import { onBack, onTabs } from "../nav.js";
 import { SECRETS, foundSecrets } from "../secrets.js";
 import { CUTSCENES, seenScenes } from "../story.js";
 import { fredbear } from "../nightmare-art.js";
 import { put, crop, label, picture, glow } from "../story/kit.js";
+import { CERTIFICATES, earnedCertificates, certCard, openCertificate } from "../certificates.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
 // ==================== ÁLBUM ====================
 // Os segredos achados, com uma dica do próximo que falta, e as cutscenes já vistas,
-// para ver de novo. tab: "secrets" ou "scenes".
+// para ver de novo, e os certificados (src/certificates.js). tab: "secrets", "scenes"
+// ou "certificates"; page: a página das cenas, de 12 em 12.
 const CX = 500;
+const PAGE = 12;
+const TABS = [["secrets", "SEGREDOS"], ["scenes", "CENAS"], ["certificates", "CERTIFICADOS"]];
+// A ordem da história; as que não estão aqui vão para o fim
+const ORDER = ["opening", "arrival-taylor", "arrival-caixinha", "arrival-riff", "arrival-turbo", "arrival-gancho", "dream-1", "dream-2", "dream-3", "ending-10", "overtime", "check", "fired", "party", "rain", "sign"];
+const rank = (id) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 const one = (art) => (Array.isArray(art) ? art[0] : art);
 const scenePic = (draw, bg = "u") => {
   const q = new Pix(85, 51).rect(0, 0, 84, 50, bg);
@@ -86,7 +93,7 @@ function thumb(art, width = 97, height = 32, top = 24) {
 }
 
 // As cenas do álbum, na ordem em que foram registradas
-const albumScenes = () => Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].album);
+const albumScenes = () => Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].album).sort((a, b) => rank(a) - rank(b));
 function sceneThumb(id) {
   return picture(`album-${id}`, () => {
     const { frames, album } = CUTSCENES[id];
@@ -96,7 +103,7 @@ function sceneThumb(id) {
 }
 
 export function registerAlbumScene() {
-  k.scene("album", ({ tab = "secrets" } = {}) => {
+  k.scene("album", ({ tab = "secrets", page = 0 } = {}) => {
     enterScene({ inGame: false });
     addBackdrop();
     addPanel(900, 456, k.vec2(CX, 264));
@@ -104,25 +111,63 @@ export function registerAlbumScene() {
     const back = () => goTo("menu");
     onBack(back);
 
-    [["secrets", "SEGREDOS"], ["scenes", "CENAS"]].forEach(([id, text], i) => {
+    TABS.forEach(([id, text], i) => {
       addButton(t(text), k.vec2(356 + i * 162, 64), () => id !== tab && goTo("album", { tab: id }), {
         width: 156,
         height: 36,
         tone: id === tab ? "green" : "dim",
       });
     });
+    // L1/R1 trocam de aba
+    const at = TABS.findIndex(([id]) => id === tab);
+    onTabs((step) => goTo("album", { tab: TABS[(at + step + TABS.length) % TABS.length][0] }));
     addButton(t("VOLTAR"), k.vec2(816, 460), back, { width: 212, height: 40, tone: "dim", first: tab === "secrets" });
 
     const found = foundSecrets();
     const seen = seenScenes();
     const scenes = albumScenes();
-    const count = tab === "secrets" ? `${found.length}/${SECRETS.length}` : `${scenes.filter((id) => seen.includes(id)).length}/${scenes.length}`;
+    const earned = earnedCertificates();
+    const count = {
+      secrets: `${found.length}/${SECRETS.length}`,
+      scenes: `${scenes.filter((id) => seen.includes(id)).length}/${scenes.length}`,
+      certificates: `${CERTIFICATES.filter((c) => earned[c.id]).length}/${CERTIFICATES.length}`,
+    }[tab];
     // O primeiro que falta ganha a moldura amarela e a dica
     const next = SECRETS.find((id) => !found.includes(id));
-    const hint = tab === "secrets" ? (next ? PHOTOS[next][2] : "Você achou todos os segredos!") : "Escolha uma cena para ver de novo.";
+    const hint = {
+      secrets: next ? PHOTOS[next][2] : "Você achou todos os segredos!",
+      scenes: "Escolha uma cena para ver de novo.",
+      certificates: "Alguns liberam skins. Quais? Surpresa.",
+    }[tab];
+
+    // Mais de 12 cenas: páginas, com as setas do lado do VOLTAR
+    const pages = Math.max(1, Math.ceil(scenes.length / PAGE));
+    if (tab === "scenes" && pages > 1) {
+      const flip = (step) => () => goTo("album", { tab, page: (page + step + pages) % pages });
+      addButton(ICON.left, k.vec2(560, 460), flip(-1), { width: 52, height: 40, tone: "dim" });
+      addButton(ICON.right, k.vec2(668, 460), flip(1), { width: 52, height: 40, tone: "dim" });
+      k.add([k.z(20), { draw: () => drawText({ text: `${page + 1}/${pages}`, pos: k.vec2(614, 460), color: GRAY }) }]);
+      k.onKeyPress(["q", "pageup"], flip(-1));
+      k.onKeyPress(["e", "pagedown"], flip(1));
+    }
+
+    if (tab === "certificates") {
+      CERTIFICATES.forEach((cert, i) => {
+        const x = 172 + (i % 4) * 220;
+        const y = 180 + Math.floor(i / 4) * 172;
+        const has = Boolean(earned[cert.id]);
+        const button = addButton("", k.vec2(x, y), () => has && openCertificate(cert.id), {
+          width: 198,
+          height: 154,
+          tone: "dim",
+          first: i === 0,
+        });
+        button.add([{ draw: () => drawSpriteAt(certCard(cert.id, has), -49 * PX, -38 * PX) }]);
+      });
+    }
 
     if (tab === "scenes") {
-      scenes.forEach((id, i) => {
+      scenes.slice(page * PAGE, (page + 1) * PAGE).forEach((id, i) => {
         const x = 172 + (i % 4) * 220;
         const y = 144 + Math.floor(i / 4) * 114;
         const open = seen.includes(id);

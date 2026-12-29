@@ -96,6 +96,10 @@ function collection(list, owned, worn, free = () => null) {
     use(id) {
       if (owns(id)) save({ [worn]: id });
     },
+    // De presente (os certificados, em src/certificates.js): ganha sem vestir
+    give(id) {
+      if (has(id) && !owns(id)) save({ [owned]: [...wallet()[owned], id] });
+    },
     buy(id) {
       if (owns(id) || !pay(list.find((item) => item.id === id).price)) return false;
       save({ [owned]: [...wallet()[owned], id], [worn]: id });

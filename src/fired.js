@@ -18,7 +18,8 @@ import { freddy, big, picture } from "./story/kit.js";
 // Contado na cozinha (src/scenes/game.js) e somado nível a nível, junto com o placar:
 // burnt: pizzas queimadas · chicken: trombadas na Taylor · trash: pizzas no lixo ·
 // lost: pedidos perdidos pela equipe
-export const noMisdeeds = () => ({ burnt: 0, chicken: 0, trash: 0, lost: 0 });
+// dropped e steps (pixels andados) não entram na carta: são dos certificados (src/certificates.js)
+export const noMisdeeds = () => ({ burnt: 0, chicken: 0, trash: 0, lost: 0, dropped: 0, steps: 0 });
 export const addMisdeeds = (a = {}, b = {}) =>
   Object.fromEntries(Object.keys(noMisdeeds()).map((key) => [key, (a[key] ?? 0) + (b[key] ?? 0)]));
 

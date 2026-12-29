@@ -59,6 +59,7 @@ import { seenFlashbacks, nextFlashback } from "./flashback.js";
 import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
 import { SIGN_CHANCE } from "../story/eggs.js";
+import { awardCertificates } from "../certificates.js";
 import {
   enterScene,
   bindSession,
@@ -324,9 +325,12 @@ export function registerResultScenes() {
         }
         return;
       }
+      awardCertificates(data);
       showVictory(data);
       return;
     }
+    // Certificados do turno, por cima do resultado (src/certificates.js)
+    awardCertificates(data);
 
     // Guarda o progresso no ranking (a mesma partida só atualiza a linha)
     if (!data.settled) playSfx("levelComplete");
@@ -725,6 +729,7 @@ function showGameOverResults(data) {
   const goTo = makeGoOnce();
 
   addBackdrop();
+  awardCertificates(data);
   playMusic("menu");
 
   let buttonY = 340;
