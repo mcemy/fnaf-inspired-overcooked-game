@@ -6,7 +6,7 @@ A co-op cooking game for 1 to 8 players, in English and Portuguese. Play it in t
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/button-play.png" alt="Play now" width="300"></a>
 
-[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Recipes](#recipes) · [Run locally](#run) · [Tech stack](#tech)
+[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
 
 <img src="docs/art/gameplay.gif" alt="A shift in level 5: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
 
@@ -85,40 +85,6 @@ Not everyone is out to get you. Once in a while, a friend follows someone around
 </table>
 
 <h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
-
-There are **10 levels**, plus **5 overtime levels**, and each one lasts until the clock hits zero. The stars depend on how many pizzas you deliver:
-
-<table align="center">
-  <tr>
-    <th>Level</th>
-    <th>Shift</th>
-    <th><img src="docs/art/icon-star.png" alt="1 star" width="20"></th>
-    <th><img src="docs/art/icon-star.png" alt="2 stars" width="20"><img src="docs/art/icon-star.png" alt="" width="20"></th>
-    <th><img src="docs/art/icon-star.png" alt="3 stars" width="20"><img src="docs/art/icon-star.png" alt="" width="20"><img src="docs/art/icon-star.png" alt="" width="20"></th>
-    <th>What's new</th>
-  </tr>
-  <tr><td align="center"><b>1</b></td><td align="center">3:00</td><td align="center">7</td><td align="center">13</td><td align="center">16</td><td>Taylor</td></tr>
-  <tr><td align="center"><b>2</b></td><td align="center">3:30</td><td align="center">8</td><td align="center">15</td><td align="center">18</td><td>Corn, Caixinha</td></tr>
-  <tr><td align="center"><b>3</b></td><td align="center">4:00</td><td align="center">9</td><td align="center">17</td><td align="center">20</td><td>Riff</td></tr>
-  <tr><td align="center"><b>4</b></td><td align="center">4:30</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>Pepper, Turbo</td></tr>
-  <tr><td align="center"><b>5</b></td><td align="center">5:00</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Blackouts, Gancho</td></tr>
-  <tr><td align="center"><b>6</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>Rush hour: orders come in faster</td></tr>
-  <tr><td align="center"><b>7</b></td><td align="center">4:00</td><td align="center">11</td><td align="center">17</td><td align="center">20</td><td>Turbo oven: pizzas bake and burn faster</td></tr>
-  <tr><td align="center"><b>8</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">16</td><td align="center">19</td><td>The stations swap places</td></tr>
-  <tr><td align="center"><b>9</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Two Taylors</td></tr>
-  <tr><td align="center"><b>10</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Final night: everyone at once</td></tr>
-  <tr><td align="center"><b>11</b></td><td align="center">4:00</td><td align="center">10</td><td align="center">17</td><td align="center">21</td><td>Overtime: skates, everyone moves faster</td></tr>
-  <tr><td align="center"><b>12</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">19</td><td>Special: one flavor at a time, and it keeps changing</td></tr>
-  <tr><td align="center"><b>13</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Crazy kitchen: the stations move mid-shift</td></tr>
-  <tr><td align="center"><b>14</b></td><td align="center">4:30</td><td align="center">9</td><td align="center">15</td><td align="center">18</td><td>Dizzy: the controls flip now and then</td></tr>
-  <tr><td align="center"><b>15</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Double shift: all of it at once</td></tr>
-</table>
-
-Level 10 is still an ending: the victory screen has an **OVERTIME** button that keeps the same run going into level 11. If you already beat level 10 before, level 11 is waiting for you. Level 15 has an ending of its own, and the management has a few words about how you worked.
-
-You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
-
-In solo games you **pick the level**: every one you've reached is open and shows your best stars, so you can go back and try for three. The overtime levels are on a second page: use the arrows, swipe on the phone, or L1/R1 on a controller. As for the card full of question marks... that one you have to find.
 
 <div align="center">
 <img src="docs/screenshots/levels.png" alt="Level select screen: levels 1 to 7 open with their best stars, 8 to 10 locked in the dark, and a tall card covered in question marks" width="70%">
@@ -249,31 +215,6 @@ In the menus, move with the stick or the arrow keys, confirm with <kbd>A</kbd> /
 On phones, play in landscape. Solo games pause themselves if you rotate to portrait or switch tabs.
 
 The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language, full screen and the CRT screen effect, and brings the tutorial back. **Fewer flashes** keeps anything that covers the screen from flashing more than 3 times a second, following the W3C guideline: jumpscares stay dark, and the static and the flickering lights are toned down.
-
-<h2 id="recipes" align="center"><img src="docs/art/title-recipes.png" alt="Recipes" width="820"></h2>
-
-<table align="center">
-  <tr>
-    <th>Pizza</th>
-    <th>Ingredients</th>
-    <th>Points</th>
-    <th>From level</th>
-  </tr>
-  <tr><td>Margherita</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"></td><td align="center">100</td><td align="center">1</td></tr>
-  <tr><td>Double Cheese</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"></td><td align="center">140</td><td align="center">1</td></tr>
-  <tr><td>Bacon</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"></td><td align="center">150</td><td align="center">1</td></tr>
-  <tr><td>Mushroom</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"></td><td align="center">150</td><td align="center">2</td></tr>
-  <tr><td>Corn</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"></td><td align="center">150</td><td align="center">2</td></tr>
-  <tr><td>Supreme</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"></td><td align="center">200</td><td align="center">3</td></tr>
-  <tr><td>White <i>(no sauce)</i></td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"></td><td align="center">180</td><td align="center">3</td></tr>
-  <tr><td>Spicy</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"></td><td align="center">210</td><td align="center">4</td></tr>
-  <tr><td>Double Bacon</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"></td><td align="center">190</td><td align="center">4</td></tr>
-  <tr><td>House Special</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"></td><td align="center">320</td><td align="center">5</td></tr>
-  <tr><td>Diavola <i>(no cheese)</i></td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"></td><td align="center">240</td><td align="center">5</td></tr>
-  <tr><td>Triple Cheese</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"></td><td align="center">190</td><td align="center">6</td></tr>
-  <tr><td>Veggie</td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-sauce.png" alt="sauce" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-mushroom.png" alt="mushroom" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-pepper.png" alt="pepper" width="24"></td><td align="center">250</td><td align="center">7</td></tr>
-  <tr><td>Country <i>(no sauce)</i></td><td><img src="docs/art/icon-dough.png" alt="dough" width="24"><img src="docs/art/icon-cheese.png" alt="cheese" width="24"><img src="docs/art/icon-pepperoni.png" alt="bacon" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"><img src="docs/art/icon-corn.png" alt="corn" width="24"></td><td align="center">230</td><td align="center">8</td></tr>
-</table>
 
 <h2 id="run" align="center"><img src="docs/art/title-run.png" alt="Run locally" width="820"></h2>
 
