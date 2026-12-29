@@ -246,9 +246,11 @@ function kitchen() {
 }
 
 // A cozinha vista pelos dois furos dos olhos. drop: a cabeça ainda descendo (0 é no lugar)
-export function mask(drop = 0) {
+// view: o que se vê pelos furos (os sonhos, src/story/dreams.js); sem ela, a cozinha
+export function mask(drop = 0, view = null) {
   const p = new Pix(VIEW.width, VIEW.height);
-  p.stamp(kitchen(), 54, -4);
+  if (view) p.stamp(view, 0, 0);
+  else p.stamp(kitchen(), 54, -4);
   const q = new Pix(VIEW.width, VIEW.height).rect(0, 0, 499, 249, "K");
   // Espuma remendada
   for (let y = 0; y < 250; y++) {

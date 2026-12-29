@@ -33,8 +33,11 @@ export function recordStory(kind, passed) {
 export const CUTSCENES = {};
 
 // As cenas que entram antes de um nível, na ordem em que foram registradas
-export const scenesBefore = (level) =>
-  Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].before === level);
+// Os sonhos (dream) vêm primeiro: são o fim da noite anterior
+export const scenesBefore = (level) => {
+  const ids = Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].before === level);
+  return [...ids.filter((id) => CUTSCENES[id].dream), ...ids.filter((id) => !CUTSCENES[id].dream)];
+};
 
 // As que entram depois de um nível (o final do 10 vem antes da tela de vitória)
 export const scenesAfter = (level) =>
