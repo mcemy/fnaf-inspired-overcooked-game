@@ -121,6 +121,9 @@ fetch("/audio/freddy-nose.mp3")
   .catch(() => {});
 
 const SFX = {
+  // A risada do Fredbear, quando ele chega no pesadelo: três "ho" graves, cada vez mais baixos
+  laugh: (at) =>
+    [0, 0.24, 0.48].forEach((d, i) => tone(sfxBus, { at: at + d, freq: 150 - i * 14, to: 95 - i * 10, length: 0.2, gain: 0.32, wave: "sawtooth" })),
   // Botões
   blip: (at) => tone(sfxBus, { at, freq: 660, length: 0.05, gain: 0.1 }),
   start: (at) =>

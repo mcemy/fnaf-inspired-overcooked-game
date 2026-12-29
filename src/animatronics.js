@@ -34,6 +34,11 @@ const LUNGE_AIM = 0.75;
 const CUPCAKE_CHANCE = 1 / 3;
 // Onde a bandeja fica, a partir dos pés da Taylor
 const TRAY = { x: 14, y: -64 };
+// Fredbear: segundos finais em que ele aparece, e a velocidade (as pessoas andam a 280)
+const FREDBEAR_AT = 60;
+const FREDBEAR_SPEED = 150;
+// Medidas do desenho dele: as do src/nightmare-art.js, que só vale no pesadelo
+const FREDBEAR = { width: 56, height: 68, originX: 28, originY: 55 };
 load("nightmare-cupcake", cupcake());
 
 // Um pouco mais rápido que o Freddy, mas faz curva aberta: dá para driblar
@@ -108,6 +113,8 @@ function makeAnimatronic(spec) {
       return { ...base, state: "wait", timer: rand(4, 7), x: -OFFSCREEN, y: RIFF_LANES[0] };
     case "gancho":
       return { ...base, state: "hide", timer: 0.5, x: -OFFSCREEN, y: 245, prey: null };
+    case "fredbear":
+      return { ...base, state: "away", x: -OFFSCREEN, y: 300, black: !!spec.black, laugh: false };
     default:
       throw new Error(`Animatrônico desconhecido: ${spec.type}`);
   }
@@ -249,6 +256,32 @@ function updateTaylor(a, dt, world) {
   });
 }
 
+// Fredbear do pesadelo: chega no último minuto, com uma risada, no canto mais longe das
+// pessoas. Só anda no escuro, atrás de quem está mais perto e mais devagar que ela.
+// Quando a luz volta, congela onde está.
+function updateFredbear(a, dt, world) {
+  if (a.state === "away") {
+    if (world.timeLeft() > FREDBEAR_AT) return;
+    const players = world.players();
+    const middle = players.reduce((sum, p) => sum + p.pos.x, 0) / Math.max(1, players.length);
+    a.x = middle > KITCHEN_RIGHT / 2 ? 60 : KITCHEN_RIGHT - 60;
+    a.y = 420;
+    a.state = "still";
+    a.laugh = true;
+    return;
+  }
+  const near = nearestPlayer(a, world);
+  if (world.lights() !== "dark" || !near) {
+    a.state = "still";
+    return;
+  }
+  a.state = "stalk";
+  moveToward(a, near.p.pos.x, near.p.pos.y, FREDBEAR_SPEED, dt);
+  world.players().forEach((p) => {
+    if (p.hitCooldown <= 0 && touching(a, p, 30, 28)) world.hit(a, p);
+  });
+}
+
 // Onde o cupcake voando está, no chão (a sombra dele)
 const cupcakeFloor = (a) => k.vec2(a.x + Math.cos(a.dir) * a.cup, a.y + Math.sin(a.dir) * a.cup);
 
@@ -339,6 +372,10 @@ export function updateAnimatronic(a, dt, world) {
   }
   if (a.type === "gancho") {
     updateGancho(a, dt, world);
+    return;
+  }
+  if (a.type === "fredbear") {
+    updateFredbear(a, dt, world);
     return;
   }
 
@@ -494,11 +531,13 @@ const NIGHT_EYES = {
   turbo: [[-11, -67], [11, -67]],
   caixinha: [[-12, -16], [10, -16]],
   caixinhaOpen: [[-13, -67], [11, -67]],
+  fredbear: [[-18, -74], [18, -74]],
 };
-const NIGHT_GLOW = { taylor: "red", riff: "pink", gancho: "yellow", turbo: "sky", caixinha: "white" };
+const NIGHT_GLOW = { fredbear: "red", taylor: "red", riff: "pink", gancho: "yellow", turbo: "sky", caixinha: "white" };
 export const eyeGlow = (a) => (activeTheme() === NIGHTMARE ? C[NIGHT_GLOW[a.type]] : null);
 
 export function eyePositions(a) {
+  if (a.state === "away") return [];
   if (activeTheme() === NIGHTMARE) {
     const open = a.type === "caixinha" && a.state === "block";
     return (NIGHT_EYES[open ? "caixinhaOpen" : a.type] ?? []).map(([x, y]) => k.vec2(x, y));
@@ -634,6 +673,7 @@ export function drawAnimatronic(a) {
   else if (a.type === "turbo") drawTurbo(a);
   else if (a.type === "riff") drawRiff(a);
   else if (a.type === "gancho") drawGancho(a);
+  else if (a.type === "fredbear") drawFredbear(a);
 }
 
 // O animatrônico, com o chapéu do tema em uso. Os do pesadelo nunca viram.
@@ -665,6 +705,12 @@ function drawTaylor(a) {
     drawText({ text: ICON.heart, pos: k.vec2(0, -66 - frameAt(4, 2) * 4), scale: 2, outline: true });
     drawText({ text: ICON.heart, pos: k.vec2(frameAt(3, 2) ? -28 : 28, -46), outline: true });
   }
+}
+
+function drawFredbear(a) {
+  if (a.state === "away") return;
+  drawShadow();
+  drawActor(a.black ? "black" : "fredbear", FREDBEAR, walkFrame(a.moving, 2, 4), a.facing);
 }
 
 function drawGancho(a) {

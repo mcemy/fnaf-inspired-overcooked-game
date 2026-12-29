@@ -1,4 +1,5 @@
 import { OVEN_COOK_TIME, OVEN_BURN_TIME, stationLayout } from "./config.js";
+import { nightmareStars } from "./progress.js";
 
 // ==================== PESADELO ====================
 // Fase secreta: quem acha a pelúcia dourada e clica duas vezes nela (src/secrets.js)
@@ -25,6 +26,8 @@ export function nightmareSettings() {
       { type: "taylor", speed: 110 },
       { type: "turbo" },
       { type: "caixinha" },
+      // O chefe: chega no último minuto. Preto, para quem já tem as 3 estrelas daqui.
+      { type: "fredbear", black: nightmareStars() === 3 },
     ],
     cookTime: OVEN_COOK_TIME,
     burnTime: OVEN_BURN_TIME,

@@ -220,6 +220,7 @@ const EN = {
   "{fire} FORNO TURBINADO: assa e queima mais rápido!": "{fire} TURBO OVEN: bakes and burns faster!",
   "{anger} A TAYLOR ACORDOU BRAVA!": "{anger} TAYLOR WOKE UP ANGRY!",
   "{hook} GANCHADA!": "{hook} HOOKED!",
+  "{anger} PEGO!": "{anger} GOTCHA!",
   "{box} SURPRESA!": "{box} SURPRISE!",
   "{helmet} O CAPACETE SALVOU!": "{helmet} SAVED BY THE HELMET!",
   "{box} CAIXINHA: tranca as estações e dá susto!": "{box} CAIXINHA: locks stations and jumps out at you!",

@@ -148,6 +148,8 @@ const HITS = {
   taylor: { stun: 1.2, safe: 2.5, text: "{anger} BICADA!", color: "YELLOW", scare: true },
   gancho: { stun: 1.2, safe: 2.5, text: "{hook} GANCHADA!", color: "RED", scare: true },
   caixinha: { stun: 1, safe: 2.5, text: "{box} SURPRESA!", color: "PURPLE", scare: true, free: true },
+  // O Fredbear do pesadelo vale o mesmo que o Gancho
+  fredbear: { stun: 1.2, safe: 2.5, text: "{anger} PEGO!", color: "RED", scare: true },
   turbo: { stun: 0.6, safe: 1.5, text: ICON.boom, color: "RED" },
 };
 
@@ -1288,7 +1290,7 @@ function gameScene({
     p.hitCooldown = hit.safe;
     fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
     // No pesadelo todos assustam, inclusive o Turbo e o cupcake da Taylor
-    const who = a.state === "cupcake" ? "cupcake" : a.type;
+    const who = a.state === "cupcake" ? "cupcake" : a.black ? "black" : a.type;
     fxFor(p, hit.scare || nightmare ? "scare" : "hurt", { who, ...at });
     if (hit.free) return;
 
@@ -1320,6 +1322,7 @@ function gameScene({
     players: () => [...players.values()],
     hit: hitPlayer,
     lights: () => lights,
+    timeLeft: () => gameTime,
     // Sobe rápido no começo e devagar depois, sem nunca passar de 1
     rage() {
       const points = Math.max(0, totalScore + score) / Math.max(1, players.size);
@@ -1920,7 +1923,16 @@ function gameScene({
     if (!learning) {
       director?.update(dt);
       updateLights(dt);
-      if (!mod("asleep", false)) animatronics.forEach((a) => updateAnimatronic(a, dt, world));
+      if (!mod("asleep", false)) {
+        animatronics.forEach((a) => {
+          updateAnimatronic(a, dt, world);
+          // O Fredbear chegou
+          if (a.laugh) {
+            a.laugh = false;
+            fx("sfx", { name: "laugh" });
+          }
+        });
+      }
     }
 
     // Fornos

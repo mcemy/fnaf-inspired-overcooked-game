@@ -2,7 +2,7 @@ import { Pix } from "./pixel.js";
 import { load, range, ACTORS, HATLESS_TURBO, SCARES, freddyFace, freddyScare } from "./sprites.js";
 import { activeTheme } from "./themes.js";
 import { NIGHTMARE } from "./nightmare.js";
-import { NIGHT, NIGHTMARES, balloon } from "./nightmare-art.js";
+import { NIGHT, BOSS, BLACK, NIGHTMARES, fredbear, balloon } from "./nightmare-art.js";
 
 // ==================== FIGURINOS ====================
 // Com um tema comprado na loja, os animatrônicos entram na festa: cada tema tem
@@ -95,6 +95,9 @@ const NIGHT_FRAMES = {
   riff: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.riff(f)).concat([0, 1, 2, 3].map((f) => NIGHTMARES.riff(f, true))),
   // Andando fechada, depois aberta, bloqueando o balcão
   caixinha: () => [2, 3, 4, 5].map((f) => NIGHTMARES.caixinha(f, true)).concat([0, 1, 0, 1].map((f) => NIGHTMARES.caixinha(f))),
+  // O chefe, maior que os outros, e a versão preta dele
+  fredbear: () => [0, 1, 2, 3, 4, 5].map((f) => fredbear(f)),
+  black: () => [0, 1, 2, 3, 4, 5].map((f) => fredbear(f, BLACK)),
   // No skate, segurando o balão que morde
   turbo: () =>
     [0, 1].map((f) => NIGHTMARES.turbo(f).stamp(balloon(), 37, 2 + f).line(45, 31 + f, 36, 39, "l")),
@@ -141,7 +144,10 @@ const specs = new Map();
 export function dressed(actor, spec) {
   const theme = activeTheme();
   // Os nightmares ficam sempre de frente: virados, o "EAT" da Taylor sairia ao contrário
-  if (theme === NIGHTMARE) return [once(`${actor}-${theme}`, NIGHT_FRAMES[actor]), NIGHT, true];
+  if (theme === NIGHTMARE) {
+    const size = actor === "fredbear" || actor === "black" ? BOSS : NIGHT;
+    return [once(`${actor}-${theme}`, NIGHT_FRAMES[actor]), size, true];
+  }
   if (!HATS[theme]) return [actor, spec];
   if (!specs.has(actor)) {
     specs.set(actor, {

@@ -51,7 +51,7 @@ import {
 } from "../ranking.js";
 import { earnCoins } from "../shop.js";
 import { dressedFreddy } from "../costumes.js";
-import { recordLevel, recordNightmare } from "../progress.js";
+import { recordLevel, recordNightmare, nightmareStars } from "../progress.js";
 import { recordStory, scenesAfter } from "../story.js";
 import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
@@ -748,7 +748,9 @@ function showGameOverResults(data) {
 const SILENCE = 0.45;
 const FREDBEAR_SCREAM = 1.1;
 function nightmareGameOver(data) {
-  const sprite = scareSprite("fredbear");
+  // A versão preta dele, para quem já tem as 3 estrelas do pesadelo
+  const who = nightmareStars() === 3 ? "black" : "fredbear";
+  const sprite = scareSprite(who);
   let age = 0;
   const jumpscare = k.add([
     k.z(500),
@@ -773,7 +775,7 @@ function nightmareGameOver(data) {
     },
   ]);
   k.wait(SILENCE, () => {
-    playNightmareScream("fredbear", FREDBEAR_SCREAM);
+    playNightmareScream(who, FREDBEAR_SCREAM);
     burstStatic(isCalm() ? 0.3 : 0.9, 1.2);
     k.shake(40);
   });
