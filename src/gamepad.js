@@ -163,5 +163,20 @@ export function padsOf(input) {
   return pads.has(input) ? [pads.get(input)] : [];
 }
 
+// ==================== VIBRAÇÃO ====================
+// Treme os controles de um jogador (input como em padsOf) nos sustos e trombadas.
+// O Chrome e o WebView do Android têm vibrationActuator; o iPhone e alguns controles
+// não, e aí não acontece nada.
+export function rumble(input, { strong = 0.8, weak = 0.5, ms = 250 } = {}) {
+  const raw = navigator.getGamepads?.() ?? [];
+  padsOf(input).forEach(({ index }) => {
+    const actuator = raw[index]?.vibrationActuator;
+    if (!actuator?.playEffect) return;
+    actuator
+      .playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak })
+      .catch(() => {});
+  });
+}
+
 // O controle deste jogador está desligado
 export const isUnplugged = (input) => typeof input === "number" && !pads.has(input);

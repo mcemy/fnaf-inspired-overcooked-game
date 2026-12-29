@@ -194,7 +194,7 @@ Type a **name of up to 4 characters**, arcade style, and compete in the top 10 f
   </tr>
 </table>
 
-On phones, play in landscape. The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button sets the volume, the language, full screen, the CRT effect and **Fewer flashes**, which tones down jumpscares and flickering lights.
+Controllers rumble on hits and jumpscares (in Chrome and on Android). On phones, play in landscape. The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button sets the volume, the language, full screen, the CRT effect and **Fewer flashes**, which tones down jumpscares and flickering lights.
 
 <h2 id="run" align="center"><img src="docs/art/title-run.png" alt="Run locally" width="820"></h2>
 

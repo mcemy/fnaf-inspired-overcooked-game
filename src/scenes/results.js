@@ -61,6 +61,7 @@ import { NIGHTMARE } from "../nightmare.js";
 import { SIGN_CHANCE } from "../story/eggs.js";
 import { awardCertificates } from "../certificates.js";
 import { playDaily } from "../daily.js";
+import { rumble } from "../gamepad.js";
 import {
   enterScene,
   bindSession,
@@ -496,6 +497,8 @@ export function registerResultScenes() {
     }
     playScreech();
     burstStatic(0.9, 1.4);
+    // O controle treme junto com o susto do game over
+    rumble("all", { strong: 1, weak: 1, ms: 900 });
 
     // ---- JUMPSCARE PHASE ----
     let age = 0;
@@ -927,6 +930,7 @@ function nightmareGameOver(data) {
   ]);
   k.wait(SILENCE, () => {
     playNightmareScream(who, FREDBEAR_SCREAM);
+    rumble("all", { strong: 1, weak: 1, ms: 1200 });
     burstStatic(isCalm() ? 0.3 : 0.9, 1.2);
     k.shake(40);
   });

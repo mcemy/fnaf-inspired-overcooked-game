@@ -49,7 +49,7 @@ import {
   setMobileControlsVisible,
   touchControlsShown,
 } from "../device.js";
-import { isUnplugged, onPadLost, padIcons, pads, padsOf, usesDevice, usingPad } from "../gamepad.js";
+import { isUnplugged, onPadLost, padIcons, pads, padsOf, rumble, usesDevice, usingPad } from "../gamepad.js";
 import { closeModal, isModalOpen, onBack, onStart, setLayer } from "../nav.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
@@ -269,14 +269,16 @@ function gameScene({
     sfx: ({ name }) => playSfx(name),
     shake: ({ n }) => k.shake(n),
     ring: ({ x, y }) => addRing(x, y),
-    hurt: () => {
+    hurt: ({ pid }) => {
+      shakePads(pid, { strong: 0.4, weak: 0.6, ms: 180 });
       playSfx("hurt");
       k.shake(8);
       burstStatic(0.4, 0.3);
     },
     // A cara do animatrônico pula na tela (só de quem esbarrou). Na partida local ela
     // pula em cima da pessoa, para não tampar a cozinha dos outros.
-    scare: ({ who, x, y }) => {
+    scare: ({ who, x, y, pid }) => {
+      shakePads(pid, { strong: 1, weak: 1, ms: nightmare ? 700 : 450 });
       if (nightmare) {
         nightmareScare(who, x, y);
         return;
@@ -352,6 +354,12 @@ function gameScene({
         },
       },
     ]);
+  }
+
+  // Vibra o controle de quem levou o susto (neste aparelho). Sem pid: todos daqui.
+  function shakePads(pid, effect) {
+    const who = pid ? [players.get(pid)].filter((p) => p?.isLocal) : locals;
+    who.forEach((p) => rumble(p.input, effect));
   }
 
   function fx(kind, args = {}) {
@@ -1372,7 +1380,7 @@ function gameScene({
       p.shockCooldown = 1.5;
       fxFor(p, "sfx", { name: "shock" });
       losePoints(p, RIFF_PENALTY, at);
-      if (nightmare && Math.abs(p.pos.x - a.x) < 28 && Math.abs(p.pos.y - a.y) < 28) fxFor(p, "scare", { who: "riff", ...at });
+      if (nightmare && Math.abs(p.pos.x - a.x) < 28 && Math.abs(p.pos.y - a.y) < 28) fxFor(p, "scare", { who: "riff", pid: p.pid, ...at });
       return;
     }
 
@@ -1395,7 +1403,7 @@ function gameScene({
     fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
     // No pesadelo todos assustam, inclusive o Turbo e o cupcake da Taylor
     const who = a.state === "cupcake" ? "cupcake" : a.black ? "black" : a.type;
-    fxFor(p, hit.scare || nightmare ? "scare" : "hurt", { who, ...at });
+    fxFor(p, hit.scare || nightmare ? "scare" : "hurt", { who, pid: p.pid, ...at });
     if (hit.free) return;
 
     // Esbarrar de novo logo em seguida tira mais
