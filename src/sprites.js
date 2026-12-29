@@ -7,8 +7,11 @@ import { PLAYER_COLORS } from "./config.js";
 // Tudo é desenhado uma vez, ao abrir o jogo, e guardado pelo Kaplay numa
 // spritesheet só. Medidas em pixels de verdade (o dobro disso na tela do jogo).
 
+// Os quadros também ficam guardados: as cenas da história montam desenhos novos com eles
+export const PIX = {};
 export const load = (name, frames) => {
   const list = Array.isArray(frames) ? frames : [frames];
+  PIX[name] = list;
   k.loadSprite(name, sheet(list), { sliceX: list.length });
 };
 export const range = (n) => Array.from({ length: n }, (_, i) => i);

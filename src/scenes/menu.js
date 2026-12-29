@@ -54,12 +54,11 @@ function goTo(next, args = {}) {
 }
 
 function continueTo(next) {
-  if (next === "solo") {
-    k.go("levels");
+  // Sozinho e criando sala, a pessoa escolhe entre Normal e História (src/scenes/mode.js)
+  if (next === "solo" || next === "create") {
+    k.go("mode", { next });
   } else if (next === "endless") {
     k.go("game", { runId: newRunId(), endless: true });
-  } else if (next === "create") {
-    k.go("lobby", { create: true });
   } else {
     k.go("menu");
   }
@@ -100,7 +99,8 @@ export function registerMenuScenes() {
     const action = (next) => () => {
       if (busy || isModalOpen()) return;
       busy = true;
-      if (["ranking", "shop", "local"].includes(next)) goOnce(next);
+      if (next === "local") goOnce("mode", { next });
+      else if (["ranking", "shop"].includes(next)) goOnce(next);
       else goTo(next);
     };
 

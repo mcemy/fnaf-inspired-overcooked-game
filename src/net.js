@@ -17,7 +17,7 @@ import { currentSkin, isSkin } from "./shop.js";
 // misturar com outros apps que usam o mesmo servidor.
 const ID_PREFIX = "fnaf-pizza-kitchen-v1-";
 // Sobe quando as mensagens mudarem, para versões diferentes não se misturarem
-const PROTOCOL = 5;
+const PROTOCOL = 6;
 
 // Sem I e O para não confundir com 1 e 0
 export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -87,6 +87,8 @@ class Session {
     this.handlers = {};
     this.inGame = false;
     this.closed = false;
+    // Normal ou História, escolhido pelo host: { story, level }
+    this.mode = null;
   }
 
   emit(event, ...args) {
@@ -243,7 +245,7 @@ function startHost(peer, code, { name, mobile }) {
       host: false,
     });
     conns.set(conn.peer, { conn, lastSeen: Date.now() });
-    conn.send({ t: "welcome", code, selfId: conn.peer, players: s.players });
+    conn.send({ t: "welcome", code, selfId: conn.peer, players: s.players, mode: s.mode });
     publishPlayers();
   }
 
@@ -381,6 +383,8 @@ function startClient(peer, conn, code, welcome) {
   s.code = code;
   s.selfId = welcome.selfId;
   s.players = welcome.players;
+  // Normal ou História: quem escolhe é o host ({ story, level })
+  s.mode = welcome.mode ?? null;
 
   let lastSeen = Date.now();
 
@@ -397,6 +401,10 @@ function startClient(peer, conn, code, welcome) {
     if (msg.t === "players") {
       s.players = msg.players;
       s.emit("players", s.players);
+      return;
+    }
+    if (msg.t === "mode") {
+      s.mode = msg.mode;
       return;
     }
     s.emit("message", msg);

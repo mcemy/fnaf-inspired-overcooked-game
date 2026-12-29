@@ -50,13 +50,14 @@ import {
 import { earnCoins } from "../shop.js";
 import { dressedFreddy } from "../costumes.js";
 import { recordLevel, recordNightmare } from "../progress.js";
+import { recordStory } from "../story.js";
 import { NIGHTMARE } from "../nightmare.js";
 import {
   enterScene,
   bindSession,
   starRow,
   makeGoOnce,
-  startLevelForAll,
+  playLevel,
   backToLobby,
   leaveRoom,
   starsFor,
@@ -270,6 +271,8 @@ export function registerResultScenes() {
 
     // No solo, passar de um nível abre o seguinte na tela de escolher
     if (!isCrew(data)) recordLevel(data.level, data.stars[data.stars.length - 1]);
+    // Na História, guarda onde parou (online, vale o de quem criou a sala)
+    if (data.story && role !== "client") recordStory(isCrew(data) ? "crew" : "solo", data.level);
 
     if (data.level >= LEVELS.length) {
       showVictory(data);
@@ -291,6 +294,7 @@ export function registerResultScenes() {
       stars: data.stars,
       runId: data.runId,
       standings: data.standings ?? [],
+      story: data.story,
       ...localCrew(data),
     };
 
@@ -363,8 +367,7 @@ export function registerResultScenes() {
     const goNextLevel = () => {
       if (advanced) return;
       advanced = true;
-      if (role === "host") startLevelForAll(session, nextLevel);
-      else goTo("game", nextLevel);
+      playLevel(nextLevel, session, goTo);
     };
     const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
@@ -379,13 +382,14 @@ export function registerResultScenes() {
       totalScore: data.totalScore - data.score,
       stars: data.stars.slice(0, -1),
       standings: data.standingsBefore ?? [],
+      again: true,
     };
     const shop = () => goTo("shop", { next: nextLevel, result, session });
     const [nextX, nextWidth] = canRepeat ? [CX + 148, 212] : [CX + 84, 280];
     const nextButton = addButton(label(), k.vec2(nextX, buttonY), goNextLevel, { width: nextWidth, first: true });
     if (canRepeat) {
       addButton(t("{cart} LOJA"), k.vec2(CX - 186, buttonY), shop, { width: 136, tone: "dim" });
-      addButton(t("REPETIR"), k.vec2(CX - 39, buttonY), () => goTo("game", repeat), {
+      addButton(t("REPETIR"), k.vec2(CX - 39, buttonY), () => playLevel(repeat, null, goTo), {
         width: 146,
         tone: "orange",
       });
@@ -687,14 +691,15 @@ function showGameOverResults(data) {
         stars: data.stars,
         runId: data.runId,
         standings: data.standingsBefore ?? [],
+        story: data.story,
+        again: true,
         ...localCrew(data),
       };
   let retried = false;
   const retryLevel = () => {
     if (retried) return;
     retried = true;
-    if (role === "host") startLevelForAll(session, retryData);
-    else goTo("game", retryData);
+    playLevel(retryData, session, goTo);
   };
   const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 

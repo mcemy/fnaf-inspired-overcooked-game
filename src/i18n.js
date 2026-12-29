@@ -158,6 +158,8 @@ const EN = {
   "esperando": "waiting",
   "VOCÊ": "YOU",
   "{n}/{max} jogadores": "{n}/{max} players",
+  "{n}/{max} jogadores · {mode}": "{n}/{max} players · {mode}",
+  "HISTÓRIA · NÍVEL {n}": "STORY · LEVEL {n}",
   "{n}/{max} jogadores · {phone} com celular na sala o limite é 2": "{n}/{max} players · {phone} with a phone in the room the limit is 2",
   "Esperando o host começar...": "Waiting for the host to start...",
   "Chama pelo menos mais 1 pessoa! {players}": "Invite at least 1 more person! {players}",
@@ -359,6 +361,25 @@ const EN = {
   "{trophy} {n}º lugar no ranking!": "{trophy} #{n} in the ranking!",
   "Recorde: {score}": "Best: {score}",
   "Ainda sem recorde": "No record yet",
+
+  // Normal ou História
+  "COMO VOCÊ QUER JOGAR?": "HOW DO YOU WANT TO PLAY?",
+  "HISTÓRIA": "STORY",
+  "Direto para a cozinha,": "Straight to the kitchen,",
+  "sem historinha.": "no story.",
+  "Com cutscenes, do começo": "With cutscenes, from the start",
+  "ao fim da pizzaria.": "to the end of the pizzeria.",
+  "COMEÇA NO NÍVEL 1": "STARTS AT LEVEL 1",
+  "CONTINUAR · NÍVEL {n}": "CONTINUE · LEVEL {n}",
+  "COMEÇAR · NÍVEL {n}": "START · LEVEL {n}",
+  "No online, quem cria a sala escolhe": "Online, whoever makes the room picks",
+
+  // Cutscenes
+  "PULAR »": "SKIP »",
+  "PULAR {n}/{max} »": "SKIP {n}/{max} »",
+  "COMA PIZZA!": "EAT PIZZA!",
+  "FECHADO": "CLOSED",
+  "REABRIMOS!": "WE'RE BACK!",
 
   // Página, fora do jogo
   "VIRE O CELULAR!": "TURN YOUR PHONE!",

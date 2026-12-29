@@ -2,6 +2,7 @@ import { k } from "./engine.js";
 import { LEVELS, NAME_CHARS, NAME_LENGTH, STAR_THRESHOLDS } from "./config.js";
 import { isApp, siteUrl } from "./platform.js";
 import { progress } from "./progress.js";
+import { seenScenes } from "./story.js";
 import { getPlayerName, getRanking, setPlayerName } from "./ranking.js";
 import { POWERUPS, SKINS, THEMES, wallet } from "./shop.js";
 import { settings, setSetting } from "./settings.js";
@@ -37,6 +38,7 @@ export function sendProgress() {
       wallet: wallet(),
       progress: progress(),
       secrets: k.getData("secrets", null),
+      scenes: seenScenes(),
       ranking: getRanking(),
       globalRuns: k.getData("globalRuns", null),
       tutorialDone: settings.tutorialDone,
@@ -57,12 +59,17 @@ const record = (value) => (value && typeof value === "object" && !Array.isArray(
 const union = (mine, theirs, known) => known.filter((id) => mine.includes(id) || list(theirs).includes(id));
 const isName = (value) => typeof value === "string" && [...value].every((c) => NAME_CHARS.includes(c)) && value.length <= NAME_LENGTH;
 const isRunId = (value) => typeof value === "string" && value.length <= 120;
+const isSceneId = (value) => typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value);
 
 function merge(data) {
   if (!getPlayerName() && isName(data.name)) setPlayerName(data.name);
   mergeWallet(record(data.wallet));
   mergeLevels(record(data.progress));
   mergeRanking(record(data.ranking));
+
+  // Cutscenes já vistas, para o álbum. Pode chegar uma que esta versão ainda não tem.
+  const scenes = [...new Set([...seenScenes(), ...list(data.scenes).filter(isSceneId)])].slice(0, 100);
+  if (scenes.length) k.setData("scenes", scenes);
 
   const secrets = ["shadow", "message", "golden", "nightmare"];
   const found = union(k.getData("secrets", null) ?? [], data.secrets, secrets);
@@ -97,6 +104,11 @@ function mergeLevels(theirs) {
     reached: Math.max(mine.reached, count(theirs.reached, LEVELS.length)),
     stars: LEVELS.map((_, i) => Math.max(mine.stars[i] ?? 0, count(list(theirs.stars)[i], maxStars))),
   };
+  // Onde parou na História: o mais adiantado
+  const story = record(theirs.story);
+  merged.story = Object.fromEntries(
+    ["solo", "crew"].map((kind) => [kind, Math.max(count(mine.story?.[kind], LEVELS.length), count(story[kind], LEVELS.length), 1)]),
+  );
   // Fase secreta: 0 já quer dizer que achou
   if (Number.isInteger(theirs.nightmare)) {
     merged.nightmare = Math.max(mine.nightmare ?? 0, count(theirs.nightmare, maxStars));

@@ -28,10 +28,11 @@ import { onBack, onConfirm } from "../nav.js";
 import { siteUrl } from "../platform.js";
 import { getPlayerName, newRunId } from "../ranking.js";
 import { createRoom } from "../net.js";
+import { storyLevel } from "../story.js";
 import {
   enterScene,
   bindSession,
-  startLevelForAll,
+  playLevel,
   leaveRoom,
 } from "./common.js";
 
@@ -39,7 +40,8 @@ const CX = GAME_WIDTH / 2;
 
 export function registerLobbyScene() {
   // ==================== LOBBY SCENE (sala de espera) ====================
-  k.scene("lobby", ({ session = null, create = false } = {}) => {
+  // story: quem cria a sala escolheu a História (src/scenes/mode.js)
+  k.scene("lobby", ({ session = null, create = false, story = false } = {}) => {
     enterScene({ inGame: false });
     playMusic("menu");
     addBackdrop();
@@ -48,14 +50,14 @@ export function registerLobbyScene() {
     if (session) {
       showRoom(session);
     } else if (create) {
-      createNewRoom();
+      createNewRoom(story);
     } else {
       k.go("menu");
     }
   });
 }
 
-function createNewRoom() {
+function createNewRoom(story) {
   addPanel(500, 220, k.vec2(CX, 250));
   addLabel(t("CRIAR SALA"), k.vec2(CX, 180), { scale: 2, color: ORANGE });
   const status = addLabel(t("Criando sala..."), k.vec2(CX, 236), {
@@ -78,6 +80,7 @@ function createNewRoom() {
         session.close();
         return;
       }
+      session.mode = { story, level: 1 };
       k.go("lobby", { session });
     })
     .catch((err) => {
@@ -91,6 +94,14 @@ function createNewRoom() {
 function showRoom(session) {
   const isHost = session.role === "host";
   session.inGame = false;
+  // O modo é do host. A história pode ter andado desde a última vez na sala.
+  if (isHost) {
+    const story = session.mode?.story ?? false;
+    session.mode = { story, level: story ? storyLevel("crew") : 1 };
+    session.broadcast({ t: "mode", mode: session.mode });
+  }
+  const modeText = () =>
+    session.mode?.story ? t("HISTÓRIA · NÍVEL {n}", { n: session.mode.level }) : "NORMAL";
 
   let knownPlayers = session.players.length;
   bindSession(session, {
@@ -204,10 +215,10 @@ function showRoom(session) {
             ? t(
                 mobileLimit
                   ? "{n}/{max} jogadores · {phone} com celular na sala o limite é 2"
-                  : "{n}/{max} jogadores",
-                { n: count, max: capacity },
+                  : "{n}/{max} jogadores · {mode}",
+                { n: count, max: capacity, mode: modeText() },
               )
-            : t("Esperando o host começar..."),
+            : `${t("Esperando o host começar...")} · ${modeText()}`,
           pos: k.vec2(CX, 426),
           color: isHost ? GRAY : YELLOW,
           outline: true,
@@ -244,12 +255,8 @@ function showRoom(session) {
       return;
     }
     playSfx("start");
-    startLevelForAll(session, {
-      level: 1,
-      totalScore: 0,
-      stars: [],
-      runId: newRunId(),
-    });
+    const { story, level } = session.mode ?? {};
+    playLevel({ level: story ? level : 1, totalScore: 0, stars: [], runId: newRunId(), story: !!story }, session);
   };
 
   addShop(CX);

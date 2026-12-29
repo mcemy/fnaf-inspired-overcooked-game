@@ -18,7 +18,8 @@ import {
 } from "../ui.js";
 import { getPlayerName, newRunId } from "../ranking.js";
 import { POWERUPS, currentSkin, isActive } from "../shop.js";
-import { enterScene, makeGoOnce } from "./common.js";
+import { storyLevel } from "../story.js";
+import { enterScene, makeGoOnce, playLevel } from "./common.js";
 
 // ==================== PARTIDA LOCAL (várias pessoas na mesma tela) ====================
 // Cada um entra apertando A no próprio controle; o teclado (ou o toque) vale como um
@@ -27,6 +28,8 @@ import { enterScene, makeGoOnce } from "./common.js";
 //
 // Lugar: { input, editor, ready }. input é o que a src/gamepad.js entende.
 const seats = Array(MAX_LOCAL).fill(null);
+// História ou Normal (src/scenes/mode.js). Também fica guardado: a loja volta sem dizer
+let story = false;
 const NAMES_KEY = "localNames";
 
 const CX = GAME_WIDTH / 2;
@@ -58,7 +61,8 @@ function leave(seat) {
 }
 
 export function registerLocalScene() {
-  k.scene("local", () => {
+  k.scene("local", (args = {}) => {
+    if ("story" in args) story = args.story;
     enterScene({ inGame: false });
     playMusic("menu");
     addBackdrop();
@@ -109,7 +113,8 @@ export function registerLocalScene() {
       });
       k.setData(NAMES_KEY, Array.from(names, (name) => name ?? ""));
       playSfx("start");
-      goTo("game", { level: 1, totalScore: 0, stars: [], runId: newRunId(), local: true, roster });
+      const level = story ? storyLevel("crew") : 1;
+      playLevel({ level, totalScore: 0, stars: [], runId: newRunId(), local: true, roster, story }, null, goTo);
     };
 
     // ---------- O que cada um aperta ----------

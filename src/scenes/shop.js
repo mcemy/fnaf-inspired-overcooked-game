@@ -35,7 +35,7 @@ import {
 import {
   enterScene,
   bindSession,
-  startLevelForAll,
+  playLevel,
   makeGoOnce,
   addCoinCounter,
 } from "./common.js";
@@ -98,7 +98,7 @@ export function registerShopScene() {
     };
     const leave = once(() => (result ? goTo(result.scene, result.data) : goTo(back, { session })));
     if (next) {
-      const play = once(() => (session ? startLevelForAll(session, next) : goTo("game", next)));
+      const play = once(() => playLevel(next, session, goTo));
       const text = next.endless ? t("JOGAR DE NOVO") : t("JOGAR NÍVEL {n}", { n: next.level });
       addButton(t("VOLTAR"), k.vec2(622, 460), leave, { width: 160, height: 40, tone: "dim" });
       addButton(text, k.vec2(816, 460), play, { width: 212, height: 40, tone: "green" });

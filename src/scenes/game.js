@@ -178,6 +178,8 @@ function gameScene({
   wakeUpTo = null,
   // Power-ups que já foram gastos (indo para o pesadelo e voltando dele)
   perks = null,
+  // Modo História (src/story.js): as cutscenes entram entre os níveis
+  story = false,
 } = {}) {
   const calmMusic = nightmare ? "blackout" : "kitchen";
   enterScene({ inGame: true, theme: nightmare ? NIGHTMARE : null });
@@ -721,7 +723,7 @@ function gameScene({
 
   function fallAsleep() {
     levelOver = true;
-    const thisLevel = { level, totalScore, stars, runId, perks: broughtPerks };
+    const thisLevel = { level, totalScore, stars, runId, perks: broughtPerks, story };
     k.wait(0.6, () => k.go("game", { nightmare: true, level, perks: broughtPerks, wakeUpTo: thisLevel }));
   }
   if (nightmare) {
@@ -1373,6 +1375,7 @@ function gameScene({
       nightmare,
       wakeUpTo,
       local,
+      story,
       lives,
       elapsed: director?.clock(),
       thresholds: cfg.thresholds,

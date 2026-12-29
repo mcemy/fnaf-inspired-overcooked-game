@@ -11,6 +11,7 @@ import { addSoundButton, setTypingActive } from "../ui.js";
 import { startNav } from "../nav.js";
 import { refreshTheme } from "../themes.js";
 import { coins } from "../shop.js";
+import { scenesBefore } from "../story.js";
 
 // ==================== SHARED SCENE HELPERS ====================
 // Moedas da pessoa, no canto do painel da loja e da escolha de nível
@@ -99,6 +100,27 @@ export function startLevelForAll(session, data) {
   session.inGame = true;
   session.broadcast({ t: "start", ...args });
   k.go("game", { ...args, session });
+}
+
+// Começa um nível. Na História, as cutscenes dele entram antes (src/scenes/cutscene.js).
+// Online, só o host chama, e a sala inteira vai junto. again: é o mesmo nível de novo
+// (tentar de novo, repetir), e aí a cena não se repete.
+export function playLevel(data, session = null, goTo = k.go) {
+  const { again, ...level } = data;
+  const ids = level.story && !again ? scenesBefore(level.level) : [];
+  if (!ids.length) {
+    if (session) startLevelForAll(session, level);
+    else goTo("game", level);
+    return;
+  }
+  const args = { ids, next: { scene: "game", data: level } };
+  if (session) {
+    session.inGame = true;
+    session.broadcast({ t: "go", scene: "cutscene", data: args });
+    k.go("cutscene", { ...args, session });
+  } else {
+    goTo("cutscene", args);
+  }
 }
 
 // Host: leva todo mundo de volta para a sala

@@ -114,6 +114,9 @@ export function textWidth(text, scale = 1) {
   return layout({ text, scale }).width;
 }
 
+// Altura do texto já quebrado em linhas (width)
+export const textHeight = (opt) => layout(opt).height;
+
 // ==================== SPRITES ====================
 // (x, y) é o canto de cima à esquerda, em coordenadas do jogo
 export function drawSpriteAt(sprite, x, y, { frame = 0, flipX = false, scale = 1, color, opacity = 1 } = {}) {
