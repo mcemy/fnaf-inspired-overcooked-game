@@ -36,7 +36,6 @@ import {
   enterScene,
   bindSession,
   startLevelForAll,
-  leaveRoom,
   makeGoOnce,
   addCoinCounter,
 } from "./common.js";
@@ -55,12 +54,15 @@ const priceColor = (n) => (coins() >= n ? YELLOW : GRAY);
 
 export function registerShopScene() {
   // ==================== SHOP SCENE ====================
-  // next: argumentos do nível que vem depois da loja (null: volta para a tela back)
+  // next: argumentos do nível que vem depois da loja, para jogar direto daqui
+  // back: tela para onde o VOLTAR leva
+  // result: entre um nível e outro, o VOLTAR reabre este resultado ({ scene, data })
   // session: sala aberta. Se o host começar um nível, quem está na loja vai junto.
-  // waiting: entre um nível e outro, quem não é host só sai daqui com o host
+  // waiting: entre um nível e outro, quem não é host espera o host começar
   k.scene("shop", ({
     next = null,
     back = "menu",
+    result = null,
     session = null,
     waiting = false,
     tab = next || waiting ? "powerups" : "skins",
@@ -76,7 +78,7 @@ export function registerShopScene() {
 
     const goTo = makeGoOnce();
     const show = (other) => {
-      if (other !== tab) goTo("shop", { tab: other, next, back, session, waiting });
+      if (other !== tab) goTo("shop", { tab: other, next, back, result, session, waiting });
     };
     const current = TABS.findIndex(({ id }) => id === tab);
     TABS.forEach(({ id, label }, i) => {
@@ -86,23 +88,23 @@ export function registerShopScene() {
         tone: tab === id ? "green" : "dim",
       });
     });
-    TABS[current].open({ session, waiting });
+    TABS[current].open({ session, waiting, short: Boolean(next) });
 
     let left = false;
-    const leave = () => {
+    const once = (go) => () => {
       if (left) return;
       left = true;
-      if (waiting) leaveRoom(session);
-      else if (!next) goTo(back, { session });
-      else if (session) startLevelForAll(session, next);
-      else goTo("game", next);
+      go();
     };
-    const text = waiting
-      ? t("SAIR DA SALA")
-      : next
-        ? t("JOGAR NÍVEL {n}", { n: next.level })
-        : t("VOLTAR");
-    addButton(text, k.vec2(816, 460), leave, { width: 212, height: 40, tone: next ? "green" : "dim" });
+    const leave = once(() => (result ? goTo(result.scene, result.data) : goTo(back, { session })));
+    if (next) {
+      const play = once(() => (session ? startLevelForAll(session, next) : goTo("game", next)));
+      const text = next.endless ? t("JOGAR DE NOVO") : t("JOGAR NÍVEL {n}", { n: next.level });
+      addButton(t("VOLTAR"), k.vec2(622, 460), leave, { width: 160, height: 40, tone: "dim" });
+      addButton(text, k.vec2(816, 460), play, { width: 212, height: 40, tone: "green" });
+    } else {
+      addButton(t("VOLTAR"), k.vec2(816, 460), leave, { width: 212, height: 40, tone: "dim" });
+    }
     const step = (by) => show(TABS[(current + by + TABS.length) % TABS.length].id);
     onArrows({ left: () => step(-1), right: () => step(1) });
     onTabs(step);
@@ -181,8 +183,9 @@ function priceTag(shelf, item) {
   return [price(item.price), priceColor(item.price)];
 }
 
-function addSkins({ session, waiting }) {
-  addHint(t("Jogue para ganhar moedas. Sua skin também aparece no online!"), waiting);
+// short: com dois botões embaixo, só cabe a dica curta
+function addSkins({ session, waiting, short }) {
+  addHint(t(short ? "Sua skin também aparece no online!" : "Jogue para ganhar moedas. Sua skin também aparece no online!"), waiting);
   skins.list.forEach((skin, i) => {
     addCard({
       shelf: skins,
@@ -203,8 +206,8 @@ function addSkins({ session, waiting }) {
   });
 }
 
-function addThemes({ waiting }) {
-  addHint(t("Muda a pizzaria toda, e os animatrônicos entram na festa!"), waiting);
+function addThemes({ waiting, short }) {
+  addHint(t(short ? "Os animatrônicos entram na festa!" : "Muda a pizzaria toda, e os animatrônicos entram na festa!"), waiting);
   themes.list.forEach((theme, i) => {
     // Metade da largura e da altura do desenho, no tamanho da tela
     const [width, height] = [(PREVIEW.width * PX) / 2, (PREVIEW.height * PX) / 2];
@@ -228,8 +231,11 @@ function addThemes({ waiting }) {
 }
 
 // ---------- Power-ups: comprar e usar são botões separados ----------
-function addPowerups({ waiting }) {
-  addHint(t("Solo e online, cada um com os seus. Até {n} em uso, gasta 1 por nível.", { n: MAX_ACTIVE }), waiting);
+function addPowerups({ waiting, short }) {
+  const hint = short
+    ? "Até {n} em uso, gasta 1 por nível."
+    : "Solo e online, cada um com os seus. Até {n} em uso, gasta 1 por nível.";
+  addHint(t(hint, { n: MAX_ACTIVE }), waiting);
 
   POWERUPS.forEach((item, i) => {
     const pos = k.vec2(CX + ((i % 3) - 1) * 290, ROWS[Math.floor(i / 3)]);

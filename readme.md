@@ -156,7 +156,7 @@ Run the same kitchen with your friends, each one on their own device and with th
 - Bigger teams get orders faster and higher star goals. From 3 players on, a third oven opens up.
 - Everyone who worked on a pizza splits its points. Each level ends with the **top 3 players**, and level 10 with the **full room ranking**.
 - Each player sees the game in their own language and theme.
-- You can open the shop from the room and between levels.
+- You can open the shop from the room and between levels. **Back** returns you to the results screen without leaving the room.
 - The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
 
 <h2 id="install" align="center"><img src="docs/art/title-install.png" alt="Install" width="820"></h2>

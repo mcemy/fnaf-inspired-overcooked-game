@@ -126,6 +126,13 @@ function payCoins(data) {
   return t(earned === 1 ? "+1 {coin} moeda" : "+{n} {coin} moedas", { n: earned });
 }
 
+// Paga as moedas e salva o ranking uma vez só. Fica anotado no próprio resultado, para
+// quem foi à loja e voltou não receber de novo.
+function settle(data, score, stars) {
+  data.settled ??= { ranking: saveRun(data, score, stars), coins: payCoins(data) };
+  return data.settled;
+}
+
 // Mostra a posição do aparelho e troca pela global quando ela chega
 function addRankingLine(ranking, y) {
   const label = addLabel(ranking.text, k.vec2(CX, y), { color: ranking.color });
@@ -202,14 +209,15 @@ function addWaitingForHost(y) {
   return label;
 }
 
-function addLeaveRoom(session, y, { shop = false } = {}) {
+// shop: leva para a loja, que depois volta para este resultado
+function addLeaveRoom(session, y, { shop = null } = {}) {
   addButton(t("SAIR DA SALA"), k.vec2(shop ? CX - 84 : CX, y), () => leaveRoom(session), {
     width: 220,
     height: 38,
     tone: "dim",
   });
   if (shop) {
-    addButton(t("{cart} LOJA"), k.vec2(CX + 116, y), () => k.go("shop", { session, waiting: true }), {
+    addButton(t("{cart} LOJA"), k.vec2(CX + 116, y), shop, {
       width: 160,
       height: 38,
       tone: "blue",
@@ -269,13 +277,13 @@ export function registerResultScenes() {
     }
 
     // Guarda o progresso no ranking (a mesma partida só atualiza a linha)
-    saveRun(data, data.totalScore, data.stars);
-    const coins = payCoins(data);
+    if (!data.settled) playSfx("levelComplete");
+    const { coins } = settle(data, data.totalScore, data.stars);
+    const result = { scene: "levelcomplete", data };
 
     const thresholds = data.thresholds ?? STAR_THRESHOLDS;
     const levelStars = data.stars[data.stars.length - 1];
     const goTo = makeGoOnce();
-    playSfx("levelComplete");
 
     const nextLevel = {
       level: data.level + 1,
@@ -347,7 +355,7 @@ export function registerResultScenes() {
 
     if (role === "client") {
       addWaitingForHost(buttonY - 6);
-      addLeaveRoom(session, buttonY + 48, { shop: true });
+      addLeaveRoom(session, buttonY + 48, { shop: () => goTo("shop", { result, session, waiting: true }) });
       return;
     }
 
@@ -372,7 +380,7 @@ export function registerResultScenes() {
       stars: data.stars.slice(0, -1),
       standings: data.standingsBefore ?? [],
     };
-    const shop = () => goTo("shop", { next: nextLevel, session });
+    const shop = () => goTo("shop", { next: nextLevel, result, session });
     const [nextX, nextWidth] = canRepeat ? [CX + 148, 212] : [CX + 84, 280];
     const nextButton = addButton(label(), k.vec2(nextX, buttonY), goNextLevel, { width: nextWidth, first: true });
     if (canRepeat) {
@@ -413,6 +421,11 @@ export function registerResultScenes() {
   k.scene("gameover", (data) => {
     enterScene({ inGame: false, theme: data.nightmare ? NIGHTMARE : null });
     bindSession(data.session ?? null);
+    // Voltou da loja: o susto já foi
+    if (data.settled) {
+      showGameOverResults(data);
+      return;
+    }
     playMusic(null);
     playScreech();
     burstStatic(0.9, 1.4);
@@ -588,13 +601,14 @@ function showNightmareResults(data) {
 
 // ==================== GAME OVER ====================
 function showGameOverResults(data) {
-  const coins = payCoins(data);
   const session = data.session ?? null;
   const role = session ? session.role : "solo";
   const thresholds = data.thresholds ?? STAR_THRESHOLDS;
   const runScore = data.previousScore + data.score;
   // No infinito não há estrelas: vai o número de pizzas
-  const ranking = saveRun(data, runScore, data.endless ? [data.completedRecipes] : data.stars);
+  const { ranking, coins } = settle(data, runScore, data.endless ? [data.completedRecipes] : data.stars);
+  const result = { scene: "gameover", data };
+  const goTo = makeGoOnce();
 
   addBackdrop();
   playMusic("menu");
@@ -660,11 +674,10 @@ function showGameOverResults(data) {
 
   if (role === "client") {
     addWaitingForHost(buttonY - 6);
-    addLeaveRoom(session, buttonY + 48, { shop: true });
+    addLeaveRoom(session, buttonY + 48, { shop: () => goTo("shop", { result, session, waiting: true }) });
     return;
   }
 
-  const goTo = makeGoOnce();
   // No infinito, perdeu, começa outra partida
   const retryData = data.endless
     ? { runId: newRunId(), endless: true }
@@ -686,8 +699,8 @@ function showGameOverResults(data) {
   const leave = () => (role === "host" ? backToLobby(session) : goTo("menu"));
 
   const retryText = t(data.endless ? "JOGAR DE NOVO" : "TENTAR DE NOVO");
-  // Compra power-ups e segue direto para o nível
-  const shop = () => goTo("shop", { next: retryData, session });
+  // Compra power-ups e segue direto para o nível, ou volta para cá
+  const shop = () => goTo("shop", { next: retryData, result, session });
   addButton(retryText, k.vec2(CX - 155, buttonY), retryLevel, { width: 230, first: true });
   addButton(t("{cart} LOJA"), k.vec2(CX + 42, buttonY), shop, { width: 148, tone: "dim" });
   addButton(role === "host" ? t("SALA") : "MENU", k.vec2(CX + 196, buttonY), leave, {
