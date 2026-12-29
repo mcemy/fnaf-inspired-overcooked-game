@@ -20,11 +20,11 @@ Orders show up on the right. Build each pizza at the stations, starting with the
 <img src="docs/art/flow.gif" alt="Dough, then sauce, then toppings, then oven, then delivery" width="820">
 </div>
 
-- The oven takes 5 seconds. A bell and a <img src="docs/art/icon-pizza.png" alt="pizza" width="20">**!** tell you the pizza is ready, and a blinking <img src="docs/art/icon-fire.png" alt="fire" width="20">**!** means it's about to **burn**. Burnt pizzas go in the <img src="docs/art/icon-trash.png" alt="trash can" width="20"> trash.
-- Deliver orders back to back to build a **combo** for bonus points.
-- The first time you play, a short **tutorial** guides you until you deliver your first pizza. In solo games the clock waits for you.
+- A bell and a <img src="docs/art/icon-pizza.png" alt="pizza" width="20">**!** mean the pizza is ready. A blinking <img src="docs/art/icon-fire.png" alt="fire" width="20">**!** means it's about to **burn**.
+- Back-to-back deliveries build a **combo** for bonus points.
+- A short **tutorial** runs the first time you play.
 
-When you play alone, on the same screen or in a room you create, you first pick **NORMAL** or **STORY**. Normal goes straight to the kitchen. Story plays cutscenes between levels and remembers where you stopped, once for solo games and once for group games. It starts with a cheerful pizzeria commercial that goes wrong: Freddy breaks down on stage, and a new employee has to put on his costume to serve the tables. In group games, everyone gets a costume of their own. In levels 1 to 5, each animatronic shows up in a short scene with its name card, in place of the text warning. Gancho comes out of **Pirate Cove**. After level 10, the clock turns 6 AM, the band corners the cook, and finds out who is inside the costume. In an online room the host's choice counts for everyone, and the room shows it, like "STORY · LEVEL 3". Any button skips a cutscene. Online, everyone watches together, and a cutscene is skipped when more than half the room votes.
+Pick **NORMAL** to go straight to the kitchen, or **STORY** for cutscenes between levels: a pizzeria commercial gone wrong, a new employee stuck in Freddy's costume, and each animatronic's arrival. Any button skips a cutscene; online, the room votes.
 
 <h2 id="animatronics" align="center"><img src="docs/art/title-animatronics.png" alt="Animatronics" width="820"></h2>
 
@@ -53,18 +53,14 @@ When you play alone, on the same screen or in a room you create, you first pick 
   </tr>
 </table>
 
-Bumping into Taylor, Turbo or Gancho also **costs points**: −30 the first time, and if it happens again within 10 seconds it costs −60, then −90.
-
-You meet them **one at a time**: each of the first five levels brings in someone new. After that they take turns, and only the final night has everyone at once.
-
-In levels 5, 8 and 10 the **power goes out** every now and then, and all you see is a circle of light around your Freddy... and the animatronics' glowing eyes. That's when Gancho hunts. The music stops too, and something starts playing the *Toreador March*.
+Getting hit by Taylor, Turbo or Gancho **costs points**, more if it keeps happening. Each of the first five levels brings in someone new, and in levels 5, 8 and 10 the **power goes out**: all you see is the light around your Freddy, and Gancho starts hunting.
 
 <div align="center">
 <img src="docs/screenshots/blackout.png" alt="The kitchen during a blackout: a circle of light around Freddy and glowing eyes in the dark" width="49%">
 <img src="docs/screenshots/jumpscare.png" alt="Game over jumpscare" width="49%">
 </div>
 
-Not everyone is out to get you. Once in a while, a friend follows someone around the kitchen and blocks a hit for them. Each one has a 10% chance of showing up in a level, and they never come together. After helping, they need 7 seconds to recharge: while there's no bar above them, no hit gets through. Block Riff and he stops playing and runs away.
+Not everyone is out to get you: once in a while a friend shows up and blocks a hit for you.
 
 <table align="center">
   <tr>
@@ -78,9 +74,9 @@ Not everyone is out to get you. Once in a while, a friend follows someone around
     <td align="center"><b>Pablin</b></td>
   </tr>
   <tr>
-    <td align="center">Looks like any other cat, until someone goes for his friend. Then he stands up and draws a scimitar.</td>
-    <td align="center">A brown miniature pinscher with huge ears. He needs no weapon: he gets down on his front paws and <b>barks</b>.</td>
-    <td align="center">A bantam rooster who pecks anyone in the way. But when Taylor comes close, he walks up to her and she <b>falls in love</b>, standing still for 5 seconds.</td>
+    <td align="center">A cat who draws a <b>scimitar</b> when someone goes for his friend.</td>
+    <td align="center">A tiny pinscher who <b>barks</b> the danger away.</td>
+    <td align="center">A rooster who makes Taylor <b>fall in love</b> and stand still.</td>
   </tr>
 </table>
 
@@ -92,17 +88,18 @@ Not everyone is out to get you. Once in a while, a friend follows someone around
 
 <h2 id="shop" align="center"><img src="docs/art/title-shop.png" alt="Endless mode and shop" width="820"></h2>
 
-**Endless mode** is one solo run with no levels and no clock. You have **5 lives**: each lost order costs one, and every 10 pizzas give one back. Meanwhile, anything can happen: rush hour, blackouts, stations swapping places, reversed controls, coins raining on the floor. It gets faster until you run out of lives.
+**Endless mode** is one solo run with **5 lives** and no clock: each lost order costs a life, and anything can happen, from blackouts to coins raining on the floor.
 
 <div align="center">
 <img src="docs/screenshots/endless.png" alt="Endless mode: five hearts instead of a clock, and coins all over the kitchen floor" width="70%">
 </div>
 
-Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
+Every 100 points are worth 1 **coin** for the shop:
 
-- **Skins:** ten looks for your Freddy, from chef to robot. Your friends see yours online.
-- **Themes:** Halloween, Christmas, New Year, June Festival and Easter. They redecorate the whole pizzeria, and the animatronics dress up too. On October 31 the Halloween theme is free for the day.
-- **Power-ups:** small boosts, like faster shoes or a helmet that blocks the first hit. You can use two at a time, and each level spends one of each. Online, everyone brings their own. On the same screen, the ones from that device work for the whole team and are spent only once.
+- **Skins:** ten looks for your Freddy. Your friends see yours online.
+- **Themes:** Halloween, Christmas, New Year, June Festival and Easter, which redecorate the whole pizzeria. Halloween is free on October 31.
+- **Power-ups:** small boosts, two at a time, one of each spent per level.
+- **Shady:** power-ups that are way too cheap, each with a side effect.
 
 <div align="center">
 <img src="docs/screenshots/shop.png" alt="The shop with ten Freddy skins and their prices in coins" width="49%">
@@ -111,30 +108,22 @@ Every 100 points you make in any mode are worth 1 **coin** to spend in the shop:
 
 <h2 id="same-screen" align="center"><img src="docs/art/title-same-screen.png" alt="Same screen" width="820"></h2>
 
-On a TV or in the computer app, pick **SAME SCREEN** to play with 2 to 4 people in front of the same screen. Everyone presses a button to join, types a name and gets their own hat color. Each person uses a controller, and one of them can use the keyboard. On a TV with no controller connected, the screen reminds you to pair the controller with the TV over Bluetooth, not with the console.
-
-The level ends with everyone's points, and each player gets their own row in the co-op ranking.
-
-In Normal mode, pressing **START** opens the level select: whoever set up the game picks any level they have already reached playing solo, online or on the same screen.
+On a TV or in the computer app, **SAME SCREEN** lets 2 to 4 people play together, each with a controller (one can use the keyboard). Whoever set up the game picks the level.
 
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
 
-Run the same kitchen with your friends, each one on their own device and with their own hat color.
+Everyone plays on their own device:
 
-- <img src="docs/art/icon-players.png" alt="" width="20"> **Create a room:** pick **CREATE ROOM**, type your name and share the room ID, the invite link or the **QR code** next to the player list (handy on a TV). Press **START** when everyone is in.
-- <img src="docs/art/icon-door.png" alt="" width="20"> **Join a room:** open the invite link, or pick **JOIN ROOM** and type the ID. Then type your name and wait for the host.
+- <img src="docs/art/icon-players.png" alt="" width="20"> **Create a room** and share the ID, the invite link or the **QR code**. Press **START** when everyone is in.
+- <img src="docs/art/icon-door.png" alt="" width="20"> **Join a room** with the link or the ID.
 
 <div align="center">
 <img src="docs/screenshots/online-lobby.png" alt="Online room with four players, each with a different hat color" width="49%">
 <img src="docs/screenshots/online-game.png" alt="Four Freddys with colored hats and name tags cooking together while Taylor walks around" width="49%">
 </div>
 
-- Up to **8 players** on computers. If anyone joins from a phone, the room is capped at **2**.
-- Bigger teams get orders faster and higher star goals. From 3 players on, a third oven opens up.
-- Everyone who worked on a pizza splits its points. Each level ends with the **top 3 players**, and level 10 with the **full room ranking**.
-- Each player sees the game in their own language and theme.
-- You can open the shop from the room and between levels. **Back** returns you to the results screen without leaving the room.
-- The match runs in the host's browser, so the host needs to keep the game tab open. Online games don't pause.
+- Up to **8 players** on computers, or **2** if anyone joins from a phone. Bigger teams get more orders and higher goals.
+- The match runs on the host's device, so the host must keep the game open.
 
 <h2 id="install" align="center"><img src="docs/art/title-install.png" alt="Install" width="820"></h2>
 
@@ -145,23 +134,18 @@ Run the same kitchen with your friends, each one on their own device and with th
 | **Android phone, Android TV, Google TV, TV Box** | Open [fnaf-pizza.vercel.app/apk](https://fnaf-pizza.vercel.app/apk) to download the APK (Android 8 or newer). On the TV, type that address in the **Downloader** app |
 | **iPhone and iPad** | Open the [site](https://fnaf-pizza.vercel.app) in Safari, tap **Share** and then **Add to Home Screen** |
 
-- Windows and Android may warn that they don't know the app, because it doesn't come from a store.
-- The apps update themselves: the new version of the game downloads while you play and is there the next time you open it.
-- Solo and same-screen games work offline. App and site players can join the same online rooms.
-- An app starts from zero. To bring your coins, skins and levels, open the options, pick **PROGRESS** and type the code shown on the other device. Each side keeps the best of both.
-- No Android on your TV? Plug the computer in with an HDMI cable and turn on **Full screen** in the options.
+- Windows and Android may warn about an unknown app, since it doesn't come from a store.
+- The apps update themselves, and solo games work offline.
+- To bring your coins and levels to a new device, open the options, pick **PROGRESS** and type the code from the other device.
 
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
 
-Before every game you type a **name of up to 4 characters**, like on an arcade cabinet, and your score goes up against everyone who plays. There is a top 10 for solo runs, one for endless mode and one for co-op games (online or on the same screen), where each player enters with the points they made.
+Type a **name of up to 4 characters**, arcade style, and compete in the top 10 for solo, endless and co-op.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">
 <img src="docs/screenshots/ranking.png" alt="World ranking with the ten best scores and your own row highlighted" width="49%">
 </div>
-
-- Retrying a level after a game over continues the same run, so it updates its row instead of adding a new one.
-- Playing offline? The score is sent the next time the game opens.
 
 <h2 id="controls" align="center"><img src="docs/art/title-controls.png" alt="Controls" width="820"></h2>
 
@@ -210,11 +194,7 @@ Before every game you type a **name of up to 4 characters**, like on an arcade c
   </tr>
 </table>
 
-In the menus, move with the stick or the arrow keys, confirm with <kbd>A</kbd> / <kbd>✕</kbd> and go back with <kbd>B</kbd> / <kbd>○</kbd>. If a controller disconnects, the game pauses and waits for it.
-
-On phones, play in landscape. Solo games pause themselves if you rotate to portrait or switch tabs.
-
-The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button on the start screen (or **OPTIONS** in the pause menu) sets the volume, the language, full screen and the CRT screen effect, and brings the tutorial back. **Fewer flashes** keeps anything that covers the screen from flashing more than 3 times a second, following the W3C guideline: jumpscares stay dark, and the static and the flickering lights are toned down.
+On phones, play in landscape. The <img src="docs/art/icon-gear.png" alt="gear" width="20"> button sets the volume, the language, full screen, the CRT effect and **Fewer flashes**, which tones down jumpscares and flickering lights.
 
 <h2 id="run" align="center"><img src="docs/art/title-run.png" alt="Run locally" width="820"></h2>
 
@@ -227,32 +207,23 @@ npm install
 npm run dev
 ```
 
-Then open the URL Vite prints (usually `http://localhost:5173`). To try the online mode alone, open it in two tabs. `npm run build` creates the production version in `dist/`.
+Then open the URL Vite prints. To test online mode alone, use two tabs.
 
 ### Building the apps
 
-The apps are the same game, packed: `apps/desktop` (Electron) and `apps/android` (Capacitor). After `npm run build`:
+After `npm run build`, the computer app is in `apps/desktop` (Electron) and the Android app in `apps/android` (Capacitor): run `npm install` and `npm start` (computer) or `npm run sync` and `npm run open` (Android Studio).
 
-- **Computer:** in `apps/desktop`, run `npm install` and then `npm start` to open it, or `npm run build` to create the installer.
-- **Android:** in `apps/android`, run `npm install`, `npm run sync` and `npm run open` (needs Android Studio).
-
-To publish, raise the version in `package.json` and push a tag with the same number, like `v1.0.0`. GitHub builds everything and puts it in **Releases**. Before the first time, create the Android signing key:
+To publish, raise the version in `package.json` and push a matching tag, like `v1.0.0`. GitHub builds everything into **Releases**. The Android build needs a signing key saved as the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets:
 
 ```bash
 keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias fnaf-pizza -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Then save two repository secrets: `ANDROID_KEYSTORE_BASE64` (the file in base64) and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of the file and never commit it: without it, nobody can update the app they installed.
+Keep a copy of the key and never commit it: without it, installed apps can't be updated.
 
 ### Turning on the world ranking
 
-The scores live in a Redis database that has to be connected once:
-
-1. In the project on Vercel, open **Storage** and create an **Upstash for Redis** database (the free plan is enough).
-2. Connect it to the project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` environment variables by itself.
-3. Redeploy.
-
-Without a database, or with `npm run dev` (which doesn't run the `/api` function), the ranking shows only the games from that device. To run the function locally, use [`vercel dev`](https://vercel.com/docs/cli/dev).
+On Vercel, create an **Upstash for Redis** database under **Storage**, connect it to the project and redeploy. Without it, the ranking shows only the games from that device.
 
 <h2 id="tech" align="center"><img src="docs/art/title-tech.png" alt="Tech stack" width="820"></h2>
 
@@ -271,6 +242,6 @@ A fan project made for learning, not affiliated with *Overcooked* or *Five Night
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/continue.gif" alt="Continue? Press here to play" width="820"></a>
 
-<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it. The ★ button on the start screen opens the album, with a hint for the next secret and every cutscene you've seen. It also keeps your certificates: awards for how you play a shift, good or terrible, and a few of them unlock skins.</sub>
+<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you see a golden plush in a corner, <b>don't</b> double-click it. The ★ button opens the album, with hints, cutscenes and certificates for how you play, good or terrible.</sub>
 
 </div>
