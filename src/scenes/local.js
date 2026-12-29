@@ -17,7 +17,7 @@ import {
   showFeedback,
 } from "../ui.js";
 import { getPlayerName, newRunId } from "../ranking.js";
-import { POWERUPS, currentSkin, isActive } from "../shop.js";
+import { ALL_POWERUPS, currentSkin, isActive } from "../shop.js";
 import { storyLevel } from "../story.js";
 import { enterScene, makeGoOnce, playLevel } from "./common.js";
 
@@ -194,7 +194,7 @@ export function registerLocalScene() {
       {
         draw() {
           const ready = taken().length > 1 && taken().every((seat) => seat.ready);
-          const active = POWERUPS.filter(({ id }) => isActive(id)).map(({ icon }) => icon);
+          const active = ALL_POWERUPS.filter(({ id }) => isActive(id)).map(({ icon }) => icon);
           // Na TV, sem nenhum controle: quase sempre foi pareado com o videogame, e não com a TV
           if (isTV && pads.size === 0) {
             drawText({

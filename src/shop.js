@@ -45,6 +45,17 @@ export const POWERUPS = [
   { id: "lantern", icon: ICON.lantern, name: "Lanterna", info: "Luz maior no apagão\n(só gasta se apagar)", price: 8, blackout: true },
 ];
 
+// A prateleira suspeita (aba SUSPEITOS): baratos demais, cada um com um efeito
+// colateral. Funcionam como os outros power-ups (estoque, até MAX_ACTIVE em uso).
+// info: duas linhas, como estão na prateleira
+export const SHADY = [
+  { id: "oldCoffee", icon: ICON.coffee, name: "Café de ontem", info: ["Os clientes esperam 30%", "a mais, e reclamam alto"], price: 1, shady: true },
+  { id: "clownShoes", icon: ICON.shoe, name: "Tênis de palhaço", info: ["Você anda 20% mais rápido", "e buzina a cada passo"], price: 2, shady: true },
+  { id: "fingerless", icon: ICON.mitt, name: "Luva sem dedo", info: ["Tira a pizza do forno antes,", "e você solta um grito"], price: 1, shady: true },
+];
+// Todos os power-ups, os da prateleira de sempre e os suspeitos
+export const ALL_POWERUPS = [...POWERUPS, ...SHADY];
+
 const KEY = "wallet";
 // tickets: as moedas. É o nome antigo, que ficou para ninguém perder o que já juntou.
 const EMPTY = {
@@ -118,7 +129,7 @@ export const currentTheme = themes.current;
 // ==================== POWER-UPS ====================
 export const stockOf = (id) => wallet().stock[id] ?? 0;
 export const isActive = (id) => stockOf(id) > 0 && wallet().active.includes(id);
-const activeOnes = () => POWERUPS.filter(({ id }) => isActive(id)).map(({ id }) => id);
+const activeOnes = () => ALL_POWERUPS.filter(({ id }) => isActive(id)).map(({ id }) => id);
 
 export function setActive(id, on) {
   const others = activeOnes().filter((other) => other !== id);
@@ -128,22 +139,25 @@ export function setActive(id, on) {
 }
 
 export function buyPowerup(id) {
-  if (!pay(POWERUPS.find((p) => p.id === id).price)) return false;
+  const item = ALL_POWERUPS.find((p) => p.id === id);
+  if (!pay(item.price)) return false;
   save({ stock: { ...wallet().stock, [id]: stockOf(id) + 1 } });
-  // Já fica ligado, se couber
-  setActive(id, true);
+  // Já fica ligado, se couber. O suspeito não pede licença: tira o mais antigo.
+  if (!setActive(id, true) && item.shady) {
+    save({ active: [...activeOnes().filter((other) => other !== id).slice(1), id] });
+  }
   return true;
 }
 
 // Lista que chega pela rede: só o que existe, e no máximo o que dá para ligar
 export function powerupsFrom(ids) {
-  const known = POWERUPS.filter(({ id }) => Array.isArray(ids) && ids.includes(id));
+  const known = ALL_POWERUPS.filter(({ id }) => Array.isArray(ids) && ids.includes(id));
   return new Set(known.slice(0, MAX_ACTIVE).map(({ id }) => id));
 }
 
 // Começo de um nível: gasta um de cada power-up ligado e devolve quais valem
 export function spendPowerups({ blackout }) {
-  const used = POWERUPS.filter((p) => isActive(p.id) && (blackout || !p.blackout));
+  const used = ALL_POWERUPS.filter((p) => isActive(p.id) && (blackout || !p.blackout));
   const stock = { ...wallet().stock };
   used.forEach(({ id }) => stock[id]--);
   save({ stock });

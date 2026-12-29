@@ -39,7 +39,7 @@ import {
 } from "../config.js";
 import { LIVES, PIZZAS_PER_LIFE, createDirector, endlessSettings, shuffleKitchen } from "../endless.js";
 import { NIGHTMARE, NIGHTMARE_INTRO, nightmareSettings } from "../nightmare.js";
-import { POWERUPS, currentSkin, giveCoins, powerupsFrom, spendPowerups } from "../shop.js";
+import { ALL_POWERUPS, currentSkin, giveCoins, powerupsFrom, spendPowerups } from "../shop.js";
 import {
   isMobile,
   isTV,
@@ -118,6 +118,8 @@ const PLAYER_MIN_Y = HUD_HEIGHT + 40;
 
 // Últimos segundos do turno: relógio vermelho, música acelerada e tique-taque
 const HURRY_TIME = 30;
+// O que o cliente do café de ontem grita
+const GRUMBLES = ["CADÊ MINHA PIZZA?!", "ANDA LOGO!", "VOU RECLAMAR!"];
 const TICK_TIME = 10;
 
 // Com quantos pontos por jogador a Taylor chega a uns 2/3 da braveza máxima
@@ -869,7 +871,7 @@ function gameScene({
         else drawClock(at(552), at(570));
 
         // Power-ups valendo neste nível, enquanto alguém daqui ainda tiver
-        const active = POWERUPS.filter(({ id }) => locals.some((p) => p.perks.has(id))).map(({ icon }) => icon);
+        const active = ALL_POWERUPS.filter(({ id }) => locals.some((p) => p.perks.has(id))).map(({ icon }) => icon);
         drawText({ text: active.join(""), pos: at(676), anchor: "left" });
 
         const levelLabel = nightmare
@@ -925,9 +927,11 @@ function gameScene({
     const recipeIndex = mystery ? -1 : only >= 0 ? only : unlocked[Math.floor(Math.random() * unlocked.length)];
     // O café é para os clientes: se alguém trouxe, vale para os pedidos do time
     const coffee = [...players.values()].some((p) => p.perks.has("coffee"));
-    const patience = cfg.orderTimeFactor * (coffee ? 1.15 : 1);
+    // O café de ontem (suspeito) segura mais, e o cliente reclama no meio da espera
+    const oldCoffee = [...players.values()].some((p) => p.perks.has("oldCoffee"));
+    const patience = cfg.orderTimeFactor * (oldCoffee ? 1.3 : coffee ? 1.15 : 1);
     const time = Math.round(recipeOf(recipeIndex).time * patience);
-    orders.push({ recipeIndex, timeLeft: time, maxTime: time });
+    orders.push({ recipeIndex, timeLeft: time, maxTime: time, grumbles: oldCoffee });
   }
 
   if (authority) generateOrder();
@@ -1211,7 +1215,7 @@ function gameScene({
       oven.item = item;
       oven.elapsed = 0;
       oven.warned = false;
-      oven.cookTime = cfg.cookTime * mod("oven", 1) - (p.perks.has("wood") ? 1 : 0);
+      oven.cookTime = cfg.cookTime * mod("oven", 1) - (p.perks.has("wood") ? 1 : 0) - (p.perks.has("fingerless") ? 1.5 : 0);
       oven.burnTime = cfg.burnTime * mod("oven", 1) * (p.perks.has("mitt") ? 1.5 : 1);
       p.heldItem = null;
       fxFor(p, "sfx", { name: "oven" });
@@ -1234,6 +1238,11 @@ function gameScene({
     touch(p.heldItem, p);
     oven.item = null;
     fxFor(p, "sfx", { name: "interaction" });
+    // Luva sem dedo (suspeita): a forma está quente
+    if (p.perks.has("fingerless")) {
+      fx("sfx", { name: "yelp" });
+      fx("text", { text: "AI! AI! AI!", x: snap(p.pos.x), y: snap(p.pos.y) - 70, color: "ORANGE", duration: 0.9 });
+    }
     stationFeedback(
       station,
       status === "done" ? ICON.check : ICON.burnt,
@@ -2109,6 +2118,14 @@ function gameScene({
 
     countSteps();
 
+    // Café de ontem (suspeito): na metade da espera o cliente reclama, alto
+    orders.forEach((o) => {
+      if (!o.grumbles || o.timeLeft > o.maxTime / 2) return;
+      o.grumbles = false;
+      fx("sfx", { name: "grumble" });
+      fx("text", { text: k.choose(GRUMBLES), x: KITCHEN_RIGHT - 120, y: k.rand(120, 420), color: "RED", duration: 1.4 });
+    });
+
     // O quadro de pedidos dá defeito por uns segundos
     if (brokenStart !== null && cfg.maxTime - gameTime >= brokenStart) {
       brokenStart = null;
@@ -2169,12 +2186,28 @@ function gameScene({
     glitch = Math.max(0, glitch - dt);
   }
 
+  // Tênis de palhaço (suspeito): buzina a cada passo, de quem estiver andando com ele.
+  // Cada aparelho toca a de todo mundo, sem passar pela rede.
+  const HONK_EVERY = 0.32;
+  function honkSteps(dt) {
+    players.forEach((p) => {
+      if (!p.perks.has("clownShoes") || !p.moving) {
+        p.honk = 0;
+        return;
+      }
+      p.honk = (p.honk ?? 0) - dt;
+      if (p.honk > 0) return;
+      p.honk = HONK_EVERY;
+      playSfx("honk");
+    });
+  }
+
   // Movimento e ação de um jogador deste aparelho
   function control(p, dt) {
     const dir = p.stun > 0 || menuLayer ? k.vec2(0, 0) : readMoveInput(p);
     p.moving = dir.len() > 0.1;
     if (Math.abs(dir.x) > 0.1) p.facing = Math.sign(dir.x);
-    const speed = PLAYER_SPEED * (p.perks.has("shoes") ? 1.1 : 1) * mod("speed", 1);
+    const speed = PLAYER_SPEED * (p.perks.has("clownShoes") ? 1.2 : p.perks.has("shoes") ? 1.1 : 1) * mod("speed", 1);
     p.pos = p.pos.add(dir.scale(speed * dt));
     if (!mod("asleep", false)) pushOutOfWaves(animatronics, p.pos, dt);
     p.pos.x = clampX(p.pos.x);
@@ -2208,6 +2241,7 @@ function gameScene({
 
     if (overtime) updateOvertime();
     locals.forEach((p) => control(p, dt));
+    honkSteps(dt);
     stationObjects.forEach((station) => {
       station.highlighted = locals.some((p) => p.near === station);
     });

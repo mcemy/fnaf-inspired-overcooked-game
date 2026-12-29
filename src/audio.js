@@ -148,6 +148,17 @@ const SFX = {
     [...Array(9).keys()].forEach((i) =>
       tone(sfxBus, { at: at + i * 0.045, freq: 62 + (i % 2) * 22 - i * 2, length: 0.05, gain: 0.22, wave: "sawtooth" }),
     ),
+  // Os suspeitos da loja (src/shop.js): buzina de palhaço, o grito de quem pegou a
+  // forma quente sem luva e o cliente reclamando
+  honk: (at) => {
+    tone(sfxBus, { at, freq: 370, length: 0.09, gain: 0.1, wave: "sawtooth" });
+    tone(sfxBus, { at: at + 0.1, freq: 294, length: 0.12, gain: 0.1, wave: "sawtooth" });
+  },
+  yelp: (at) => tone(sfxBus, { at, freq: 700, to: 1500, length: 0.18, gain: 0.16, wave: "pulse" }),
+  grumble: (at) =>
+    [0, 0.16, 0.3].forEach((d, i) =>
+      tone(sfxBus, { at: at + d, freq: 150 - i * 15, to: 120 - i * 15, length: 0.13, gain: 0.16, wave: "sawtooth" }),
+    ),
   // Carimbo batendo no papel (a carta de demissão)
   stamp: (at) => {
     tone(sfxBus, { at, freq: 140, to: 45, length: 0.14, gain: 0.5, wave: "triangle" });

@@ -4,7 +4,7 @@ import { isApp, siteUrl } from "./platform.js";
 import { progress } from "./progress.js";
 import { seenScenes } from "./story.js";
 import { getPlayerName, getRanking, setPlayerName } from "./ranking.js";
-import { POWERUPS, SKINS, THEMES, wallet } from "./shop.js";
+import { ALL_POWERUPS, SKINS, THEMES, wallet } from "./shop.js";
 import { settings, setSetting } from "./settings.js";
 import { CERTIFICATES, earnedCertificates } from "./certificates.js";
 
@@ -103,7 +103,7 @@ function mergeWallet(theirs) {
     tickets: Math.max(mine.tickets, count(theirs.tickets, 1e6)),
     skins: union(mine.skins, theirs.skins, ids(SKINS)),
     themes: union(mine.themes, theirs.themes, ids(THEMES)),
-    stock: Object.fromEntries(ids(POWERUPS).map((id) => [id, Math.max(mine.stock[id] ?? 0, count(stock[id], 999))])),
+    stock: Object.fromEntries(ids(ALL_POWERUPS).map((id) => [id, Math.max(mine.stock[id] ?? 0, count(stock[id], 999))])),
   });
 }
 

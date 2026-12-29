@@ -21,8 +21,13 @@ import { box, drawFreddy } from "../draw.js";
 import { PREVIEW, sceneSprite, refreshTheme } from "../themes.js";
 import { addBackdrop, addPanel, addLabel, addButton, showFeedback } from "../ui.js";
 import { onArrows, onBack, onTabs } from "../nav.js";
+import { Pix } from "../pixel.js";
+import { textPix } from "../font.js";
+import { label, grow, range, picture } from "../story/kit.js";
+import { giveCertificate, openCertificate } from "../certificates.js";
 import {
   POWERUPS,
+  SHADY,
   MAX_ACTIVE,
   coins,
   skins,
@@ -47,6 +52,7 @@ const TABS = [
   { id: "skins", label: "SKINS", open: addSkins },
   { id: "themes", label: "FUNDOS", open: addThemes },
   { id: "powerups", label: "POWER-UPS", open: addPowerups },
+  { id: "shady", label: "SUSPEITOS", open: addShady },
 ];
 
 const price = (n) => `${ICON.coin} ${n}`;
@@ -82,8 +88,8 @@ export function registerShopScene() {
     };
     const current = TABS.findIndex(({ id }) => id === tab);
     TABS.forEach(({ id, label }, i) => {
-      addButton(t(label), k.vec2(CX + (i - 1) * 154, 64), () => show(id), {
-        width: 146,
+      addButton(t(label), k.vec2(243 + i * 142, 64), () => show(id), {
+        width: 134,
         height: 36,
         tone: tab === id ? "green" : "dim",
       });
@@ -285,5 +291,74 @@ function addPowerups({ waiting, short }) {
       use.label.text = on ? t("EM USO") : t("USAR");
       use.tone = on ? "orange" : stockOf(item.id) ? "blue" : "dim";
     });
+  });
+}
+
+// ---------- Suspeitos: a prateleira torta (SHADY, em src/shop.js) ----------
+// Baratos demais. LEVAR compra e já liga; se não couber, tira o mais antigo.
+// O primeiro que alguém leva rende o certificado de Suspeito (src/certificates.js).
+const SHELF = { x: 64, y: 92 };
+const SICK = { w: "M", l: "G", B: "g", Y: "G", C: "M", t: "v", r: "V", o: "v" };
+const shadyX = (i) => 108 + i * 142;
+
+function shelfArt() {
+  const p = new Pix(436, 169).rect(0, 0, 435, 168, "k");
+  p.shade(0, 0, 435, 168, "m", (x, y) => 0.8 - Math.hypot((x + 32 - 250) / 230, (y + 46 - 120) / 90));
+  // Teia de aranha no canto e os fios da luz
+  range(14).forEach((i) => p.line(0, i * 0, 26 - i * 2, i * 2, "h"));
+  [10, 18, 26].forEach((r) => range(r + 1).forEach((i) => p.px(i, r - i, "s")));
+  [[28, 60], [408, 62]].forEach(([x, y]) => p.line(x, 1, x, y + 10, "s", 1));
+  // A tábua torta
+  const [x0, y0, x1, y1] = [8, 72, 428, 80];
+  p.poly([[x0, y0], [x1, y1], [x1, y1 + 7], [x0, y0 + 7]], "d")
+    .poly([[x0, y0], [x1, y1], [x1, y1 + 2], [x0, y0 + 2]], "T")
+    .poly([[x0, y0 + 7], [x1, y1 + 7], [x1, y1 + 9], [x0, y0 + 9]], "k");
+  SHADY.forEach((item, i) => {
+    const x = shadyX(i) - 32;
+    const y = 74 + i * 2.6;
+    const art = grow(textPix(item.icon).recolor(SICK), 4).outlined("k", 1);
+    p.stamp(art, Math.round(x - art.width / 2), Math.round(y - art.height + 5));
+    // Etiqueta pendurada com o preço
+    const tag = new Pix(34, 16).rect(0, 0, 33, 15, "w", 2);
+    label(tag, `${ICON.coin} ${item.price}`, 17, 8, { c: "k" });
+    p.stamp(tag.outlined("k", 1), Math.round(x + 14), Math.round(y - 18));
+    label(p, t(item.name), x, 100, { c: "M" });
+    item.info.forEach((line, j) => label(p, t(line), x, 114 + j * 11, { c: "l" }));
+  });
+  return p.shade(0, 0, 435, 14, "k", 0.4);
+}
+
+function addShady({ waiting }) {
+  addHint(t("Sem troca, sem garantia, sem nota."), waiting);
+  k.add([
+    k.z(20),
+    {
+      draw() {
+        drawSpriteAt(picture("shady-shelf", shelfArt), SHELF.x, SHELF.y);
+        // Quantos a pessoa tem, do lado de cada um
+        SHADY.forEach((item, i) => {
+          const stock = stockOf(item.id);
+          if (!stock) return;
+          drawText({
+            text: `x${stock}`,
+            pos: k.vec2(shadyX(i) * PX - 62, 236 + i * 5),
+            scale: 2,
+            color: isActive(item.id) ? YELLOW : GRAY,
+            outline: true,
+          });
+        });
+      },
+    },
+  ]);
+  SHADY.forEach((item, i) => {
+    const pos = k.vec2(shadyX(i) * PX, 388);
+    addButton(t("LEVAR"), pos, () => {
+      if (!buyPowerup(item.id)) {
+        tooExpensive(item.price, pos);
+        return;
+      }
+      bought("+1", pos.sub(0, 60));
+      if (giveCertificate("suspect")) k.wait(0.9, () => openCertificate("suspect"));
+    }, { width: 148, height: 40, tone: "orange", first: i === 1 });
   });
 }
