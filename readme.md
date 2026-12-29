@@ -2,7 +2,7 @@
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner-play.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign. Click here to play" width="820"></a>
 
-[How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
+[How to play](#how-to-play) · [Animatronics](#animatronics) · [Levels](#levels) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
 
 </div>
 
@@ -74,7 +74,7 @@ Not everyone is out to get you: once in a while a friend shows up and blocks a h
   </tr>
 </table>
 
-<h2 id="stars" align="center"><img src="docs/art/title-stars.png" alt="Stars" width="820"></h2>
+<h2 id="levels" align="center"><img src="docs/art/title-levels.png" alt="Levels" width="820"></h2>
 
 <div align="center">
 <img src="docs/screenshots/levels.png" alt="Level select screen: levels 1 to 7 open with their best stars, 8 to 10 locked in the dark, and a tall card covered in question marks" width="70%">
