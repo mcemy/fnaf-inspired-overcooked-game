@@ -17,6 +17,7 @@ import { registerLevelsScene } from "./src/scenes/levels.js";
 import { registerTransferScene } from "./src/scenes/transfer.js";
 import { registerModeScene } from "./src/scenes/mode.js";
 import { registerCutsceneScene } from "./src/scenes/cutscene.js";
+import { registerAlbumScene } from "./src/scenes/album.js";
 import "./src/story/scenes.js";
 import { syncGlobal } from "./src/ranking.js";
 import { startApp } from "./src/app.js";
@@ -32,6 +33,7 @@ registerLevelsScene();
 registerTransferScene();
 registerModeScene();
 registerCutsceneScene();
+registerAlbumScene();
 
 // ==================== START ====================
 initDevice();

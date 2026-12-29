@@ -17,7 +17,7 @@ import { showFeedback } from "./ui.js";
 // O primeiro encontro com cada uma dá moedas.
 export const ITS_ME = "IT'S ME";
 // A lista se repete em src/transfer.js: segredo novo entra nos dois
-const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery", "name", "news"];
+export const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery", "name", "news"];
 const REWARD = 30;
 const KEY = "secrets";
 
@@ -45,6 +45,12 @@ const FALLEN_CHANCE = 1 / 3;
 const FALLEN_NEAR = 70;
 // Chance do recado na tela inicial, cada vez que ela abre
 const MENU_CHANCE = 0.08;
+
+// Os já achados (o álbum mostra)
+export const foundSecrets = () => {
+  const list = k.getData(KEY, []);
+  return Array.isArray(list) ? list : [];
+};
 
 // Também usado pelo telefone (src/phone.js)
 export function discover(pos, ...ids) {

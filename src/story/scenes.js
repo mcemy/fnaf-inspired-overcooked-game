@@ -12,6 +12,8 @@ import { clock, six, ring, unmask, dinner } from "./ending.js";
 // ---------- Abertura: antes do nível 1 ----------
 // Começa como um comercial alegre e vai ficando estranha.
 CUTSCENES.opening = {
+  // No álbum: o nome e o quadro da miniatura
+  album: { name: "Abertura", frame: 0 },
   before: 1,
   frames: ({ crew }) => {
     const desk = crew
@@ -88,11 +90,15 @@ const ARRIVALS = [
     ],
   },
 ];
-ARRIVALS.forEach(({ id, level, frames }) => (CUTSCENES[`arrival-${id}`] = { before: level, arrival: true, frames }));
+const NAMES = { taylor: "Taylor", caixinha: "Caixinha", riff: "Riff", turbo: "Turbo", gancho: "Gancho" };
+ARRIVALS.forEach(({ id, level, frames }) => {
+  CUTSCENES[`arrival-${id}`] = { before: level, arrival: true, frames, album: { name: NAMES[id], frame: frames.length - 1 } };
+});
 
 // ---------- Final do nível 10: antes da tela de vitória ----------
 CUTSCENES["ending-10"] = {
   after: 10,
+  album: { name: "6:00", frame: 1 },
   frames: [
     { art: () => picture("ending-559", () => clock("559", false)), text: "Falta só um minuto para o turno acabar...", time: 2, sfx: "tick" },
     { art: () => picture("ending-600", six), text: "6 da manhã! O turno acabou e você sobreviveu!", time: 3.2, sfx: "ding" },

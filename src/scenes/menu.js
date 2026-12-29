@@ -148,8 +148,10 @@ export function registerMenuScenes() {
       tone: "dim",
     });
     addCornerButton(ICON.gear, 1, showOptions);
+    // Álbum: segredos achados e cenas para ver de novo (src/scenes/album.js)
+    addCornerButton(ICON.star, 2, () => !isModalOpen() && goOnce("album"));
     // Em tela cheia o app de PC não tem o X da janela
-    if (desktop) addCornerButton(ICON.door, 2, () => desktop.quit());
+    if (desktop) addCornerButton(ICON.door, 3, () => desktop.quit());
     if (options) showOptions();
 
     if (notice) {
