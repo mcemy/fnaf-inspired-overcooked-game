@@ -219,7 +219,8 @@ const LOOKS = {
   },
 
   golden: {
-    accent: "v",
+    // Cartola e gravata pretas, como o Freddy dourado do menu
+    accent: "k",
     fur: { d: "A", b: "O", S: "L", T: "L", w: "k", B: "k", C: "w" },
     wear(p, { h, accent, frame }) {
       bowTie(p, h, accent, "w");
