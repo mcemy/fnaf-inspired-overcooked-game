@@ -64,6 +64,7 @@ import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from "../secrets.js";
 import { addPhone } from "../phone.js";
 import { addNews, NEWS_AT } from "../news.js";
+import { addStaffDoor } from "../door.js";
 import {
   applyPetSnap,
   createPet,
@@ -786,6 +787,17 @@ function gameScene({
   addPhone({ level, people: locals, isFrozen: () => paused || levelOver || introLeft > 0, nightmare });
   // E o quadro de pedidos que vira jornal (src/news.js)
   const news = addNews({ nightmare, isFrozen: () => paused || levelOver || introLeft > 0 });
+  // A porta dos funcionários, só no solo (src/door.js): aberta, ela leva para a festa
+  if (!crew && !nightmare && !endless) {
+    addStaffDoor({
+      people: locals,
+      isFrozen: () => paused || levelOver || introLeft > 0,
+      onEnter() {
+        levelOver = true;
+        k.wait(0.6, () => k.go("flashback", { id: 2, party: true, next: { scene: "menu" } }));
+      },
+    });
+  }
 
   function fallAsleep() {
     levelOver = true;

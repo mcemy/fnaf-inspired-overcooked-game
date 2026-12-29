@@ -233,6 +233,11 @@ const EN = {
   "Abertura": "Opening",
   "Sonho 1": "Dream 1",
   "SAÍDA": "EXIT",
+  EQUIPE: "STAFF",
+  "A porta abriu.": "The door opened.",
+  "Falta uma estrela no Pesadelo.": "One Nightmare star to go.",
+  "1 cadeira ainda vazia": "1 chair still empty",
+  "{n} cadeiras ainda vazias": "{n} chairs still empty",
   // Flashbacks (src/scenes/flashback.js)
   "MESAS {n}/3": "TABLES {n}/3",
   "MESA: ???": "TABLE: ???",
