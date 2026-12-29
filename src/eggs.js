@@ -5,6 +5,7 @@ import { fredbear } from "./nightmare-art.js";
 import { freddy, crop, label, glow, range } from "./story/kit.js";
 import { box } from "./draw.js";
 import { t } from "./i18n.js";
+import { isMidnight, isFriday13 } from "./dates.js";
 
 // ==================== QUADROS NA PAREDE ====================
 // Cinco quadrinhos entre as estações de cima. A cada apagão eles mudam: primeiro os
@@ -52,7 +53,8 @@ function loadPics() {
 // lights(): "on" / "warn" / "dark", o mesmo estado do apagão da partida
 export function addWallPictures({ lights }) {
   loadPics();
-  let blackouts = 0;
+  // À meia-noite já começam com o recado
+  let blackouts = isMidnight() ? 2 : 0;
   let last = lights();
   return k.add([
     k.z(1),
@@ -75,6 +77,7 @@ export function addWallPictures({ lights }) {
 // fora; qualquer tecla, toque ou botão e ele some.
 const WINDOW = { x: 446, y: 94 };
 export const WATCH_AFTER = 45;
+const WATCH_MIDNIGHT = 12;
 
 function windowPic(watched) {
   const p = new Pix(54, 80);
@@ -107,6 +110,7 @@ function windowPic(watched) {
 
 export function addWindowWatcher() {
   load("menu-window", [windowPic(false), windowPic(true)]);
+  const after = isMidnight() ? WATCH_MIDNIGHT : WATCH_AFTER;
   let still = 0;
   const wake = () => (still = 0);
   k.onKeyPress(wake);
@@ -121,7 +125,7 @@ export function addWindowWatcher() {
         still += k.dt();
       },
       draw() {
-        drawSpriteAt("menu-window", WINDOW.x * PX, WINDOW.y * PX, { frame: still >= WATCH_AFTER ? 1 : 0 });
+        drawSpriteAt("menu-window", WINDOW.x * PX, WINDOW.y * PX, { frame: still >= after ? 1 : 0 });
       },
     },
   ]);
@@ -132,11 +136,12 @@ export function addWindowWatcher() {
 // bobagem e uns riscos piscam no painel. Os ingredientes continuam certos.
 export const BROKEN_NAMES = ["Manteiga Exótica", "Pizza de Água", "Erro 87"];
 const BROKEN_CHANCE = 1 / 8;
+const BROKEN_FRIDAY = 1 / 2;
 export const BROKEN_TIME = 6;
 
 // Quando vai dar defeito nesta partida (segundos de jogo), ou null se não vai
 export const brokenAt = (length) =>
-  Math.random() < BROKEN_CHANCE ? 20 + Math.random() * Math.max(5, length - 40) : null;
+  Math.random() < (isFriday13() ? BROKEN_FRIDAY : BROKEN_CHANCE) ? 20 + Math.random() * Math.max(5, length - 40) : null;
 
 export const brokenName = (i) => t(BROKEN_NAMES[i % BROKEN_NAMES.length]);
 export const brokenColor = (i) => (i % BROKEN_NAMES.length === 2 ? C.tomato : C.mint);

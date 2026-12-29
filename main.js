@@ -6,7 +6,7 @@ import "./src/audio.js";
 import "./src/sprites.js";
 import "./src/touch.js";
 import "./src/zoom.js";
-import { registerMenuScenes } from "./src/scenes/menu.js";
+import { registerMenuScenes, hasInvite } from "./src/scenes/menu.js";
 import { registerLobbyScene } from "./src/scenes/lobby.js";
 import { registerLocalScene } from "./src/scenes/local.js";
 import { registerGameScene } from "./src/scenes/game.js";
@@ -22,6 +22,7 @@ import { registerFlashbackScene } from "./src/scenes/flashback.js";
 import "./src/story/scenes.js";
 import "./src/story/dreams.js";
 import "./src/story/party.js";
+import { RAIN_CHANCE } from "./src/story/eggs.js";
 import { syncGlobal } from "./src/ranking.js";
 import { startApp } from "./src/app.js";
 
@@ -42,6 +43,8 @@ registerFlashbackScene();
 // ==================== START ====================
 initDevice();
 startApp();
-k.go("menu");
+// De vez em quando, antes do menu, a banda esperando na chuva (src/story/eggs.js)
+if (!hasInvite() && Math.random() < RAIN_CHANCE) k.go("cutscene", { ids: ["rain"], next: { scene: "menu" } });
+else k.go("menu");
 // Manda para o ranking global o que ficou na fila (partida jogada sem internet)
 syncGlobal().catch(() => {});

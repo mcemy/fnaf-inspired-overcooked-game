@@ -59,10 +59,13 @@ export function addBackdrop(scene = "backroom") {
 }
 
 // Luz piscando de vez em quando, como as lâmpadas da pizzaria
+// often: pisca umas três vezes mais (sexta-feira 13, src/dates.js)
 export function addLightFlicker(
   area = { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT },
+  { often = false } = {},
 ) {
-  let nextFlicker = k.rand(4, 9);
+  const gap = often ? 1 / 3 : 1;
+  let nextFlicker = k.rand(4, 9) * gap;
   let flickerTime = 0;
 
   return k.add([
@@ -73,7 +76,7 @@ export function addLightFlicker(
         flickerTime = Math.max(0, flickerTime - k.dt());
         if (nextFlicker <= 0) {
           flickerTime = 0.35;
-          nextFlicker = k.rand(6, 14);
+          nextFlicker = k.rand(6, 14) * gap;
         }
       },
       draw() {

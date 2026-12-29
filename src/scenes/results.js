@@ -58,6 +58,7 @@ import { recordStory, scenesAfter } from "../story.js";
 import { seenFlashbacks, nextFlashback } from "./flashback.js";
 import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
+import { SIGN_CHANCE } from "../story/eggs.js";
 import {
   enterScene,
   bindSession,
@@ -526,6 +527,11 @@ export function registerResultScenes() {
       const flash = flashbackFits(data) && Math.random() < FLASH_CHANCE ? nextFlashback() : null;
       if (flash) {
         k.go("flashback", { id: flash, next: { scene: "gameover", data: { ...data, settled: true } } });
+        return;
+      }
+      // Às vezes a pizzaria reabre com outro nome (src/story/eggs.js). Só sozinho.
+      if (!data.session && !data.nightmare && Math.random() < SIGN_CHANCE) {
+        k.go("cutscene", { ids: ["sign"], next: { scene: "gameover", data: { ...data, settled: true } } });
         return;
       }
       if (data.nightmare) showNightmareResults(data);

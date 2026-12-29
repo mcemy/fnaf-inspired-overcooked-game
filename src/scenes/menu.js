@@ -30,6 +30,7 @@ import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets, SECRET_NAME, nameScare, RIFF_NAME, riffPasses, noseSound, addKonami } from "../secrets.js";
 import { partyDone } from "../door.js";
 import { addWindowWatcher } from "../eggs.js";
+import { isFriday13 } from "../dates.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
@@ -41,6 +42,8 @@ const CX = GAME_WIDTH / 2;
 const HAS_SAME_SCREEN = isTV || desktop !== null;
 
 // Link de convite: ?sala=ABCDE já abre a tela de entrar com o código
+// Quem chegou por um convite vai direto para a sala (main.js não mostra a tela da chuva)
+export const hasInvite = () => !!inviteCode;
 let inviteCode = normalizeCode(
   new URLSearchParams(window.location.search).get("sala") ?? "",
 );
@@ -82,7 +85,7 @@ export function registerMenuScenes() {
     addBackdrop("spotlight");
     // Quem fica parado muito tempo vê alguém na janela (src/eggs.js)
     addWindowWatcher();
-    addLightFlicker();
+    addLightFlicker(undefined, { often: isFriday13() });
     addFreddy();
 
     // Letreiro; de vez em quando falha, como neon velho

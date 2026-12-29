@@ -1,5 +1,6 @@
 import { k } from "./engine.js";
 import { ICON } from "./icons.js";
+import { isHalloween } from "./dates.js";
 
 // ==================== MOEDAS E LOJA ====================
 // No fim de cada nível, os pontos viram moedas. Eles compram skins e fundos da
@@ -83,14 +84,15 @@ export function earnCoins(points) {
 
 // ==================== SKINS E FUNDOS ====================
 // Compra uma vez e fica: list é o catálogo, owned e worn são os campos salvos
-function collection(list, owned, worn) {
+// free(): o item que está de graça hoje (ou null). Só vale enquanto for o dia.
+function collection(list, owned, worn, free = () => null) {
   const has = (id) => list.some((item) => item.id === id);
-  const owns = (id) => wallet()[owned].includes(id);
+  const owns = (id) => wallet()[owned].includes(id) || free() === id;
   return {
     list,
     has,
     owns,
-    current: () => (has(wallet()[worn]) ? wallet()[worn] : "classic"),
+    current: () => (has(wallet()[worn]) && owns(wallet()[worn]) ? wallet()[worn] : "classic"),
     use(id) {
       if (owns(id)) save({ [worn]: id });
     },
@@ -103,7 +105,8 @@ function collection(list, owned, worn) {
 }
 
 export const skins = collection(SKINS, "skins", "skin");
-export const themes = collection(THEMES, "themes", "theme");
+// 31 de outubro: o fundo de Halloween de graça (src/dates.js)
+export const themes = collection(THEMES, "themes", "theme", () => (isHalloween() ? "halloween" : null));
 export const isSkin = skins.has;
 export const currentSkin = skins.current;
 export const currentTheme = themes.current;
