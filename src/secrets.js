@@ -16,7 +16,8 @@ import { showFeedback } from "./ui.js";
 // tiram pontos nem atrapalham. Cada pessoa vê as suas, inclusive no online.
 // O primeiro encontro com cada uma dá moedas.
 export const ITS_ME = "IT'S ME";
-const SECRETS = ["shadow", "message", "golden", "nightmare"];
+// A lista se repete em src/transfer.js: segredo novo entra nos dois
+const SECRETS = ["shadow", "message", "golden", "nightmare", "phone"];
 const REWARD = 30;
 const KEY = "secrets";
 
@@ -45,7 +46,8 @@ const FALLEN_NEAR = 70;
 // Chance do recado na tela inicial, cada vez que ela abre
 const MENU_CHANCE = 0.08;
 
-function discover(pos, ...ids) {
+// Também usado pelo telefone (src/phone.js)
+export function discover(pos, ...ids) {
   const before = k.getData(KEY, []);
   const found = [...new Set([...before, ...ids])];
   const reward = (found.length - before.length) * REWARD;

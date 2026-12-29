@@ -59,6 +59,7 @@ import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
 import { sceneSprite, drawThemeAir } from "../themes.js";
 import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare } from "../secrets.js";
+import { addPhone } from "../phone.js";
 import {
   applyPetSnap,
   createPet,
@@ -775,6 +776,9 @@ function gameScene({
     onNightmare: crew || endless ? null : fallAsleep,
     asleep: nightmare,
   });
+
+  // O telefone da parede, às vezes, nos primeiros níveis (src/phone.js)
+  addPhone({ level, people: locals, isFrozen: () => paused || levelOver || introLeft > 0, nightmare });
 
   function fallAsleep() {
     levelOver = true;

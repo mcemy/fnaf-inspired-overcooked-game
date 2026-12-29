@@ -121,6 +121,9 @@ fetch("/audio/freddy-nose.mp3")
   .catch(() => {});
 
 const SFX = {
+  // Telefone da parede (src/phone.js): duas campainhas rápidas, como os antigos
+  ring: (at) =>
+    [0, 1].forEach((r) => [...Array(10).keys()].forEach((i) => tone(sfxBus, { at: at + r * 0.5 + i * 0.035, freq: i % 2 ? 1180 : 940, length: 0.03, gain: 0.12 }))),
   // A risada do Fredbear, quando ele chega no pesadelo: três "ho" graves, cada vez mais baixos
   laugh: (at) =>
     [0, 0.24, 0.48].forEach((d, i) => tone(sfxBus, { at: at + d, freq: 150 - i * 14, to: 95 - i * 10, length: 0.2, gain: 0.32, wave: "sawtooth" })),
