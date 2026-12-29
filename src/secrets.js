@@ -17,7 +17,7 @@ import { showFeedback } from "./ui.js";
 // O primeiro encontro com cada uma dá moedas.
 export const ITS_ME = "IT'S ME";
 // A lista se repete em src/transfer.js: segredo novo entra nos dois
-const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery", "name"];
+const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery", "name", "news"];
 const REWARD = 30;
 const KEY = "secrets";
 

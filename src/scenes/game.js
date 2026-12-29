@@ -63,6 +63,7 @@ import { sceneSprite, drawThemeAir } from "../themes.js";
 import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from "../secrets.js";
 import { addPhone } from "../phone.js";
+import { addNews, NEWS_AT } from "../news.js";
 import {
   applyPetSnap,
   createPet,
@@ -783,6 +784,8 @@ function gameScene({
 
   // O telefone da parede, às vezes, nos primeiros níveis (src/phone.js)
   addPhone({ level, people: locals, isFrozen: () => paused || levelOver || introLeft > 0, nightmare });
+  // E o quadro de pedidos que vira jornal (src/news.js)
+  const news = addNews({ nightmare, isFrozen: () => paused || levelOver || introLeft > 0 });
 
   function fallAsleep() {
     levelOver = true;
@@ -933,6 +936,12 @@ function gameScene({
         const centerX = panelX + panelWidth / 2;
 
         box(KITCHEN_RIGHT - 1, HUD_HEIGHT, GAME_WIDTH - KITCHEN_RIGHT + 1, GAME_HEIGHT - HUD_HEIGHT, C.ink);
+        // Por alguns segundos, um recorte de jornal no lugar dos pedidos
+        const clipping = news.showing();
+        if (clipping) {
+          drawSpriteAt(clipping, NEWS_AT.x, NEWS_AT.y);
+          return;
+        }
         drawBox(centerX, (GAME_HEIGHT + HUD_HEIGHT) / 2, panelWidth, GAME_HEIGHT - HUD_HEIGHT - 8, {
           fill: C.night,
           border: nightmare ? PURPLE : ORANGE,

@@ -47,6 +47,9 @@ export const PALETTE = {
   mustard: ["A", "#ba9828"],
   oldgold: ["O", "#80641a"],
   honey: ["L", "#e2c448"],
+  // Tinta de jornal (src/news.js)
+  soot: ["E", "#47444d"],
+  lead: ["e", "#85818a"],
 };
 
 const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
