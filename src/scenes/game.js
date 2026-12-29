@@ -67,6 +67,7 @@ import { addNews, NEWS_AT } from "../news.js";
 import { addStaffDoor, partyDone, finishParty } from "../door.js";
 import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
 import { noMisdeeds, addMisdeeds } from "../fired.js";
+import { addWallPictures, brokenAt, brokenName, brokenColor, drawGlitch, BROKEN_TIME } from "../eggs.js";
 import {
   applyPetSnap,
   createPet,
@@ -227,6 +228,9 @@ function gameScene({
   let score = 0;
   let combo = 0;
   let gameTime = cfg.maxTime;
+  // Quadro de pedidos com defeito (src/eggs.js): quando começa e quanto falta
+  let brokenStart = authority && !nightmare && !endless ? brokenAt(cfg.maxTime) : null;
+  let glitch = 0;
   let completedRecipes = 0;
   let orders = [];
   let spawnTimer = 0;
@@ -536,6 +540,9 @@ function gameScene({
       lightTimer = cfg.blackout.every ? k.rand(...cfg.blackout.every) : Infinity;
     }
   }
+
+  // Quadrinhos na parede, que mudam depois de cada apagão (src/eggs.js)
+  if (!nightmare) addWallPictures({ lights: () => lights });
 
   if (cfg.blackout) {
     const kitchen = {
@@ -1013,12 +1020,16 @@ function gameScene({
           const barX = snap(centerX - barWidth / 2);
 
           if (compact) {
-            drawText({ text: orderName(recipe, mystery), pos: k.vec2(centerX, y + 11) });
+            drawText({ text: glitch > 0 ? brokenName(i) : orderName(recipe, mystery), pos: k.vec2(centerX, y + 11), color: glitch > 0 ? brokenColor(i) : WHITE });
             drawText({ text: icons, pos: k.vec2(centerX + 1, y + height / 2 + 7) });
             drawBar(barX, y + height - 8, barWidth, 4, progress, barColor);
             return;
           }
-          drawText({ text: orderName(recipe, mystery), pos: k.vec2(centerX, y + 16), color: mystery ? YELLOW : WHITE });
+          drawText({
+            text: glitch > 0 ? brokenName(i) : orderName(recipe, mystery),
+            pos: k.vec2(centerX, y + 16),
+            color: glitch > 0 ? brokenColor(i) : mystery ? YELLOW : WHITE,
+          });
           drawText({ text: icons, pos: k.vec2(centerX + 1, y + 42) });
           drawBar(barX, y + 60, barWidth, 6, progress, barColor);
           drawText({
@@ -1027,6 +1038,7 @@ function gameScene({
             color: urgent ? RED : WHITE,
           });
         });
+        if (glitch > 0) drawGlitch(panelX, top, panelWidth, space);
       },
     },
   ]);
@@ -1894,6 +1906,7 @@ function gameScene({
       r: completedRecipes,
       tm: Math.round(gameTime * 100) / 100,
       lt: lights,
+      gl: Math.round(glitch * 10) / 10,
       g: pet && petSnap(pet),
     };
   }
@@ -1933,6 +1946,7 @@ function gameScene({
     completedRecipes = s.r;
     gameTime = s.tm;
     lights = s.lt ?? "on";
+    glitch = s.gl ?? 0;
     if (s.g) pet = applyPetSnap(pet, s.g);
   }
 
@@ -2080,6 +2094,13 @@ function gameScene({
       }
     }
 
+    // O quadro de pedidos dá defeito por uns segundos
+    if (brokenStart !== null && cfg.maxTime - gameTime >= brokenStart) {
+      brokenStart = null;
+      glitch = BROKEN_TIME;
+    }
+    glitch = Math.max(0, glitch - dt);
+
     // Tempo
     gameTime -= dt;
     if (gameTime <= 0) endLevel();
@@ -2130,6 +2151,7 @@ function gameScene({
     });
     orders.forEach((o) => (o.timeLeft = Math.max(0, o.timeLeft - dt)));
     gameTime = Math.max(0, gameTime - dt);
+    glitch = Math.max(0, glitch - dt);
   }
 
   // Movimento e ação de um jogador deste aparelho

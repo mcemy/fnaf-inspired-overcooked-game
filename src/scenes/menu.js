@@ -29,6 +29,7 @@ import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets, SECRET_NAME, nameScare, RIFF_NAME, riffPasses, noseSound, addKonami } from "../secrets.js";
 import { partyDone } from "../door.js";
+import { addWindowWatcher } from "../eggs.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
@@ -79,6 +80,8 @@ export function registerMenuScenes() {
     }
 
     addBackdrop("spotlight");
+    // Quem fica parado muito tempo vê alguém na janela (src/eggs.js)
+    addWindowWatcher();
     addLightFlicker();
     addFreddy();
 

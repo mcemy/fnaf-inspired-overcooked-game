@@ -303,6 +303,9 @@ const EN = {
   "Dica: fique de olho no quadro de pedidos.": "Hint: keep an eye on the orders board.",
   // Jornal no quadro de pedidos (src/news.js)
   "GAZETA DA FATIA": "THE DAILY SLICE",
+  "Manteiga Exótica": "Exotic Butter",
+  "Pizza de Água": "Water Pizza",
+  "Erro 87": "Error 87",
   "PIZZARIA NOVA": "NEW PIZZERIA",
   "ABRE HOJE!": "OPENS TODAY!",
   "O cozinheiro": "The cook",
