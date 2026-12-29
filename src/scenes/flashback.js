@@ -171,9 +171,28 @@ function corridor(lit, party = false) {
     if (on) for (let y = 14; y < 102; y++) p.rect(x - Math.round(5 + (y - 14) * 0.22), y, x + Math.round(4 + (y - 14) * 0.22), y, y % 2 ? "u" : "p");
   });
   p.rect(0, 102, 249, 103, "h");
-  put(p, blockKid({ hair: "K", shirt: "v", skin: "d", hat: "y", tails: true, arms: party, mood: party ? "happy" : "sad" }), 219, 94);
+  if (party) return guests(p);
+  put(p, blockKid({ hair: "K", shirt: "v", skin: "d", hat: "y", tails: true, mood: "sad" }), 219, 94);
   blockTable(p, 202, 83);
   label(p, t("MESA: ???"), 6, 118, "h", "left");
+  return p;
+}
+// Na festa, cada segredo trouxe um convidado para a mesa, e ela espera de braços para cima
+const GUESTS = [[126, "v", "coelho"], [140, "r", "orelha"], [154, "y", "crista", "t"], [168, "w", "orelha"], [182, "w", "caixa"], [196, "T", "crista", "t"], [209, "o", "orelha"], [222, "d", "orelha"]];
+function guests(p) {
+  range(3).forEach((i) => blockTable(p, 118 + i * 32, 83));
+  p.rect(118, 83, 215, 87, "t");
+  range(12).forEach((i) => p.rect(121 + i * 8, 83, 124 + i * 8, 87, "w"));
+  GUESTS.forEach(([x, c, ears, c2 = c]) => {
+    const g = new Pix(16, 24).rect(2, 8, 13, 23, c).rect(4, 12, 5, 14, "k").rect(10, 12, 11, 14, "k").rect(5, 17, 10, 17, "k");
+    if (ears === "coelho") g.rect(3, 0, 5, 7, c).rect(10, 0, 12, 7, c);
+    if (ears === "orelha") g.rect(1, 5, 4, 8, c).rect(11, 5, 14, 8, c);
+    if (ears === "crista") g.rect(6, 4, 9, 7, c2);
+    if (ears === "caixa") g.rect(1, 17, 14, 23, "v").rect(7, 17, 8, 23, "w");
+    put(p, g.outlined("k"), x, 82);
+  });
+  put(p, blockKid({ hair: "K", shirt: "v", skin: "d", hat: "y", tails: true, arms: true }), 100, 102);
+  label(p, t("CONVIDADOS: {n}/8", { n: 8 }), 6, 118, "y", "left");
   return p;
 }
 function darkness() {
@@ -228,7 +247,7 @@ const PLAYS = {
   2: ({ party }) => ({
     x: 34,
     min: 20,
-    max: 196,
+    max: party ? 72 : 196,
     lit: 5,
     back: (s) => (s.dark ? picture("flash2-dark", darkness) : picture(`flash2-${s.lit}-${party}`, () => corridor(s.lit, party))),
     sprite: (s) => (s.dark ? "block-fred-dark" : "block-fred-candle"),
@@ -245,7 +264,7 @@ const PLAYS = {
         }
         return false;
       }
-      if (s.x >= 190) {
+      if (s.x >= 70) {
         playSfx("star");
         return true;
       }

@@ -13,7 +13,8 @@ import { picture } from "./story/kit.js";
 // Final secreto, só no solo. Quem já achou algum segredo vê a porta na cozinha, trancada:
 // chegando perto, ela mostra quantas cadeiras da festa ainda estão vazias (uma por
 // segredo). Com os 8 segredos e uma estrela no Pesadelo, ela abre, a fantasia fica
-// dourada, e entrar leva para a festa (src/story/party.js).
+// dourada, e entrar leva para a festa (src/story/party.js). Depois dela a porta some, o
+// menu ganha a estrela dourada e o cliente "???" passa a se chamar Nina.
 const PARTY_KEY = "party";
 export const partyDone = () => k.getData(PARTY_KEY, false) === true;
 export const finishParty = () => k.setData(PARTY_KEY, true);

@@ -21,6 +21,7 @@ import { registerAlbumScene } from "./src/scenes/album.js";
 import { registerFlashbackScene } from "./src/scenes/flashback.js";
 import "./src/story/scenes.js";
 import "./src/story/dreams.js";
+import "./src/story/party.js";
 import { syncGlobal } from "./src/ranking.js";
 import { startApp } from "./src/app.js";
 

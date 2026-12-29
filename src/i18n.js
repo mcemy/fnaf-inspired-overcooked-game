@@ -238,6 +238,11 @@ const EN = {
   "Falta uma estrela no Pesadelo.": "One Nightmare star to go.",
   "1 cadeira ainda vazia": "1 chair still empty",
   "{n} cadeiras ainda vazias": "{n} chairs still empty",
+  "CONVIDADOS: {n}/8": "GUESTS: {n}/8",
+  "FELIZ ANIVERSÁRIO, NINA!": "HAPPY BIRTHDAY, NINA!",
+  '"Você trouxe!"': '"You brought it!"',
+  "Pedido entregue.": "Order delivered.",
+  "A festa": "The party",
   // Flashbacks (src/scenes/flashback.js)
   "MESAS {n}/3": "TABLES {n}/3",
   "MESA: ???": "TABLE: ???",

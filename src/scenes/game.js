@@ -64,7 +64,7 @@ import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from "../secrets.js";
 import { addPhone } from "../phone.js";
 import { addNews, NEWS_AT } from "../news.js";
-import { addStaffDoor } from "../door.js";
+import { addStaffDoor, partyDone, finishParty } from "../door.js";
 import {
   applyPetSnap,
   createPet,
@@ -146,6 +146,9 @@ const PET_LINES = {
 };
 
 // O que acontece com quem esbarra em cada animatrônico. stun: segundos parado;
+// Depois da festa (src/story/party.js), o cliente "???" vem com o nome dela
+const orderName = (recipe, mystery) => (mystery && partyDone() ? "Nina" : t(recipe.name));
+
 // Rosto do nightmare no meio da partida: quanto dura, e o tempo mínimo entre dois
 const NIGHTMARE_FACE_TIME = 0.7;
 const NIGHTMARE_FACE_EVERY = 15;
@@ -794,7 +797,9 @@ function gameScene({
       isFrozen: () => paused || levelOver || introLeft > 0,
       onEnter() {
         levelOver = true;
-        k.wait(0.6, () => k.go("flashback", { id: 2, party: true, next: { scene: "menu" } }));
+        finishParty();
+        const party = { scene: "cutscene", data: { ids: ["party"], next: { scene: "menu" } } };
+        k.wait(0.6, () => k.go("flashback", { id: 2, party: true, next: party }));
       },
     });
   }
@@ -1003,12 +1008,12 @@ function gameScene({
           const barX = snap(centerX - barWidth / 2);
 
           if (compact) {
-            drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 11) });
+            drawText({ text: orderName(recipe, mystery), pos: k.vec2(centerX, y + 11) });
             drawText({ text: icons, pos: k.vec2(centerX + 1, y + height / 2 + 7) });
             drawBar(barX, y + height - 8, barWidth, 4, progress, barColor);
             return;
           }
-          drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 16), color: mystery ? YELLOW : WHITE });
+          drawText({ text: orderName(recipe, mystery), pos: k.vec2(centerX, y + 16), color: mystery ? YELLOW : WHITE });
           drawText({ text: icons, pos: k.vec2(centerX + 1, y + 42) });
           drawBar(barX, y + 60, barWidth, 6, progress, barColor);
           drawText({

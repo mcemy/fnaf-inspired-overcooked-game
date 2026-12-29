@@ -28,6 +28,7 @@ import {
 import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets, SECRET_NAME, nameScare } from "../secrets.js";
+import { partyDone } from "../door.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
@@ -83,6 +84,7 @@ export function registerMenuScenes() {
 
     // Letreiro; de vez em quando falha, como neon velho
     const TX = 680;
+    const gold = partyDone();
     k.add([
       k.z(11),
       {
@@ -90,6 +92,8 @@ export function registerMenuScenes() {
           const color = !isCalm() && k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
           drawText({ text: "FNAF", pos: k.vec2(TX, 92), scale: 4, color, outline: true });
           drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 150), scale: 3, color, outline: true });
+          // A estrela dourada de quem levou a pizza até a festa (src/door.js)
+          if (gold) [500, 784].forEach((x) => drawSpriteAt("star-big", x, 48));
         },
       },
     ]);
