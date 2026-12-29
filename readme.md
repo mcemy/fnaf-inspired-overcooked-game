@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign. Click to play" width="820"></a>
+<a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner-play.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign. Click here to play" width="820"></a>
 
 A co-op cooking game for 1 to 8 players, in English and Portuguese. Play it in the browser or [install it](#install) on your computer, phone or TV.
 
