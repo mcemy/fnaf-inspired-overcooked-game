@@ -29,7 +29,7 @@ import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets, SECRET_NAME, nameScare, RIFF_NAME, riffPasses, noseSound, addKonami } from "../secrets.js";
 import { partyDone } from "../door.js";
-import { addWindowWatcher } from "../eggs.js";
+import { addWindowWatcher, addComeBack } from "../eggs.js";
 import { isFriday13 } from "../dates.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
@@ -85,6 +85,7 @@ export function registerMenuScenes() {
     addBackdrop("spotlight");
     // Quem fica parado muito tempo vê uma sombra no canto (src/eggs.js)
     addWindowWatcher();
+    addComeBack();
     addLightFlicker(undefined, { often: isFriday13() });
     addFreddy();
 

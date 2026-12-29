@@ -1,8 +1,13 @@
 import { k, C, PX, drawSpriteAt, frameAt } from "./engine.js";
+import { GAME_WIDTH, GAME_HEIGHT } from "./config.js";
 import { Pix } from "./pixel.js";
 import { ACTORS, load } from "./sprites.js";
 import { fredbear } from "./nightmare-art.js";
-import { freddy, crop, label, glow, range } from "./story/kit.js";
+import { freddy, crop, label, glow, range, big } from "./story/kit.js";
+import { isModalOpen } from "./nav.js";
+import { isCalm } from "./settings.js";
+import { burstStatic } from "./crt.js";
+import { playSfx } from "./audio.js";
 import { box } from "./draw.js";
 import { t } from "./i18n.js";
 import { isMidnight, isFriday13 } from "./dates.js";
@@ -108,11 +113,83 @@ export function addWindowWatcher() {
       },
       draw() {
         const shown = (still - after) / FADE;
+        watching = shown > 0;
         if (shown <= 0) return;
         const [x, y] = [SHADE.x * PX, SHADE.y * PX];
         drawSpriteAt("menu-shade", x, y, { frame: 0, opacity: Math.min(0.9, shown) });
         // Os olhos acendem depois que a sombra já está lá
         if (shown > 0.8) drawSpriteAt("menu-shade", x, y, { frame: 1 });
+      },
+    },
+  ]);
+}
+
+// ==================== I ALWAYS COME BACK ====================
+// De vez em quando, no menu, a tela apaga por um instante e aparece a frase em vermelho,
+// escorrendo, e some. Não é traduzida, igual ao IT'S ME. Não aparece com janela aberta
+// nem enquanto a sombra do canto está lá.
+let watching = false;
+const COME_BACK_WAIT = [90, 240];
+const COME_BACK_CHANCE = 1 / 5;
+const COME_BACK_TIME = 0.9;
+
+// Texto vermelho com uns pingos escorrendo
+function dripping(p, text, x, y) {
+  const art = big(text, 4, "r");
+  const left = Math.round(x - art.width / 2);
+  const top = Math.round(y - art.height / 2);
+  p.stamp(art, left, top);
+  range(art.width).forEach((i) => {
+    if ((i * 37) % 11 !== 0) return;
+    let bottom = -1;
+    for (let j = art.height - 1; j >= 0; j--) if (art.get(i, j)) { bottom = j; break; }
+    if (bottom < 0) return;
+    const len = 2 + ((i * 13) % 7);
+    p.rect(left + i, top + bottom, left + i, top + bottom + len, "i").px(left + i, top + bottom + len + 1, "m");
+  });
+  return p;
+}
+
+function comeBackPic() {
+  const p = new Pix(GAME_WIDTH / PX, GAME_HEIGHT / PX);
+  dripping(p, "I ALWAYS", 250, 100);
+  return dripping(p, "COME BACK!", 250, 150);
+}
+
+export function showComeBack() {
+  load("come-back", [comeBackPic()]);
+  playSfx("glitch");
+  if (!isCalm()) burstStatic(0.5, 0.4);
+  let age = 0;
+  return k.add([
+    k.z(600),
+    {
+      update() {
+        age += k.dt();
+        if (age > COME_BACK_TIME) this.destroy();
+      },
+      draw() {
+        // Entra rápido e vai sumindo; sem "menos flashes" ela ainda pisca no meio
+        const fade = Math.min(1, age / 0.15, (COME_BACK_TIME - age) / 0.3);
+        const blink = !isCalm() && age > 0.35 && age < 0.45 && Math.sin(age * 90) > 0;
+        k.drawRect({ pos: k.vec2(0, 0), width: GAME_WIDTH, height: GAME_HEIGHT, color: C.ink, opacity: fade * 0.95 });
+        if (!blink) drawSpriteAt("come-back", 0, 0, { opacity: fade });
+      },
+    },
+  ]);
+}
+
+export function addComeBack() {
+  const roll = () => k.rand(...COME_BACK_WAIT);
+  let next = isMidnight() ? 15 : roll();
+  return k.add([
+    {
+      update() {
+        next -= k.dt();
+        if (next > 0) return;
+        next = roll();
+        if (isModalOpen() || watching) return;
+        if (isMidnight() || Math.random() < COME_BACK_CHANCE) showComeBack();
       },
     },
   ]);
