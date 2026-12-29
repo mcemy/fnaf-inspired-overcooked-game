@@ -14,6 +14,7 @@ import {
   drawSpriteAt,
   frameAt,
   snap,
+  PX,
 } from "../engine.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
@@ -24,7 +25,8 @@ import {
   STAR_THRESHOLDS,
   MAX_LOCAL,
 } from "../config.js";
-import { playSfx, playScreech, playMusic } from "../audio.js";
+import { playSfx, playScreech, playMusic, playNightmareScream } from "../audio.js";
+import { SCARE, scareSprite, jawFrame } from "../nightmare-scares.js";
 import { isMobile } from "../device.js";
 import { burstStatic } from "../crt.js";
 import { box } from "../draw.js";
@@ -443,6 +445,10 @@ export function registerResultScenes() {
       return;
     }
     playMusic(null);
+    if (data.nightmare) {
+      nightmareGameOver(data);
+      return;
+    }
     playScreech();
     burstStatic(0.9, 1.4);
 
@@ -735,4 +741,44 @@ function showGameOverResults(data) {
 
   onConfirm(retryLevel);
   onBack(leave);
+}
+
+// ==================== GAME OVER NO PESADELO ====================
+// Quase meio segundo de silêncio e tela escura, e aí o Fredbear, com o grito mais grave
+const SILENCE = 0.45;
+const FREDBEAR_SCREAM = 1.1;
+function nightmareGameOver(data) {
+  const sprite = scareSprite("fredbear");
+  let age = 0;
+  const jumpscare = k.add([
+    k.z(500),
+    {
+      update() {
+        age += k.dt();
+      },
+      draw() {
+        box(0, 0, GAME_WIDTH, GAME_HEIGHT, C.ink);
+        const face = age - SILENCE;
+        if (face < 0) return;
+        const scale = [0.6, 1.1, 1.5][Math.min(2, Math.floor(face * 18))];
+        const jitter = () => snap(k.rand(-7, 7));
+        drawSpriteAt(sprite, CX - (SCARE.width / 2) * PX * scale + jitter(), GAME_HEIGHT / 2 - SCARE.middle * PX * scale + jitter(), {
+          scale,
+          frame: jawFrame(face),
+        });
+        if (face > 0.5) {
+          drawText({ text: "GAME OVER", pos: k.vec2(CX, GAME_HEIGHT - 56), scale: 5, color: RED, outline: true });
+        }
+      },
+    },
+  ]);
+  k.wait(SILENCE, () => {
+    playNightmareScream("fredbear", FREDBEAR_SCREAM);
+    burstStatic(isCalm() ? 0.3 : 0.9, 1.2);
+    k.shake(40);
+  });
+  k.wait(SILENCE + FREDBEAR_SCREAM + 0.3, () => {
+    jumpscare.destroy();
+    showNightmareResults(data);
+  });
 }

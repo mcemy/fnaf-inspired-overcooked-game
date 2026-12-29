@@ -1,6 +1,7 @@
 import { k } from "./engine.js";
 import { settings, onSettingChange, VOLUME_MAX } from "./settings.js";
 import { TRACKS, frequency, parseChannel } from "./music.js";
+import { nightmareScream, PITCH } from "./nightmare-scream.js";
 
 // ==================== AUDIO ====================
 // Música e efeitos são gerados na hora, como num console antigo. A única gravação
@@ -263,6 +264,17 @@ const torn = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 
 // Uma pancada grave e, por cima, quatro vozes desafinadas que sobem de repente e
 // rasgam. O tremor rápido no volume é o que faz um grito soar como perigo.
 // A música some na hora, e o fim é seco.
+// Grito dos nightmares (src/nightmare-scream.js): o mesmo para todos, só a altura muda.
+// Passa pelo volume dos efeitos, e a música some enquanto ele dura.
+export function playNightmareScream(who, duration = 1.1) {
+  if (muted) return;
+  const at = ctx.currentTime + 0.005;
+  musicBus.gain.setValueAtTime(0, at);
+  musicBus.gain.setValueAtTime(0, at + duration);
+  musicBus.gain.linearRampToValueAtTime(curve(settings.music), at + duration + 0.4);
+  nightmareScream(ctx, sfxBus, { at, duration, pitch: PITCH[who] ?? 1 });
+}
+
 export function playScreech(duration = 1.3) {
   if (muted) return;
   const at = ctx.currentTime + 0.005;

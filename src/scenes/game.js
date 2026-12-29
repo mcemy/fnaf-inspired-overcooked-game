@@ -50,7 +50,8 @@ import { isUnplugged, onPadLost, padIcons, pads, padsOf, usesDevice, usingPad } 
 import { closeModal, isModalOpen, onBack, onStart, setLayer } from "../nav.js";
 import { ICON } from "../icons.js";
 import { t } from "../i18n.js";
-import { playSfx, playScreech, playMusic, setMusicSpeed } from "../audio.js";
+import { playSfx, playScreech, playMusic, setMusicSpeed, playNightmareScream } from "../audio.js";
+import { SCARE, scareSprite, jawFrame } from "../nightmare-scares.js";
 import { burstStatic } from "../crt.js";
 import { settings, setSetting, isCalm } from "../settings.js";
 import { BELT, BEAM, BEAM_BIG } from "../sprites.js";
@@ -139,6 +140,9 @@ const PET_LINES = {
 };
 
 // O que acontece com quem esbarra em cada animatrônico. stun: segundos parado;
+// Rosto do nightmare no meio da partida: quanto dura, e o tempo mínimo entre dois
+const NIGHTMARE_FACE_TIME = 0.7;
+const NIGHTMARE_FACE_EVERY = 15;
 // safe: segundos sem levar outra; scare: a cara dele pula na tela; free: não tira pontos
 const HITS = {
   taylor: { stun: 1.2, safe: 2.5, text: "{anger} BICADA!", color: "YELLOW", scare: true },
@@ -245,6 +249,10 @@ function gameScene({
     // A cara do animatrônico pula na tela (só de quem esbarrou). Na partida local ela
     // pula em cima da pessoa, para não tampar a cozinha dos outros.
     scare: ({ who, x, y }) => {
+      if (nightmare) {
+        nightmareScare(who, x, y);
+        return;
+      }
       if (who === "caixinha") playSfx("spring");
       playScreech(local ? 0.4 : 0.7);
       k.shake(local ? 8 : 25);
@@ -278,6 +286,45 @@ function gameScene({
       ]);
     },
   };
+
+  // No pesadelo, cada um tem o seu rosto: enche a tela, treme, e a mandíbula bate.
+  // No máximo um a cada 15 segundos; antes disso a pessoa só leva a trombada.
+  let lastFace = -Infinity;
+  function nightmareScare(who, x, y) {
+    if (k.time() - lastFace < NIGHTMARE_FACE_EVERY) {
+      FX.hurt();
+      return;
+    }
+    lastFace = k.time();
+    playNightmareScream(who, NIGHTMARE_FACE_TIME);
+    k.shake(local ? 10 : 30);
+    if (!local) burstStatic(isCalm() ? 0.3 : 1.2, 0.7);
+    const sprite = scareSprite(who);
+    // Na partida local, pula em cima de quem foi pego, sem tampar a cozinha dos outros
+    const center = local
+      ? k.vec2(k.clamp(x, 100, KITCHEN_RIGHT - 100), k.clamp(y, 150, GAME_HEIGHT - 100))
+      : k.vec2(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+    const sizes = local ? [0.25, 0.45, 0.6] : [0.6, 1, 1.45];
+    let age = 0;
+    k.add([
+      k.z(600),
+      {
+        update() {
+          age += k.dt();
+          if (age > NIGHTMARE_FACE_TIME) this.destroy();
+        },
+        draw() {
+          if (!local) box(0, 0, GAME_WIDTH, GAME_HEIGHT, C.ink);
+          const scale = sizes[Math.min(sizes.length - 1, Math.floor(age * 20))];
+          const jitter = () => snap(k.rand(-8, 8));
+          drawSpriteAt(sprite, center.x - (SCARE.width / 2) * PX * scale + jitter(), center.y - SCARE.middle * PX * scale + jitter(), {
+            scale,
+            frame: jawFrame(age),
+          });
+        },
+      },
+    ]);
+  }
 
   function fx(kind, args = {}) {
     FX[kind](args);
@@ -1217,11 +1264,13 @@ function gameScene({
       return true;
     }
 
-    // O Riff só dá um choque: tira pontos, mas não segura ninguém
+    // O Riff só dá um choque: tira pontos, mas não segura ninguém. No pesadelo,
+    // encostar nele (não na onda) também dá o susto.
     if (a.type === "riff") {
       p.shockCooldown = 1.5;
       fxFor(p, "sfx", { name: "shock" });
       losePoints(p, RIFF_PENALTY, at);
+      if (nightmare && Math.abs(p.pos.x - a.x) < 28 && Math.abs(p.pos.y - a.y) < 28) fxFor(p, "scare", { who: "riff", ...at });
       return;
     }
 
@@ -1238,7 +1287,9 @@ function gameScene({
     p.stun = hit.stun;
     p.hitCooldown = hit.safe;
     fx("text", { ...at, text: dropped ? "{boom} DERRUBOU!" : hit.text, color: hit.color });
-    fxFor(p, hit.scare ? "scare" : "hurt", { who: a.type, ...at });
+    // No pesadelo todos assustam, inclusive o Turbo e o cupcake da Taylor
+    const who = a.state === "cupcake" ? "cupcake" : a.type;
+    fxFor(p, hit.scare || nightmare ? "scare" : "hurt", { who, ...at });
     if (hit.free) return;
 
     // Esbarrar de novo logo em seguida tira mais
