@@ -3,6 +3,7 @@ import { picture } from "./kit.js";
 import { show, broken, whereIs, boss, storage, mask, served, stare } from "./opening.js";
 import { card, taylorIn, boxIn, riffIn, turboIn, coveClosed, covePeek, coveOut } from "./arrivals.js";
 import { ACTORS } from "../sprites.js";
+import { clock, six, ring, unmask, dinner } from "./ending.js";
 
 // ==================== AS CUTSCENES DA HISTÓRIA ====================
 // Cada quadro: { art, text, small, time, sfx, music, windDown } (src/scenes/cutscene.js).
@@ -88,3 +89,15 @@ const ARRIVALS = [
   },
 ];
 ARRIVALS.forEach(({ id, level, frames }) => (CUTSCENES[`arrival-${id}`] = { before: level, arrival: true, frames }));
+
+// ---------- Final do nível 10: antes da tela de vitória ----------
+CUTSCENES["ending-10"] = {
+  after: 10,
+  frames: [
+    { art: () => picture("ending-559", () => clock("559", false)), text: "Falta só um minuto para o turno acabar...", time: 2, sfx: "tick" },
+    { art: () => picture("ending-600", six), text: "6 da manhã! O turno acabou e você sobreviveu!", time: 3.2, sfx: "ding" },
+    { art: () => picture("ending-ring", ring), text: "A banda cerca o cozinheiro. E agora?", time: 3, sfx: "beep" },
+    { art: () => picture("ending-unmask", unmask), text: "Ele tira a cabeça da fantasia. Era um funcionário o tempo todo!", time: 3.6, sfx: "star" },
+    { art: () => picture("ending-dinner", dinner), text: "Em vez de atacar, a banda chama ele para comer pizza. Fim!", time: 4, sfx: "levelComplete" },
+  ],
+};

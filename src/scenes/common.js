@@ -115,7 +115,12 @@ export function playLevel(data, session = null, goTo = k.go) {
   }
   // A chegada do animatrônico já apresentou ele: o nível não repete o aviso de texto
   const arrived = ids.some((id) => CUTSCENES[id].arrival);
-  const args = { ids, next: { scene: "game", data: { ...level, arrived } } };
+  playScenes(ids, { scene: "game", data: { ...level, arrived } }, session, goTo);
+}
+
+// Toca as cutscenes e segue para next ({ scene, data }). Online, só o host chama.
+export function playScenes(ids, next, session = null, goTo = k.go) {
+  const args = { ids, next };
   if (session) {
     session.inGame = true;
     session.broadcast({ t: "go", scene: "cutscene", data: args });

@@ -406,6 +406,13 @@ const EN = {
   "Quando a luz apaga, ele sai para caçar.": "When the lights go out, he goes hunting.",
   "DESCULPE!": "SORRY!",
   "FORA DE SERVIÇO": "OUT OF ORDER",
+  "Falta só um minuto para o turno acabar...": "Just one more minute until the shift ends...",
+  "6 da manhã! O turno acabou e você sobreviveu!": "6 AM! The shift is over and you survived!",
+  "A banda cerca o cozinheiro. E agora?": "The band surrounds the cook. Now what?",
+  "Ele tira a cabeça da fantasia. Era um funcionário o tempo todo!": "He takes off the costume head. It was an employee all along!",
+  "Você é gente?!": "You're a person?!",
+  "Em vez de atacar, a banda chama ele para comer pizza. Fim!": "Instead of attacking, the band invites him for pizza. The end!",
+  "OBRIGADO!": "THANK YOU!",
 
   // Página, fora do jogo
   "VIRE O CELULAR!": "TURN YOUR PHONE!",

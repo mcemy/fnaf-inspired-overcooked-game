@@ -27,7 +27,7 @@ export function recordStory(kind, passed) {
 }
 
 // ==================== CUTSCENES ====================
-// id -> { before: nível em que ela entra antes, frames: [...] }
+// id -> { before ou after: o nível em que ela entra antes ou depois, frames: [...] }
 // Cada quadro: { art: () => nome do sprite (500x250), text, small, time, sfx }
 // text e small passam pelo t() na hora de mostrar.
 export const CUTSCENES = {};
@@ -35,6 +35,10 @@ export const CUTSCENES = {};
 // As cenas que entram antes de um nível, na ordem em que foram registradas
 export const scenesBefore = (level) =>
   Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].before === level);
+
+// As que entram depois de um nível (o final do 10 vem antes da tela de vitória)
+export const scenesAfter = (level) =>
+  Object.keys(CUTSCENES).filter((id) => CUTSCENES[id].after === level);
 
 // Já vistas: ficam para rever no álbum
 export const seenScenes = () => {

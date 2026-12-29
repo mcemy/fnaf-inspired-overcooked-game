@@ -50,7 +50,7 @@ import {
 import { earnCoins } from "../shop.js";
 import { dressedFreddy } from "../costumes.js";
 import { recordLevel, recordNightmare } from "../progress.js";
-import { recordStory } from "../story.js";
+import { recordStory, scenesAfter } from "../story.js";
 import { NIGHTMARE } from "../nightmare.js";
 import {
   enterScene,
@@ -58,6 +58,7 @@ import {
   starRow,
   makeGoOnce,
   playLevel,
+  playScenes,
   backToLobby,
   leaveRoom,
   starsFor,
@@ -275,6 +276,16 @@ export function registerResultScenes() {
     if (data.story && role !== "client") recordStory(isCrew(data) ? "crew" : "solo", data.level);
 
     if (data.level >= LEVELS.length) {
+      // Na História, o final do nível 10 entra antes da vitória. Quem não é host espera
+      // aqui: o host leva a sala para a cena e depois de volta para cá.
+      const ending = data.story && !data.ended ? scenesAfter(data.level) : [];
+      if (ending.length) {
+        if (role !== "client") {
+          const { session: _, ...rest } = data;
+          playScenes(ending, { scene: "levelcomplete", data: { ...rest, ended: true } }, session);
+        }
+        return;
+      }
       showVictory(data);
       return;
     }
