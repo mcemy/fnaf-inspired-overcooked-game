@@ -47,7 +47,7 @@ Pick **NORMAL** to go straight to the kitchen, or **STORY** for cutscenes betwee
   </tr>
 </table>
 
-Getting hit by Taylor, Turbo or Gancho **costs points**, more if it keeps happening. Each of the first five levels brings in someone new, and in levels 5, 8 and 10 the **power goes out**: all you see is the light around your Freddy, and Gancho starts hunting.
+Getting hit by Taylor, Turbo or Gancho **costs points**, more if it keeps happening. Each of the first five levels brings in someone new, and in levels 5, 8 and 10 the **power goes out**: all you see is the light around your Freddy, and Gancho starts hunting. From level 10, an old plush rabbit sits in the corner. Some blackouts are his turn: every time the lights come back, he's a little closer.
 
 <div align="center">
 <img src="docs/screenshots/blackout.png" alt="The kitchen during a blackout: a circle of light around Freddy and glowing eyes in the dark" width="49%">

@@ -1,6 +1,7 @@
 import { Pix, dithered } from "./pixel.js";
 import { ball } from "./nightmare-art.js";
 import { load } from "./sprites.js";
+import { scaryRabbit } from "./rabbit-art.js";
 
 // ==================== JUMPSCARES DOS NIGHTMARES ====================
 // O rosto que pula na tela. open: 0 com a boca fechando, 1 escancarada: alternar os dois
@@ -200,7 +201,9 @@ function cupcake(open) {
   gash(p, [[52, 4], [72, 2], [76, 12], [64, 18], [56, 14]]); crack(p, [[100, 6], [106, 14], [100, 20]]);
   return p;
 }
-export const SCARES = { taylor, cupcake, riff, gancho, turbo, caixinha, fredbear, black };
+// O coelho é o mesmo de sempre (src/rabbit-art.js), na altura dos outros
+const coelho = (f) => new Pix(SCARE.width, SCARE.height).stamp(scaryRabbit(f), 0, TOP);
+export const SCARES = { taylor, cupcake, riff, gancho, turbo, caixinha, fredbear, black, coelho };
 
 // Os dois quadros de cada um (boca fechando e escancarada), desenhados na primeira vez
 const loaded = new Set();

@@ -169,7 +169,8 @@ export function dressed(actor, spec) {
 
 export function dressedScare(actor) {
   const theme = activeTheme();
-  if (!HATS[theme]) return `${actor}-scare`;
+  // Quem não tem a posição da cabeça anotada (o coelho) assusta sem chapéu
+  if (!HATS[theme] || !SCARE_HEADS[actor]) return `${actor}-scare`;
   return once(`${actor}-scare-${theme}`, () => {
     const face = SCARES[actor];
     const [x, y, drop] = SCARE_HEADS[actor];

@@ -306,6 +306,8 @@ const EN = {
   "Manteiga Exótica": "Exotic Butter",
   "Pizza de Água": "Water Pizza",
   "Erro 87": "Error 87",
+  "FILHOTES! {lock}": "CUBS! {lock}",
+  "{anger} TE ACHEI!": "{anger} FOUND YOU!",
   "HOJE": "TODAY",
   "{star} DESAFIO DO DIA": "{star} DAILY CHALLENGE",
   "DESAFIO DO DIA · meta: {n} receitas pra {star}": "DAILY CHALLENGE · goal: {n} recipes for {star}",

@@ -102,8 +102,12 @@ import {
   drawAnimatronicOverlay,
   eyePositions,
   eyeGlow,
+  RABBIT_FROM,
+  RABBIT_CHAIR,
+  drawRabbitChair,
 } from "../animatronics.js";
 import { getPlayerName, newRunId } from "../ranking.js";
+import { createCubs, updateCubs, drawCubs, cubEyes } from "../cubs.js";
 import {
   enterScene,
   bindSession,
@@ -165,6 +169,7 @@ const HITS = {
   caixinha: { stun: 1, safe: 2.5, text: "{box} SURPRESA!", color: "PURPLE", scare: true, free: true },
   // O Fredbear do pesadelo vale o mesmo que o Gancho
   fredbear: { stun: 1.2, safe: 2.5, text: "{anger} PEGO!", color: "RED", scare: true },
+  coelho: { stun: 1.2, safe: 2.5, text: "{anger} TE ACHEI!", color: "RED", scare: true },
   turbo: { stun: 0.6, safe: 1.5, text: ICON.boom, color: "RED" },
 };
 
@@ -269,7 +274,8 @@ function gameScene({
     sfx: ({ name }) => playSfx(name),
     shake: ({ n }) => k.shake(n),
     ring: ({ x, y }) => addRing(x, y),
-    hurt: ({ pid }) => {
+    // Sem pid (o susto do pesadelo que virou só trombada): vibra todos daqui
+    hurt: ({ pid } = {}) => {
       shakePads(pid, { strong: 0.4, weak: 0.6, ms: 180 });
       playSfx("hurt");
       k.shake(8);
@@ -525,6 +531,21 @@ function gameScene({
   }
   cfg.animatronics.forEach(addAnimatronic);
 
+  // O coelho na cadeira: só nos níveis mais para a frente que têm apagão, e no pesadelo.
+  // A cadeira fica sempre no lugar, vazia quando ele sai.
+  const rabbit = cfg.blackout && !endless && (nightmare || level >= RABBIT_FROM) ? (addAnimatronic({ type: "coelho" }), animatronics.at(-1)) : null;
+  // Filhotes que sobem num forno e travam ele (só no pesadelo, src/cubs.js)
+  const cubs = nightmare ? createCubs() : null;
+  if (cubs) k.add([k.z(7), { draw: () => drawCubs(cubs, stationObjects) }]);
+
+  if (rabbit) {
+    k.add([
+      k.pos(RABBIT_CHAIR.x, RABBIT_CHAIR.y),
+      k.z(10 + RABBIT_CHAIR.y / 20 - 0.01),
+      { draw: () => atPixel(k.vec2(RABBIT_CHAIR.x, RABBIT_CHAIR.y), () => drawRabbitChair(rabbit)) },
+    ]);
+  }
+
   k.add([
     k.z(6),
     {
@@ -538,6 +559,17 @@ function gameScene({
   // on: luz normal · warn: piscando (vai apagar) · dark: só a luz em volta de cada Freddy
   let lights = "on";
   let lightTimer = cfg.blackout?.first ?? 0;
+  // Quem sai no escuro neste apagão: o Gancho ou o coelho, sorteado, e o mesmo no
+  // máximo duas vezes seguidas
+  let hunter = "gancho";
+  let hunterStreak = 0;
+  function pickHunter() {
+    const kinds = ["gancho", "coelho"].filter((type) => animatronics.some((a) => a.type === type));
+    let next = kinds.length > 1 ? k.choose(kinds) : kinds[0] ?? "gancho";
+    if (next === hunter && hunterStreak >= 2) next = kinds.find((type) => type !== hunter) ?? next;
+    hunterStreak = next === hunter ? hunterStreak + 1 : 1;
+    hunter = next;
+  }
 
   function updateLights(dt) {
     if (!cfg.blackout) return;
@@ -546,6 +578,7 @@ function gameScene({
     if (lights === "on") {
       lights = "warn";
       lightTimer = 1.5;
+      pickHunter();
       fx("sfx", { name: "powerdown" });
     } else if (lights === "warn") {
       lights = "dark";
@@ -606,6 +639,8 @@ function gameScene({
               box(x - 2, y - 2, 4, 4, glow ?? (frameAt(3, 7) ? RED : YELLOW));
             });
           });
+          // Olhinhos dos filhotes em cima do forno
+          if (cubs) cubEyes(cubs, stationObjects).forEach(({ x, y }) => box(x - 2, y - 2, 4, 4, RED));
         },
       },
     ]);
@@ -1313,6 +1348,11 @@ function gameScene({
       stationFeedback(station, "BLOQUEADO! {box}", "PURPLE");
       return;
     }
+    if (cubs?.at === station.index) {
+      fxFor(p, "sfx", { name: "error" });
+      stationFeedback(station, "FILHOTES! {lock}", "PURPLE");
+      return;
+    }
 
     switch (station.stationType) {
       case "trash":
@@ -1434,6 +1474,7 @@ function gameScene({
     players: () => [...players.values()],
     hit: hitPlayer,
     lights: () => lights,
+    hunter: () => hunter,
     timeLeft: () => gameTime,
     // Sobe rápido no começo e devagar depois, sem nunca passar de 1
     rage() {
@@ -2069,6 +2110,11 @@ function gameScene({
     if (!learning) {
       director?.update(dt);
       updateLights(dt);
+      if (cubs) {
+        const ovens = stationObjects.filter((s) => s.oven).map((s) => ({ index: s.index, pos: s.pos, empty: !s.oven.item }));
+        const event = updateCubs(cubs, dt, ovens, [...players.values()].map((p) => p.pos));
+        if (event) fx("sfx", { name: event === "climb" ? "giggle" : "yelp" });
+      }
       if (!mod("asleep", false)) {
         animatronics.forEach((a) => {
           updateAnimatronic(a, dt, world);
@@ -2159,6 +2205,7 @@ function gameScene({
   // Música e avisos sonoros saem do estado da partida, igual no host e nos clientes
   let lightsHeard = "on";
   let lastTick = Infinity;
+  let rabbitSteps = 0;
   function updateSound() {
     if (lights !== lightsHeard) {
       if (lights === "dark") {
@@ -2178,6 +2225,14 @@ function gameScene({
       if (a.heard !== a.state) playSfx(CUES[`${a.type} ${a.state}`]);
       a.heard = a.state;
     });
+    // Passinhos do coelho andando no escuro; correndo, mais rápidos
+    if (rabbit?.moving) {
+      rabbitSteps -= k.dt();
+      if (rabbitSteps <= 0) {
+        playSfx("patter");
+        rabbitSteps = rabbit.state === "pounce" ? 0.16 : 0.3;
+      }
+    }
   }
 
   // Forno que acabou de ficar pronto avisa com um sininho

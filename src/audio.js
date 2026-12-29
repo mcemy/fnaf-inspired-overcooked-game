@@ -154,6 +154,14 @@ const SFX = {
     tone(sfxBus, { at, freq: 370, length: 0.09, gain: 0.1, wave: "sawtooth" });
     tone(sfxBus, { at: at + 0.1, freq: 294, length: 0.12, gain: 0.1, wave: "sawtooth" });
   },
+  // Risadinha dos filhotes
+  giggle: (at) =>
+    [0, 0.09, 0.18].forEach((d, i) => tone(sfxBus, { at: at + d, freq: 900 + i * 120, to: 700 + i * 120, length: 0.07, gain: 0.08, wave: "triangle" })),
+  // Passinho de pelúcia: um baque abafado
+  patter: (at) => {
+    tone(sfxBus, { at, freq: 110, to: 55, length: 0.06, gain: 0.14, wave: "triangle" });
+    noise(sfxBus, { at, length: 0.03, gain: 0.05, highpass: 1800 });
+  },
   yelp: (at) => tone(sfxBus, { at, freq: 700, to: 1500, length: 0.18, gain: 0.16, wave: "pulse" }),
   grumble: (at) =>
     [0, 0.16, 0.3].forEach((d, i) =>

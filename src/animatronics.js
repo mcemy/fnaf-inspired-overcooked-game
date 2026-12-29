@@ -2,7 +2,8 @@ import { k, C, PX, RED, drawText, snap, drawSpriteAt, frameAt } from "./engine.j
 import { KITCHEN_RIGHT, STATION_SIZE } from "./config.js";
 import { ICON } from "./icons.js";
 import { box, drawCharacter, drawShade, drawShadow, walkFrame } from "./draw.js";
-import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO, load } from "./sprites.js";
+import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO, SCARES, load } from "./sprites.js";
+import { RABBIT_WALK, RABBIT_FROZEN, rabbitFrames, chairFrames, scaryRabbit } from "./rabbit-art.js";
 import { dressed } from "./costumes.js";
 import { cupcake } from "./nightmare-art.js";
 import { activeTheme } from "./themes.js";
@@ -19,6 +20,9 @@ import { NIGHTMARE } from "./nightmare.js";
 // riff:      coelho que corta o caminho e toca guitarra; a onda de som barra a
 //            passagem e tira pontos de quem encosta
 // gancho:    raposa que só aparece no apagão e corre atrás de alguém no escuro
+// coelho:    pelúcia numa cadeira. Reveza os apagões com o Gancho: no escuro anda um
+//            pedaço na direção de alguém, e quando a luz volta está parado, mais perto.
+//            Na terceira vez, pula em cima.
 
 // Corredores da Taylor (na frente dos ingredientes, no meio e embaixo) e os vãos
 // entre as estações de baixo, por onde ela troca de lado
@@ -115,6 +119,10 @@ function makeAnimatronic(spec) {
       return { ...base, state: "hide", timer: 0.5, x: -OFFSCREEN, y: 245, prey: null };
     case "fredbear":
       return { ...base, state: "away", x: -OFFSCREEN, y: 300, black: !!spec.black, laugh: false };
+    case "coelho":
+      loadRabbit();
+      // station guarda a pose (sentado ou parado em pé), que vai junto pela rede
+      return { ...base, state: "sit", x: RABBIT_CHAIR.x, y: RABBIT_CHAIR.y, station: 0, steps: 0, prey: null, wasDark: false };
     default:
       throw new Error(`Animatrônico desconhecido: ${spec.type}`);
   }
@@ -298,7 +306,8 @@ function updateGancho(a, dt, world) {
   const dark = world.lights() === "dark";
 
   if (a.state === "hide") {
-    if (!dark) {
+    // Apagão que é a vez do coelho: o Gancho fica escondido
+    if (!dark || world.hunter() !== "gancho") {
       a.timer = 0.5;
       return;
     }
@@ -376,6 +385,10 @@ export function updateAnimatronic(a, dt, world) {
   }
   if (a.type === "fredbear") {
     updateFredbear(a, dt, world);
+    return;
+  }
+  if (a.type === "coelho") {
+    updateRabbit(a, dt, world);
     return;
   }
 
@@ -534,10 +547,13 @@ const NIGHT_EYES = {
   fredbear: [[-18, -74], [18, -74]],
 };
 const NIGHT_GLOW = { fredbear: "red", taylor: "red", riff: "pink", gancho: "yellow", turbo: "sky", caixinha: "white" };
-export const eyeGlow = (a) => (activeTheme() === NIGHTMARE ? C[NIGHT_GLOW[a.type]] : null);
+// Os olhos do coelho são sempre brancos
+export const eyeGlow = (a) => (a.type === "coelho" ? C.white : activeTheme() === NIGHTMARE ? C[NIGHT_GLOW[a.type]] : null);
 
 export function eyePositions(a) {
   if (a.state === "away") return [];
+  // Só aparecem enquanto ele anda no escuro
+  if (a.type === "coelho") return RABBIT_HUNTING.has(a.state) ? [k.vec2(-8, -52), k.vec2(8, -52)] : [];
   if (activeTheme() === NIGHTMARE) {
     const open = a.type === "caixinha" && a.state === "block";
     return (NIGHT_EYES[open ? "caixinhaOpen" : a.type] ?? []).map(([x, y]) => k.vec2(x, y));
@@ -674,6 +690,7 @@ export function drawAnimatronic(a) {
   else if (a.type === "riff") drawRiff(a);
   else if (a.type === "gancho") drawGancho(a);
   else if (a.type === "fredbear") drawFredbear(a);
+  else if (a.type === "coelho") drawRabbit(a);
 }
 
 // O animatrônico, com o chapéu do tema em uso. Os do pesadelo nunca viram.
@@ -759,4 +776,85 @@ function drawRiff(a) {
       outline: true,
     });
   });
+}
+
+// ==================== COELHO NA CADEIRA ====================
+// Só a partir deste nível (e no pesadelo), e só onde tem apagão
+export const RABBIT_FROM = 10;
+// Onde fica a cadeira: no canto de baixo, à direita, longe da porta dos funcionários
+// (a posição é a do meio dele)
+export const RABBIT_CHAIR = { x: 712, y: 468 };
+const RABBIT_CREEP = 95;
+const RABBIT_POUNCE = 190;
+// Quanto do caminho até a pessoa ele anda no 1º e no 2º apagão; no 3º, pula em cima
+const RABBIT_REACH = [0.45, 0.6];
+const RABBIT_HUNTING = new Set(["creep", "lurk", "pounce"]);
+// Do meio dele até o pé: igual aos outros (a sombra fica 23 abaixo)
+const RABBIT_FOOT = 26;
+
+let rabbitLoaded = false;
+function loadRabbit() {
+  if (rabbitLoaded) return;
+  rabbitLoaded = true;
+  load("coelho", rabbitFrames());
+  load("coelho-chair", chairFrames());
+  load("coelho-scare", (SCARES.coelho = scaryRabbit()));
+}
+
+function updateRabbit(a, dt, world) {
+  const dark = world.lights() === "dark";
+  const fresh = dark && !a.wasDark;
+  a.wasDark = dark;
+  const mine = world.hunter() === "coelho";
+  // Apagão do Gancho: na cadeira, ele só troca de pose
+  if (fresh && a.state === "sit" && !mine) a.station = (a.station + 1 + Math.floor(Math.random() * 2)) % 3;
+  if (!dark || !mine) {
+    // A luz voltou: congela onde estiver, numa pose sorteada
+    if (RABBIT_HUNTING.has(a.state)) {
+      a.state = "pose";
+      a.station = choose(RABBIT_FROZEN);
+    }
+    return;
+  }
+  if (fresh && (a.state === "sit" || a.state === "pose")) {
+    const near = nearestPlayer(a, world);
+    if (!near) return;
+    a.steps++;
+    a.prey = near.p.pid;
+    if (a.steps >= 3) {
+      a.state = "pounce";
+    } else {
+      const f = RABBIT_REACH[a.steps - 1];
+      a.gx = Math.min(KITCHEN_RIGHT - 40, Math.max(40, a.x + (near.p.pos.x - a.x) * f));
+      a.gy = Math.min(RABBIT_CHAIR.y, Math.max(120, a.y + (near.p.pos.y - a.y) * f));
+      a.state = "creep";
+    }
+  }
+  if (a.state === "creep") {
+    a.moving = true;
+    if (moveToward(a, a.gx, a.gy, RABBIT_CREEP, dt)) a.state = "lurk";
+  } else if (a.state === "pounce") {
+    const prey = world.players().find((p) => p.pid === a.prey) ?? nearestPlayer(a, world)?.p;
+    if (!prey) return;
+    a.moving = true;
+    moveToward(a, prey.pos.x, prey.pos.y, RABBIT_POUNCE, dt);
+    const caught = world.players().find((p) => p.hitCooldown <= 0 && touching(a, p, 26, 26));
+    if (caught) {
+      world.hit(a, caught);
+      // Depois do susto, volta para a cadeira e começa tudo de novo
+      Object.assign(a, { state: "sit", x: RABBIT_CHAIR.x, y: RABBIT_CHAIR.y, station: 0, steps: 0, prey: null, moving: false });
+    }
+  }
+}
+
+function drawRabbit(a) {
+  if (a.state === "sit") return;
+  const frame = RABBIT_HUNTING.has(a.state) ? (a.moving ? RABBIT_WALK[frameAt(a.state === "pounce" ? 12 : 7, 2)] : RABBIT_WALK[0]) : a.station;
+  drawShadow();
+  drawSpriteAt("coelho", -23 * PX, RABBIT_FOOT - 56 * PX, { frame });
+}
+
+// A cadeira fica sempre no lugar: vazia, ou com ele sentado
+export function drawRabbitChair(a) {
+  drawSpriteAt("coelho-chair", -23 * PX, RABBIT_FOOT - 62 * PX, { frame: a.state === "sit" ? 1 + a.station : 0 });
 }

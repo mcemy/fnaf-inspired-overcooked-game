@@ -1,4 +1,4 @@
-// ==================== PALETA (37 cores) ====================
+// ==================== PALETA (40 cores) ====================
 // Pizzaria dos anos 80 de madrugada. Tudo no jogo usa só estas cores.
 // A letra é como a cor aparece nos desenhos em texto (src/icons.js).
 export const PALETTE = {
@@ -47,6 +47,10 @@ export const PALETTE = {
   mustard: ["A", "#ba9828"],
   oldgold: ["O", "#80641a"],
   honey: ["L", "#e2c448"],
+  // Só do coelho na cadeira: amarelo esverdeado (src/rabbit-art.js)
+  moss: ["J", "#6c6b24"],
+  olive: ["j", "#a9a638"],
+  pear: ["q", "#d6d272"],
   // Tinta de jornal (src/news.js)
   soot: ["E", "#47444d"],
   lead: ["e", "#85818a"],

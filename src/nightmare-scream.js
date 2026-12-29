@@ -126,4 +126,4 @@ export function nightmareScream(ctx, out, { at = ctx.currentTime + 0.005, durati
     });
   }
 }
-export const PITCH = { taylor: 1.12, cupcake: 1.6, riff: 1, gancho: 0.92, turbo: 1.25, caixinha: 1.38, fredbear: 0.68, black: 0.58 };
+export const PITCH = { taylor: 1.12, cupcake: 1.6, riff: 1, gancho: 0.92, turbo: 1.25, caixinha: 1.38, fredbear: 0.68, black: 0.58, coelho: 1.45 };
