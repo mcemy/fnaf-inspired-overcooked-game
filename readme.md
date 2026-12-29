@@ -2,8 +2,6 @@
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner-play.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign. Click here to play" width="820"></a>
 
-A co-op cooking game for 1 to 8 players, in English and Portuguese. Play it in the browser or [install it](#install) on your computer, phone or TV.
-
 [How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
 
 <img src="docs/art/gameplay.gif" alt="A shift in level 5: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
