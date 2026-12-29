@@ -180,6 +180,8 @@ function gameScene({
   perks = null,
   // Modo História (src/story.js): as cutscenes entram entre os níveis
   story = false,
+  // Veio da chegada de um animatrônico (src/story/scenes.js): sem o aviso dele em texto
+  arrived = false,
 } = {}) {
   const calmMusic = nightmare ? "blackout" : "kitchen";
   enterScene({ inGame: true, theme: nightmare ? NIGHTMARE : null });
@@ -847,7 +849,7 @@ function gameScene({
     newRecipes.length
       ? t("Pizzas novas: {names}", { names: newRecipes.map((r) => t(r.name)).join(", ") })
       : "",
-    ...cfg.intro.map((text) => t(text)),
+    ...(arrived ? [] : cfg.intro.map((text) => t(text))),
   ].filter(Boolean);
   k.wait(introLeft + 0.4, () => {
     showFeedback(intro.join("\n"), k.vec2(KITCHEN_RIGHT / 2, 242), {

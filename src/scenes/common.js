@@ -11,7 +11,7 @@ import { addSoundButton, setTypingActive } from "../ui.js";
 import { startNav } from "../nav.js";
 import { refreshTheme } from "../themes.js";
 import { coins } from "../shop.js";
-import { scenesBefore } from "../story.js";
+import { CUTSCENES, scenesBefore } from "../story.js";
 
 // ==================== SHARED SCENE HELPERS ====================
 // Moedas da pessoa, no canto do painel da loja e da escolha de nível
@@ -113,7 +113,9 @@ export function playLevel(data, session = null, goTo = k.go) {
     else goTo("game", level);
     return;
   }
-  const args = { ids, next: { scene: "game", data: level } };
+  // A chegada do animatrônico já apresentou ele: o nível não repete o aviso de texto
+  const arrived = ids.some((id) => CUTSCENES[id].arrival);
+  const args = { ids, next: { scene: "game", data: { ...level, arrived } } };
   if (session) {
     session.inGame = true;
     session.broadcast({ t: "go", scene: "cutscene", data: args });

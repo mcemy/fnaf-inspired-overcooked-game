@@ -1,6 +1,8 @@
 import { CUTSCENES } from "../story.js";
 import { picture } from "./kit.js";
 import { show, broken, whereIs, boss, storage, mask, served, stare } from "./opening.js";
+import { card, taylorIn, boxIn, riffIn, turboIn, coveClosed, covePeek, coveOut } from "./arrivals.js";
+import { ACTORS } from "../sprites.js";
 
 // ==================== AS CUTSCENES DA HISTÓRIA ====================
 // Cada quadro: { art, text, small, time, sfx, music, windDown } (src/scenes/cutscene.js).
@@ -37,3 +39,52 @@ CUTSCENES.opening = {
     ];
   },
 };
+
+// ---------- Chegadas: no começo dos níveis 1 a 5 ----------
+// Uma cena curta e o cartão com o nome. Ficam no lugar do aviso de texto do nível.
+const named = (id, actor, name, look) => () => picture(`arrival-${id}-card`, () => card(actor(), name, look));
+const ARRIVALS = [
+  {
+    id: "taylor",
+    level: 1,
+    frames: [
+      { art: () => picture("arrival-taylor", taylorIn), text: "Alguém está vindo do salão.", time: 2, sfx: "cluck" },
+      { art: named("taylor", () => ACTORS.taylor[0], "TAYLOR", { rays: ["d", "b", "K", "o"], color: "y", foot: 192 }), text: "Ela corre atrás de você. Não deixa encostar!", time: 2.4, sfx: "star" },
+    ],
+  },
+  {
+    id: "caixinha",
+    level: 2,
+    frames: [
+      { art: () => picture("arrival-caixinha", boxIn), text: "Plim... plim... plim...", time: 2, sfx: "spring" },
+      { art: named("caixinha", () => ACTORS.caixinha[5], "CAIXINHA", { rays: ["V", "D", "k", "v"], color: "w", at: 120, foot: 200 }), text: "Tranca as estações e dá susto!", time: 2.4, sfx: "star" },
+    ],
+  },
+  {
+    id: "riff",
+    level: 3,
+    frames: [
+      { art: () => picture("arrival-riff", riffIn), text: "Um, dois... um, dois, três, quatro!", time: 2, sfx: "riff" },
+      { art: named("riff", () => ACTORS.riff[7], "RIFF", { rays: ["i", "m", "k", "r"], color: "v", foot: 200 }), text: "O som da guitarra não deixa passar!", time: 2.4, sfx: "star" },
+    ],
+  },
+  {
+    id: "turbo",
+    level: 4,
+    frames: [
+      { art: () => picture("arrival-turbo", turboIn), text: "Olha a frente!", time: 2, sfx: "beep" },
+      { art: named("turbo", () => ACTORS.turbo[1], "TURBO", { rays: ["B", "N", "k", "Y"], color: "R", foot: 194 }), text: "Saia da frente quando a faixa piscar!", time: 2.4, sfx: "star" },
+    ],
+  },
+  {
+    id: "gancho",
+    level: 5,
+    frames: [
+      { art: () => picture("arrival-cove", coveClosed), text: "Pirate Cove. Faz tempo que ninguém abre.", time: 1.8 },
+      { art: () => picture("arrival-cove-peek", covePeek), text: "A luz apagou.", time: 1.5, sfx: "powerdown" },
+      { art: () => picture("arrival-cove-out", coveOut), text: "Ele não está mais fora de serviço.", time: 1.6, sfx: "hook" },
+      { art: named("gancho", () => ACTORS.gancho[3], "GANCHO", { rays: ["m", "k", "k", "i"], color: "t", foot: 200 }), text: "Quando a luz apaga, ele sai para caçar.", time: 2.4, sfx: "star" },
+    ],
+  },
+];
+ARRIVALS.forEach(({ id, level, frames }) => (CUTSCENES[`arrival-${id}`] = { before: level, arrival: true, frames }));
