@@ -4,8 +4,6 @@
 
 [How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
 
-<img src="docs/art/gameplay.gif" alt="A shift in level 5: Freddy builds two pizzas while the animatronics get in his way, the lights go out, Taylor jumpscares him, and he still delivers both" width="820">
-
 </div>
 
 <h2 id="how-to-play" align="center"><img src="docs/art/title-play.png" alt="How to play" width="820"></h2>
