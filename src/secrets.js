@@ -2,7 +2,7 @@ import { k, C, PX, YELLOW, WHITE, drawText, drawSpriteAt, frameAt, snap } from "
 import { t } from "./i18n.js";
 import { GAME_WIDTH, GAME_HEIGHT, KITCHEN_RIGHT } from "./config.js";
 import { load, goldenFreddy } from "./sprites.js";
-import { RIFF_SHADOW, PLUSH, drawPlush } from "./apparitions.js";
+import { RIFF_SHADOW, PLUSH, drawPlush, drawFallen } from "./apparitions.js";
 import { box, drawCharacter, drawShade } from "./draw.js";
 import { playSfx, playScreech } from "./audio.js";
 import { burstStatic } from "./crt.js";
@@ -38,6 +38,10 @@ const MESSAGE_AT = [15, 75];
 const MESSAGE_TIME = 7;
 // No pesadelo ele não para de voltar, mesmo no escuro
 const NIGHTMARE_MESSAGE_EVERY = [18, 40];
+// Às vezes o Freddy dourado caído fica sentado num canto enquanto o recado está no chão.
+// Quem chega perto faz ele sumir num susto.
+const FALLEN_CHANCE = 1 / 3;
+const FALLEN_NEAR = 70;
 // Chance do recado na tela inicial, cada vez que ela abre
 const MENU_CHANCE = 0.08;
 
@@ -159,17 +163,22 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
   let messageIn = settings.tutorialDone && k.chance(MESSAGE_CHANCE) ? k.rand(...MESSAGE_AT) : Infinity;
   if (asleep) messageIn = k.rand(...NIGHTMARE_MESSAGE_EVERY);
   let message = null;
+  let fallen = null;
   let wasDark = false;
+
+  // O canto da cozinha mais longe das pessoas
+  function farCorner() {
+    const middle = people.reduce((sum, p) => sum + p.pos.x, 0) / people.length;
+    return k.vec2(snap(middle > KITCHEN_RIGHT / 2 ? 70 : KITCHEN_RIGHT - 70), 400);
+  }
 
   function updateGhost(dt) {
     if (!ghost) {
       ghostIn -= dt;
-      if (ghostIn > 0) return;
+      // Espera o Freddy caído ir embora: os dois nunca aparecem juntos
+      if (ghostIn > 0 || fallen) return;
       ghostIn = Infinity;
-      // No canto mais longe das pessoas
-      const middle = people.reduce((sum, p) => sum + p.pos.x, 0) / people.length;
-      const x = snap(middle > KITCHEN_RIGHT / 2 ? 70 : KITCHEN_RIGHT - 70);
-      ghost = { pos: k.vec2(x, 400), timeLeft: APPARITION_TIME, clickedAt: -Infinity };
+      ghost = { pos: farCorner(), timeLeft: APPARITION_TIME, clickedAt: -Infinity };
       if (ghostId === "golden") {
         k.setData(PLUSH_KEY, 0);
         addPlushButton();
@@ -237,10 +246,18 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
       messageIn = asleep ? k.rand(...NIGHTMARE_MESSAGE_EVERY) : Infinity;
       if (!dark || asleep) flashItsMe({ seeThrough: true });
       message = { pos: k.vec2(snap(k.rand(250, 560)), 430), timeLeft: dark ? Infinity : MESSAGE_TIME };
+      if (!asleep && !ghost && k.chance(FALLEN_CHANCE)) fallen = { pos: farCorner() };
     }
     if (message && (message.timeLeft -= dt) <= 0) message = null;
     // Só vale quando a luz da pessoa chega no recado
     if (message && isNear(message.pos, 90)) discover(center, "message");
+    // Ele fica enquanto o recado está no chão. Chegar perto conta como achar o recado.
+    if (!message) fallen = null;
+    if (fallen && isNear(fallen.pos, FALLEN_NEAR)) {
+      fallen = null;
+      flashItsMe({ seeThrough: true });
+      discover(center, "message");
+    }
   }
 
   k.add([
@@ -262,6 +279,7 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
     {
       draw() {
         // Vai embora piscando
+        if (fallen) drawFallen(fallen.pos, closest(fallen.pos).pos);
         if (!ghost || (ghost.timeLeft < 1 && frameAt(16, 2))) return;
         if (ghostId === "shadow") {
           drawRiffShadow(ghost.pos);
@@ -270,6 +288,16 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
         // Afunda um pouco quando apertam
         const squeezed = k.time() - ghost.clickedAt < 0.2;
         drawPlush(ghost.pos.add(0, squeezed ? PX : 0), closest(ghost.pos).pos);
+      },
+    },
+  ]);
+
+  // No apagão, só os olhos do Freddy caído aparecem, por cima do escuro
+  k.add([
+    k.z(91),
+    {
+      draw() {
+        if (fallen && lights() === "dark") drawFallen(fallen.pos, closest(fallen.pos).pos, { eyesOnly: true });
       },
     },
   ]);
