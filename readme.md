@@ -321,6 +321,6 @@ A fan project made for learning, not affiliated with *Overcooked* or *Five Night
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/continue.gif" alt="Continue? Press here to play" width="820"></a>
 
-<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it.</sub>
+<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you ever see a golden plush in a corner, <b>don't</b> double-click it. The ★ button on the start screen opens the album, with a hint for the next secret and every cutscene you've seen.</sub>
 
 </div>
