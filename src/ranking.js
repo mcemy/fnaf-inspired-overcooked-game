@@ -160,8 +160,9 @@ export function best(positions) {
 }
 
 // Os 10 melhores do mundo: [{ id, name, score, stars, mine }]
-export async function fetchGlobal(mode) {
-  const { ok, body } = await request(`${API}?mode=${mode}`);
+// day: o dia do desafio (src/daily.js), só no modo "daily"
+export async function fetchGlobal(mode, day = null) {
+  const { ok, body } = await request(`${API}?mode=${mode}${day ? `&day=${day}` : ""}`);
   if (!ok) throw new Error(body.error);
   const mine = new Set(Object.values(myRuns()));
   return body.entries.map((entry) => ({ ...entry, mine: mine.has(entry.id) }));

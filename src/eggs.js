@@ -72,44 +72,26 @@ export function addWallPictures({ lights }) {
   ]);
 }
 
-// ==================== ALGUÉM NA JANELA ====================
-// Uma janela no canto do menu. Quem fica parado muito tempo vê alguém olhando de
-// fora; qualquer tecla, toque ou botão e ele some.
-const WINDOW = { x: 446, y: 94 };
+// ==================== A SOMBRA NO CANTO ====================
+// Quem fica parado muito tempo no menu vê uma sombra aparecer devagar no canto da
+// parede, do lado dos botões, com os olhos acesos. Qualquer tecla, toque ou botão e
+// ela some.
+const SHADE = { x: 444, y: 100 };
+// Onde ficam os olhos no desenho do Fredbear (src/nightmare-art.js)
+const EYES = [[21, 21], [36, 21]];
 export const WATCH_AFTER = 45;
 const WATCH_MIDNIGHT = 12;
+const FADE = 2.5;
 
-function windowPic(watched) {
-  const p = new Pix(54, 80);
-  const at = (x, y) => [x - WINDOW.x, y - WINDOW.y];
-  const rect = (x0, y0, x1, y1, c) => p.rect(...at(x0, y0), ...at(x1, y1), c);
-  rect(448, 94, 498, 170, "k");
-  rect(450, 96, 496, 168, "d");
-  rect(453, 99, 493, 165, "N");
-  p.shade(...at(453, 99), ...at(493, 165), "k", 0.4);
-  range(14).forEach((i) => p.px(...at(455 + ((i * 11) % 37), 101 + ((i * 7) % 24)), "s"));
-  if (watched) {
-    const q = new Pix(41, 67).stamp(fredbear(0).recolor({ "*": "k" }), -8, 16);
-    p.stamp(q, ...at(453, 99));
-  }
-  rect(472, 99, 474, 165, "d");
-  rect(453, 128, 493, 130, "d");
-  rect(446, 168, 499, 172, "T");
-  rect(446, 172, 499, 173, "k");
-  if (watched) {
-    glow(p, ...at(466, 136), "w", "t");
-    glow(p, ...at(481, 136), "w", "t");
-    // A mão no vidro
-    rect(486, 148, 491, 154, "u");
-    rect(486, 143, 487, 148, "u");
-    rect(489, 142, 490, 148, "u");
-    rect(484, 146, 485, 150, "u");
-  }
-  return p;
+function shadePics() {
+  const body = fredbear(0).recolor({ "*": "k" });
+  const eyes = new Pix(body.width, body.height);
+  EYES.forEach(([x, y]) => glow(eyes, x, y, "w", "t"));
+  return [body, eyes];
 }
 
 export function addWindowWatcher() {
-  load("menu-window", [windowPic(false), windowPic(true)]);
+  load("menu-shade", shadePics());
   const after = isMidnight() ? WATCH_MIDNIGHT : WATCH_AFTER;
   let still = 0;
   const wake = () => (still = 0);
@@ -125,7 +107,12 @@ export function addWindowWatcher() {
         still += k.dt();
       },
       draw() {
-        drawSpriteAt("menu-window", WINDOW.x * PX, WINDOW.y * PX, { frame: still >= after ? 1 : 0 });
+        const shown = (still - after) / FADE;
+        if (shown <= 0) return;
+        const [x, y] = [SHADE.x * PX, SHADE.y * PX];
+        drawSpriteAt("menu-shade", x, y, { frame: 0, opacity: Math.min(0.9, shown) });
+        // Os olhos acendem depois que a sombra já está lá
+        if (shown > 0.8) drawSpriteAt("menu-shade", x, y, { frame: 1 });
       },
     },
   ]);

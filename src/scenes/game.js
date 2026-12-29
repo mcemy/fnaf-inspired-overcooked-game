@@ -67,6 +67,7 @@ import { addNews, NEWS_AT } from "../news.js";
 import { addStaffDoor, partyDone, finishParty } from "../door.js";
 import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
 import { noMisdeeds, addMisdeeds } from "../fired.js";
+import { dailySettings } from "../daily.js";
 import { addWallPictures, brokenAt, brokenName, brokenColor, drawGlitch, BROKEN_TIME } from "../eggs.js";
 import {
   applyPetSnap,
@@ -203,6 +204,8 @@ function gameScene({
   story = false,
   // Veio da chegada de um animatrônico (src/story/scenes.js): sem o aviso dele em texto
   arrived = false,
+  // Desafio do dia (src/daily.js): o dia, como "2026-12-29". Um turno só, solo.
+  daily = null,
 } = {}) {
   const calmMusic = nightmare ? "blackout" : "kitchen";
   enterScene({ inGame: true, theme: nightmare ? NIGHTMARE : null });
@@ -219,7 +222,9 @@ function gameScene({
     ? nightmareSettings()
     : endless
       ? endlessSettings()
-      : levelSettings(level, team.length);
+      : daily
+        ? dailySettings(daily)
+        : levelSettings(level, team.length);
 
   // Cada pessoa gasta e usa os próprios power-ups. No online, quem roda a partida
   // precisa saber os de todo mundo: vão junto com o movimento (ver NETWORK).
@@ -805,7 +810,7 @@ function gameScene({
   // E o quadro de pedidos que vira jornal (src/news.js)
   const news = addNews({ nightmare, isFrozen: () => paused || levelOver || introLeft > 0 });
   // A porta dos funcionários, só no solo (src/door.js): aberta, ela leva para a festa
-  if (!crew && !nightmare && !endless) {
+  if (!crew && !nightmare && !endless && !daily) {
     addStaffDoor({
       people: locals,
       isFrozen: () => paused || levelOver || introLeft > 0,
@@ -878,7 +883,9 @@ function gameScene({
           ? t("{moon} PESADELO")
           : endless
             ? `${ICON.infinity} ${t("INFINITO")}`
-            : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
+            : daily
+              ? t("{star} DESAFIO DO DIA")
+              : t("NÍVEL {n}/{max}", { n: level, max: LEVELS.length });
         drawText({
           text: crew ? `${ICON.players} ${players.size}  ${levelLabel}` : levelLabel,
           pos: at(890),
@@ -943,7 +950,9 @@ function gameScene({
         ? "{infinity} MODO INFINITO"
         : nightmare
           ? "{moon} PESADELO · meta: {n} receitas pra {star}"
-          : "NÍVEL {level} · meta: {n} receitas pra {star}",
+          : daily
+            ? "DESAFIO DO DIA · meta: {n} receitas pra {star}"
+            : "NÍVEL {level} · meta: {n} receitas pra {star}",
       { level, n: cfg.thresholds[0] },
     ),
     newRecipes.length
@@ -1559,6 +1568,7 @@ function gameScene({
       runId,
       endless,
       nightmare,
+      daily,
       wakeUpTo,
       local,
       story,

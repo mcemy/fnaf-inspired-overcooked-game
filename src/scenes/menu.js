@@ -83,7 +83,7 @@ export function registerMenuScenes() {
     }
 
     addBackdrop("spotlight");
-    // Quem fica parado muito tempo vê alguém na janela (src/eggs.js)
+    // Quem fica parado muito tempo vê uma sombra no canto (src/eggs.js)
     addWindowWatcher();
     addLightFlicker(undefined, { often: isFriday13() });
     addFreddy();

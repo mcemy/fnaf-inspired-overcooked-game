@@ -11,6 +11,7 @@ import {
 } from "../ui.js";
 import { onArrows, onBack, onConfirm, onTabs } from "../nav.js";
 import { getRanking, fetchGlobal, syncGlobal } from "../ranking.js";
+import { dailyChallenge, playDaily } from "../daily.js";
 import { enterScene, makeGoOnce } from "./common.js";
 
 const CX = GAME_WIDTH / 2;
@@ -18,11 +19,13 @@ const TABS = [
   { mode: "solo", label: "SOLO" },
   { mode: "endless", label: "INFINITO" },
   { mode: "coop", label: "CO-OP" },
+  // O desafio do dia (src/daily.js): a lista recomeça todo dia
+  { mode: "daily", label: "HOJE" },
 ];
 
 // Partidas deste aparelho, no mesmo formato das que vêm do servidor
 function localEntries(mode, highlight) {
-  return getRanking()[mode].map((entry) => ({
+  return (getRanking()[mode] ?? []).map((entry) => ({
     name: entry.names?.[0] ?? "???",
     score: entry.score,
     stars: entry.stars,
@@ -44,12 +47,18 @@ export function registerRankingScene() {
       if (next !== mode) goTo("ranking", { mode: next, highlight });
     };
     TABS.forEach((tab, i) => {
-      addButton(t(tab.label), k.vec2(CX + (i - 1) * 176, 98), () => switchTab(tab.mode), {
-        width: 160,
+      addButton(t(tab.label), k.vec2(CX + (i - 1.5) * 146, 98), () => switchTab(tab.mode), {
+        width: 136,
         height: 34,
         tone: tab.mode === mode ? "green" : "dim",
       });
     });
+
+    // No desafio, o rodapé diz o que vale hoje
+    const daily = mode === "daily" ? dailyChallenge() : null;
+    const dailyText = daily
+      ? t("Hoje: nível {n} com {twist}", { n: daily.level, twist: t(daily.twist.name) })
+      : "";
 
     // Primeiro manda o que ficou na fila, para a lista já vir com as suas partidas
     let entries = null;
@@ -57,11 +66,11 @@ export function registerRankingScene() {
     k.onSceneLeave(() => (left = true));
     syncGlobal()
       .catch(() => {})
-      .then(() => fetchGlobal(mode))
+      .then(() => fetchGlobal(mode, daily?.day))
       .then((list) => {
         if (left) return;
         entries = list;
-        footer.text = t("{trophy} Os melhores do mundo todo");
+        footer.text = daily ? dailyText : t("{trophy} Os melhores do mundo todo");
       })
       .catch(() => {
         if (left) return;
@@ -129,12 +138,19 @@ export function registerRankingScene() {
     const footer = addLabel("", k.vec2(CX, 424), { color: GRAY });
 
     const goMenu = () => goTo("menu");
-    addButton(t("VOLTAR"), k.vec2(CX, 460), goMenu, {
+    addButton(t("VOLTAR"), k.vec2(daily ? CX - 112 : CX, 460), goMenu, {
       width: 200,
       height: 40,
       tone: "dim",
-      first: true,
+      first: !daily,
     });
+    if (daily) {
+      addButton(t("JOGAR"), k.vec2(CX + 112, 460), () => {
+        if (left) return;
+        left = true;
+        playDaily();
+      }, { width: 200, height: 40, tone: "green", first: true });
+    }
 
     const step = (by) => {
       const i = TABS.findIndex((tab) => tab.mode === mode);
@@ -143,6 +159,6 @@ export function registerRankingScene() {
     onArrows({ left: () => step(-1), right: () => step(1) });
     onTabs(step);
     onBack(goMenu);
-    onConfirm(goMenu);
+    onConfirm(daily ? playDaily : goMenu);
   });
 }

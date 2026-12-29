@@ -60,6 +60,7 @@ import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
 import { SIGN_CHANCE } from "../story/eggs.js";
 import { awardCertificates } from "../certificates.js";
+import { playDaily } from "../daily.js";
 import {
   enterScene,
   bindSession,
@@ -283,6 +284,11 @@ export function registerResultScenes() {
   k.scene("levelcomplete", (data) => {
     enterScene({ inGame: false, theme: data.nightmare ? NIGHTMARE : null });
     playMusic(null);
+    if (data.daily) {
+      playSfx("levelComplete");
+      showDailyResults(data);
+      return;
+    }
     if (data.nightmare) {
       // A primeira estrela no Pesadelo rende o cheque de hora extra (src/fired.js)
       const firstStar = starsFor(data.completedRecipes, data.thresholds) > 0 && (nightmareStars() ?? 0) < 1;
@@ -528,6 +534,10 @@ export function registerResultScenes() {
     // Depois de 1.6 segundos, tira o susto e mostra o resultado
     k.wait(1.6, () => {
       jumpscare.destroy();
+      if (data.daily) {
+        showDailyResults(data, true);
+        return;
+      }
       const flash = flashbackFits(data) && Math.random() < FLASH_CHANCE ? nextFlashback() : null;
       if (flash) {
         k.go("flashback", { id: flash, next: { scene: "gameover", data: { ...data, settled: true } } });
@@ -542,6 +552,51 @@ export function registerResultScenes() {
       else showGameOverResults(data);
     });
   });
+}
+
+// ==================== DESAFIO DO DIA (src/daily.js) ====================
+// Um turno só: o resultado, a posição no ranking de hoje, e tentar de novo
+function showDailyResults(data, lost = false) {
+  addBackdrop();
+  playMusic("menu");
+  awardCertificates(data);
+  const stars = lost ? 0 : data.stars[data.stars.length - 1];
+  data.settled ??= {
+    coins: payCoins(data),
+    global: submitGlobal({ mode: "daily", day: data.daily, runId: data.runId, name: getPlayerName(), score: data.score, stars }),
+  };
+
+  addPanel(560, 440, k.vec2(CX, 250));
+  addLabel(lost ? t("FIM DO DESAFIO") : t("DESAFIO CONCLUÍDO!"), k.vec2(CX, 66), { scale: 2, color: lost ? RED : GREEN });
+  addStars(stars, 124);
+  addLabel(t("Receitas entregues: {n}", { n: data.completedRecipes }), k.vec2(CX, 180), { color: BLUE });
+  addLabel(t("Pontos: {score}", { score: data.score }), k.vec2(CX, 216), { scale: 2, color: ORANGE });
+  addLabel(data.settled.coins, k.vec2(CX, 254), { color: YELLOW });
+  const line = addLabel(getPlayerName() ? t("Enviando para o ranking de hoje...") : "", k.vec2(CX, 290), { color: GRAY });
+  data.settled.global.then((position) => {
+    if (!line.exists() || !getPlayerName()) return;
+    line.color = position ? YELLOW : GRAY;
+    line.text = position ? t("{trophy} {n}º lugar no ranking de hoje!", { n: position }) : t("Sem o ranking de hoje agora");
+  });
+
+  // Uma saída só, por qualquer botão
+  let left = false;
+  const once = (go) => () => {
+    if (left) return;
+    left = true;
+    go();
+  };
+  const retry = once(playDaily);
+  const toMenu = once(() => k.go("menu"));
+  addButton(t("TENTAR DE NOVO"), k.vec2(CX - 136, 374), retry, { width: 240, height: 48, tone: "orange", first: true });
+  addButton(`${ICON.trophy} RANKING`, k.vec2(CX + 136, 374), once(() => k.go("ranking", { mode: "daily", highlight: data.runId })), {
+    width: 240,
+    height: 48,
+    tone: "dim",
+  });
+  addButton(t("MENU"), k.vec2(CX, 430), toMenu, { width: 200, height: 40, tone: "dim" });
+  onConfirm(retry);
+  onBack(toMenu);
 }
 
 // ==================== VITÓRIA (todos os níveis) ====================

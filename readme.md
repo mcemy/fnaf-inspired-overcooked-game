@@ -140,7 +140,7 @@ Everyone plays on their own device:
 
 <h2 id="ranking" align="center"><img src="docs/art/title-ranking.png" alt="World ranking" width="820"></h2>
 
-Type a **name of up to 4 characters**, arcade style, and compete in the top 10 for solo, endless and co-op.
+Type a **name of up to 4 characters**, arcade style, and compete in the top 10 for solo, endless and co-op. The **TODAY** tab has the **daily challenge**: the same shift for everyone that day, with its own ranking.
 
 <div align="center">
 <img src="docs/screenshots/level-complete.png" alt="Level complete screen with stars and score" width="49%">
