@@ -560,7 +560,7 @@ function lids(mode) {
 load("stage-lids", range(3).map(lids));
 
 // O mesmo Freddy, dourado e com os olhos vazios (src/secrets.js)
-export const GOLDEN_FUR = { d: "a", b: "o", S: "c", T: "y" };
+export const GOLDEN_FUR = { d: "A", b: "O", S: "L", T: "L" };
 export function goldenFreddy() {
   return freddyBody()
     .stamp(freddyFace(), 0, 0)

@@ -220,7 +220,7 @@ const LOOKS = {
 
   golden: {
     accent: "v",
-    fur: { d: "a", b: "o", S: "c", T: "y", w: "k", B: "k", C: "w" },
+    fur: { d: "A", b: "O", S: "L", T: "L", w: "k", B: "k", C: "w" },
     wear(p, { h, accent, frame }) {
       bowTie(p, h, accent, "w");
       topHat(p, h, accent);
