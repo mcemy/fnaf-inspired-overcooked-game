@@ -113,8 +113,12 @@ export function registerLocalScene() {
       });
       k.setData(NAMES_KEY, Array.from(names, (name) => name ?? ""));
       playSfx("start");
-      const level = story ? storyLevel("crew") : 1;
-      playLevel({ level, totalScore: 0, stars: [], runId: newRunId(), local: true, roster, story }, null, goTo);
+      // No Normal, escolhe o nível entre os que já abriu jogando sozinho
+      if (!story) {
+        goTo("levels", { roster });
+        return;
+      }
+      playLevel({ level: storyLevel("crew"), totalScore: 0, stars: [], runId: newRunId(), local: true, roster, story }, null, goTo);
     };
 
     // ---------- O que cada um aperta ----------

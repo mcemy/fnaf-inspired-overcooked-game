@@ -259,6 +259,7 @@ const EN = {
   '"Dá para ficar mais um pouquinho?"': '"Could you stay a little longer?"',
   "Hora extra não remunerada.": "Unpaid overtime.",
   "Hora extra": "Overtime",
+  "Só jogando sozinho!": "Solo only!",
   // Flashbacks (src/scenes/flashback.js)
   "MESAS {n}/3": "TABLES {n}/3",
   "MESA: ???": "TABLE: ???",

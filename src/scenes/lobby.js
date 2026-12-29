@@ -294,7 +294,12 @@ function showRoom(session) {
     }
     playSfx("start");
     const { story, level } = session.mode ?? {};
-    playLevel({ level: story ? level : 1, totalScore: 0, stars: [], runId: newRunId(), story: !!story }, session);
+    // No Normal, o host escolhe o nível entre os que já abriu jogando sozinho
+    if (!story) {
+      k.go("levels", { session });
+      return;
+    }
+    playLevel({ level, totalScore: 0, stars: [], runId: newRunId(), story: true }, session);
   };
 
   addShop(MID);

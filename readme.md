@@ -149,6 +149,8 @@ On a TV or in the computer app, pick **SAME SCREEN** to play with 2 to 4 people 
 
 The level ends with everyone's points, and each player gets their own row in the co-op ranking.
 
+In Normal mode, pressing **START** opens the level select: whoever set up the game picks any level they have already reached playing solo, online or on the same screen.
+
 <h2 id="online" align="center"><img src="docs/art/title-online.png" alt="Online co-op" width="820"></h2>
 
 Run the same kitchen with your friends, each one on their own device and with their own hat color.

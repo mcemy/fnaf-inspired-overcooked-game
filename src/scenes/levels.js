@@ -12,7 +12,7 @@ import { newRunId } from "../ranking.js";
 import { reachedLevel, bestStars, nightmareStars } from "../progress.js";
 import { nightmareSettings } from "../nightmare.js";
 import { drawPlush } from "../apparitions.js";
-import { enterScene, makeGoOnce, starRow, addCoinCounter } from "./common.js";
+import { enterScene, makeGoOnce, starRow, addCoinCounter, playLevel } from "./common.js";
 import { Pix } from "../pixel.js";
 import { textPix } from "../font.js";
 import { freddy, spr, put, shadow, grow, range, picture } from "../story/kit.js";
@@ -37,9 +37,13 @@ const levelsOf = (page) => LEVELS.map((_, i) => i + 1).filter((level) => pageOf(
 const SWIPE = 70;
 
 export function registerLevelsScene() {
-  // ==================== ESCOLHER O NÍVEL (solo) ====================
-  // Só dá para jogar até onde a pessoa já chegou
-  k.scene("levels", () => {
+  // ==================== ESCOLHER O NÍVEL ====================
+  // Só dá para jogar até onde a pessoa já chegou. No Normal com mais gente, quem cria a
+  // partida escolhe aqui também, entre os que já abriu: session (sala online, só o host)
+  // ou roster (mesma tela, src/scenes/local.js).
+  k.scene("levels", ({ session = null, roster = null } = {}) => {
+    const crew = Boolean(session || roster);
+    const people = session ? session.players.length : roster ? roster.length : 1;
     enterScene({ inGame: false });
     playMusic("menu");
     addBackdrop();
@@ -57,9 +61,18 @@ export function registerLevelsScene() {
     const goTo = makeGoOnce();
     const play = (level) => {
       if (level === null) return;
+      // O pesadelo é só de quem joga sozinho
+      if (level === SECRET && crew) {
+        playSfx("error");
+        showFeedback(t("Só jogando sozinho!"), k.vec2(cardX(COLUMNS), MIDDLE), { color: RED, duration: 1.4 });
+        return;
+      }
       playSfx("start");
+      const data = { level, totalScore: 0, stars: [], runId: newRunId() };
       if (level === SECRET) goTo("game", { nightmare: true });
-      else goTo("game", { level, totalScore: 0, stars: [], runId: newRunId() });
+      else if (session) playLevel(data, session);
+      else if (roster) playLevel({ ...data, local: true, roster }, null, goTo);
+      else goTo("game", data);
     };
     const isOpen = (level) => (level === SECRET ? secretFound : level >= 1 && level <= reached);
     const select = (level) => {
@@ -207,7 +220,7 @@ export function registerLevelsScene() {
         draw() {
           if (selected === null) return;
           const secret = selected === SECRET;
-          const { maxTime, thresholds } = secret ? nightmareSettings() : levelSettings(selected, 1);
+          const { maxTime, thresholds } = secret ? nightmareSettings() : levelSettings(selected, people);
           const clock = `${Math.floor(maxTime / 60)}:${String(maxTime % 60).padStart(2, "0")}`;
           const goal = t(secret ? "{moon} PESADELO · meta: {n} receitas pra {star}" : "NÍVEL {level} · meta: {n} receitas pra {star}", {
             level: selected,
@@ -223,9 +236,10 @@ export function registerLevelsScene() {
       },
     ]);
 
-    const back = () => goTo("menu");
+    // Com mais gente, volta para a sala (a loja fica lá)
+    const back = () => (session ? goTo("lobby", { session }) : roster ? goTo("local") : goTo("menu"));
     const shop = () => goTo("shop", { tab: "powerups", back: "levels" });
-    addButton(t("{cart} LOJA"), k.vec2(682, 460), shop, { width: 156, height: 40, tone: "blue" });
+    if (!crew) addButton(t("{cart} LOJA"), k.vec2(682, 460), shop, { width: 156, height: 40, tone: "blue" });
     addButton(t("VOLTAR"), k.vec2(844, 460), back, { width: 156, height: 40, tone: "dim" });
 
     const arrows = { left: previous, right: next, up: () => jump(-1), down: () => jump(1) };
