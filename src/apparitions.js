@@ -54,42 +54,65 @@ function riffShadow(frame) {
 load("riff-shadow", range(3).map(riffShadow));
 
 // ---------- Pelúcia dourada ----------
-// Sentada no chão. O ponto de luz dos olhos é desenhado à parte: segue alguém.
-export const PLUSH = { width: 30, height: 34, originX: 15, originY: 21 };
-const PLUSH_EYES = [6, 19];
-const PLUSH_EYE_Y = 9;
+// A que a criança esqueceu: redonda, de rosto neutro, na mostarda dos dourados e com
+// cartola e gravata pretas. O ponto de luz dos olhos é desenhado à parte: segue alguém.
+export const PLUSH = { width: 40, height: 50, originX: 20, originY: 38 };
+// Canto de cima à esquerda do ponto de cada olho, olhando para o meio
+const PLUSH_EYES = [13, 23];
+const PLUSH_EYE_Y = 19;
 
-function plush() {
-  const p = new Pix(PLUSH.width, PLUSH.height);
-  // Orelhas, corpo e barriga
-  [[3, 5], [20, 22]].forEach(([x, inner]) => p.ell(x, 5, x + 6, 11, "a").ell(inner, 7, inner + 2, 9, "c"));
-  p.ell(8, 18, 21, 31, "a").shade(8, 25, 21, 31, "o", 0.5);
-  p.ell(11, 21, 18, 30, "c");
-  // Braços moles e pernas curtas, com a sola virada para a frente
-  [[4, 21], [20, 21]].forEach(([x, y]) => p.ell(x, y, x + 5, y + 8, "a").shade(x, y + 5, x + 5, y + 8, "o", 0.5));
-  [3, 18].forEach((x) => p.ell(x, 25, x + 8, 32, "o").ell(x, 24, x + 8, 31, "a").ell(x + 2, 26, x + 6, 30, "c"));
-
-  // Cabeça grande e focinho
-  p.ell(4, 6, 25, 22, "a");
-  p.shade(4, 17, 25, 22, "o", 0.5, ["a"]).shade(7, 8, 13, 11, "y", 0.5, ["a"]);
-  p.ell(9, 14, 20, 21, "c");
-  p.rect(13, 14, 16, 15, "k").px(14, 14, "s");
-  // Boca e costuras de linha
-  p.rect(14, 16, 14, 18, "b").rect(11, 19, 18, 19, "b");
-  [11, 14, 18].forEach((x) => p.px(x, 20, "b"));
-  [23, 25, 27, 29].forEach((y) => p.px(14, y, "d"));
-  [[22, 11], [23, 13], [22, 15]].forEach(([x, y]) => p.px(x, y, "d").px(x + 1, y, "d"));
-
-  // Olhos de botão
-  PLUSH_EYES.forEach((x) => p.rect(x, PLUSH_EYE_Y, x + 4, PLUSH_EYE_Y + 4, "k", 1));
-
-  // Gravata e cartola roxas
-  p.rect(10, 22, 12, 25, "v").rect(17, 22, 19, 25, "v").rect(13, 23, 16, 24, "h");
-  p.rect(9, 6, 20, 7, "v").rect(11, 1, 18, 5, "v").rect(11, 5, 18, 5, "k").rect(12, 2, 12, 3, "R");
-
-  return p.outlined("k");
-}
-load("golden-plush", plush());
+const PLUSH_ART = `
+  .............kkkkkkkkkkkkkk.............
+  ............knppnnnnnnnnnnnk............
+  ............knppnnnnnnnnnnnk............
+  ............knppnnnnnnnnnnnk............
+  ............knppnnnnnnnnnnnk............
+  ............knppnnnnnnnnnnnk............
+  ............knppnnnnnnnnnnnk............
+  ............knnnnnnnnnnnnnnk............
+  ...........kkkkkkkkkkkkkkkkkk...........
+  .....kkkkkknppppppppppppppppnkkkkkk.....
+  ....kAAAAAknnnnnnnnnnnnnnnnnnkAAAAAk....
+  ...kAAAAAAknnnnnnnnnnnnnnnnnnkAAAAAAk...
+  ..kAAAOOOOkkkkkkkkkkkkkkkkkkkkOOOOAAAk..
+  .kAAAOOOOkAAAAAAAAAAAAAAAAAAAAkOOOOAAAk.
+  .kAAOOOOOkAAAAAAAAAAAAAAAAAAAAkOOOOOAAk.
+  .kAAOOOOOkAAkkkkkAAAAAAkkkkkAAkOOOOOAAk.
+  .kAAOOOOOkAAAAAAAAAAAAAAAAAAAAkOOOOOAAk.
+  .kAAAOOOOkAAAAAAAAAAAAAAAAAAAAkOOOOAAAk.
+  ..kAAAOOOkAAAkkkkAAAAAAkkkkAAAkOOOAAAk..
+  ...kAAAAAkAAkkkkkkAAAAkkkkkkAAkAAAAAk...
+  ....kAAAAkAkkkkkkkkAAkkkkkkkkAkAAAAk....
+  .....kkkkkAkkkkkkkkAAkkkkkkkkAkkkkk.....
+  .........kAAkkkkkkkkkkkkkkkkAAk.........
+  ........kAALLkkkkkkkkkkkkkkLLAAk........
+  .......kAALLLLLLLLkkkkLLLLLLLLAAk.......
+  ......kAALLkLkLLLLLLLLLLLLkLkLLAAk......
+  ......kAALLLLLLLLLLAALLLLLLLLLLAAk......
+  .......kAALkLLLLLLLAALLLLLLLkLAAk.......
+  ........kAALLLLLLLLAALLLLLLLLAAk........
+  ....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....
+  ...kAAAAAAkkAAAAAAAAAAAAAAAAkkAAAAAAk...
+  ..kAAAAAAAkAAAAAAAAAAAAAAAAAAkAAAAAAAk..
+  .kAAAAAAAAAkkkOOOOOOOOOOOOkkkAAAAAAAAAk.
+  kAAAAAAAAAAAkkkkkkkkkkkkkkkkAAAAAAAAAAAk
+  kAAAAAAAAAAAkpppkkkhhkkkpppkAAAAAAAAAAAk
+  kAAAAAAAAAAAkpppkkkhhkkkpppkAAAAAAAAAAAk
+  kAAAAAkkkkkkkpppkkkkkkkkpppkkkkkkkAAAAAk
+  .kAAkkAAAAAAkkkkLLLLLLLLLkkkAAAAAAkkAAk.
+  ..kkAAAAAAAAkAkLLLLLLLLLLkAkAAAAAAAAkk..
+  ..kAAAAAAAAAAAAkLLLLLLLLkAAAAAAAAAAAAk..
+  ..kAAALLLLLAAAAkLLLLLLLLkAAAALLLLLAAAk..
+  .kAAALLLLLLLAAAAkLLLLLLkAAAALLLLLLLAAAk.
+  .kAALLLLLLLLLAAAkLLLLLLkAAALLLLLLLLLAAk.
+  .kAALLLLLLLLLAAAkALALALkAAALLLLLLLLLAAk.
+  .kAALLLLLLLLLAAAkLALALAkAAALLLLLLLLLAAk.
+  ..kALLLLLLLLLAAkLALALALAkAALLLLLLLLLAk..
+  ..kAOLLLLLLLOAOkAAALALAAkOAOLLLLLLLOAk..
+  ...kAOLLLLLOAOkkkAAAAAAkkkOAOLLLLLOAk...
+  ....kkOAOAOAkk...kkkkkk...kkAOAOAOkk....
+  ......kkkkkk................kkkkkk......`;
+load("golden-plush", Pix.from(PLUSH_ART));
 
 // target: para onde ela olha
 export function drawPlush({ x, y }, target) {
@@ -97,7 +120,7 @@ export function drawPlush({ x, y }, target) {
   drawCharacter("golden-plush", PLUSH, 0, 1, { x, y });
   const top = y + (PLUSH_EYE_Y - PLUSH.originY) * PX;
   const angle = Math.atan2(target.y - top, target.x - x);
-  const look = (amount) => Math.round(1.5 + amount * 1.2) * PX;
+  const look = (amount) => Math.round(1 + amount * 1.2) * PX;
   PLUSH_EYES.forEach((eye) => {
     const left = x + (eye - PLUSH.originX) * PX;
     box(snap(left + look(Math.cos(angle))), snap(top + look(Math.sin(angle))), PX * 2, PX * 2, C.white);
