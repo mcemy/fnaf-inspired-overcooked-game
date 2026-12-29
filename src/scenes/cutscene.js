@@ -162,9 +162,11 @@ export function registerCutsceneScene() {
           const now = frames()[frame];
           if (!now) return;
           if (sprites[frame]) drawSpriteAt(sprites[frame], 0, 0);
-          // Tarjas de cinema, com a fala embaixo
-          k.drawRect({ pos: k.vec2(0, 0), width: 1000, height: 20, color: BLACK });
-          k.drawRect({ pos: k.vec2(0, 424), width: 1000, height: 76, color: BLACK });
+          // Tarjas de cinema, com a fala embaixo (full: o desenho ocupa a tela toda)
+          if (!now.full) {
+            k.drawRect({ pos: k.vec2(0, 0), width: 1000, height: 20, color: BLACK });
+            k.drawRect({ pos: k.vec2(0, 424), width: 1000, height: 76, color: BLACK });
+          }
           // A fala fica no meio da tarja; com o texto menor, ela sobe para caber os dois
           const said = { text: t(now.text ?? ""), width: 800, align: "center", color: WHITE };
           const height = now.text ? textHeight(said) : 0;

@@ -40,6 +40,7 @@ import {
   addKeyHint,
 } from "../ui.js";
 import { onBack, onConfirm } from "../nav.js";
+import { setLetters, reasonsFor } from "../fired.js";
 import {
   best,
   recordRun,
@@ -127,6 +128,16 @@ const flashbackFits = (data) => data.story && !isCrew(data) && !data.nightmare &
 
 // O que a partida local leva de um nível para o outro. No online, quem leva é a sala.
 const localCrew = ({ local, roster }) => (local ? { local, roster } : {});
+
+// As cartas de demissão deste aparelho: a própria no online, todas na mesma tela
+function lettersFor(data, session) {
+  const roster = data.roster ?? [];
+  const mine = session ? roster.filter((p) => p.id === session.selfId) : roster;
+  return mine.map((p) => {
+    const entry = (data.standings ?? []).find((e) => e.id === p.id) ?? {};
+    return { name: p.name ?? entry.name ?? "", skin: p.skin ?? "classic", reasons: reasonsFor(entry) };
+  });
+}
 
 // Os pontos do nível viram moedas da loja. Na sala, cada um ganha pelos próprios pontos;
 // na partida local, os do time vão para este aparelho.
@@ -293,9 +304,12 @@ export function registerResultScenes() {
 
     // O nível 10 é um final (dali segue a hora extra), e o 15 é o último
     if (data.level === FINALE || data.level >= LEVELS.length) {
-      // Na História, o final do nível 10 entra antes da vitória. Quem não é host espera
-      // aqui: o host leva a sala para a cena e depois de volta para cá.
-      const ending = data.story && !data.ended ? scenesAfter(data.level) : [];
+      // Na História, o final do nível 10 entra antes da vitória, e no 15 (nos dois modos)
+      // vêm o jornal e a carta de demissão (src/fired.js). Quem não é host espera aqui:
+      // o host leva a sala para a cena e depois de volta para cá.
+      const last = data.level >= LEVELS.length;
+      if (last && !data.ended) setLetters(lettersFor(data, session));
+      const ending = data.ended ? [] : [...(data.story ? scenesAfter(data.level) : []), ...(last ? ["fired"] : [])];
       if (ending.length) {
         if (role !== "client") {
           const { session: _, ...rest } = data;

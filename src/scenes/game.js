@@ -66,6 +66,7 @@ import { addPhone } from "../phone.js";
 import { addNews, NEWS_AT } from "../news.js";
 import { addStaffDoor, partyDone, finishParty } from "../door.js";
 import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
+import { noMisdeeds, addMisdeeds } from "../fired.js";
 import {
   applyPetSnap,
   createPet,
@@ -1063,9 +1064,14 @@ function gameScene({
   const levelStats = new Map(
     team.map((info) => [
       info.id,
-      { id: info.id, name: info.name, color: info.color, points: 0, pizzas: 0 },
+      { id: info.id, name: info.name, color: info.color, points: 0, pizzas: 0, ...noMisdeeds() },
     ]),
   );
+  // O que cada um aprontou, para a carta de demissão do nível 15 (src/fired.js)
+  const misdeed = (id, kind) => {
+    const entry = levelStats.get(id);
+    if (entry) entry[kind] += 1;
+  };
 
   function touch(item, p) {
     if (!item.by) item.by = [];
@@ -1264,6 +1270,7 @@ function gameScene({
       case "trash":
         if (p.heldItem) {
           p.heldItem = null;
+          misdeed(p.pid, "trash");
           fxFor(p, "sfx", { name: "trash" });
           stationFeedback(station, ICON.trash, "GRAY");
         }
@@ -1337,6 +1344,7 @@ function gameScene({
     }
 
     const hit = HITS[a.type];
+    if (a.type === "taylor") misdeed(p.pid, "chicken");
     const dropped = a.type === "turbo" && p.heldItem;
     if (dropped) p.heldItem = null;
     p.stun = hit.stun;
@@ -1501,6 +1509,7 @@ function gameScene({
         ...e,
         points: (prev?.points ?? 0) + e.points,
         pizzas: (prev?.pizzas ?? 0) + e.pizzas,
+        ...addMisdeeds(prev, e),
       });
     });
     return { levelBoard, standings: [...total.values()].sort(byPoints) };
@@ -2031,6 +2040,7 @@ function gameScene({
       }
       if (burnProgress >= 1) {
         oven.item.burnt = true;
+        (oven.item.by ?? []).forEach((id) => misdeed(id, "burnt"));
         fx("sfx", { name: "error" });
         stationFeedback(station, "QUEIMOU!", "RED");
       }
@@ -2050,6 +2060,7 @@ function gameScene({
 
       if (orders[i].timeLeft <= 0) {
         orders.splice(i, 1);
+        levelStats.forEach((entry) => (entry.lost += 1));
         combo = 0;
         fx("sfx", { name: "error" });
         fx("shake", { n: 15 });

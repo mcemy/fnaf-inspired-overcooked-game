@@ -7,7 +7,7 @@ import { clock, six, ring, unmask, dinner } from "./ending.js";
 import { worker } from "./art.js";
 
 // ==================== AS CUTSCENES DA HISTÓRIA ====================
-// Cada quadro: { art, text, small, time, sfx, music, windDown } (src/scenes/cutscene.js).
+// Cada quadro: { art, text, small, time, sfx, music, windDown, full } (src/scenes/cutscene.js).
 // frames(ctx) recebe { crew }: na História com mais gente, [skin, cor] de cada pessoa.
 
 // ---------- Abertura: antes do nível 1 ----------

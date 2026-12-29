@@ -143,6 +143,11 @@ const SFX = {
     tone(sfxBus, { at, freq: 196, length: 0.13, gain: 0.2 });
     tone(sfxBus, { at: at + 0.14, freq: 131, length: 0.26, gain: 0.2 });
   },
+  // Carimbo batendo no papel (a carta de demissão)
+  stamp: (at) => {
+    tone(sfxBus, { at, freq: 140, to: 45, length: 0.14, gain: 0.5, wave: "triangle" });
+    noise(sfxBus, { at, length: 0.07, gain: 0.22, highpass: 500 });
+  },
   trash: (at) => {
     tone(sfxBus, { at, freq: 320, to: 90, length: 0.16, gain: 0.18 });
     noise(sfxBus, { at: at + 0.1, length: 0.12, gain: 0.16 });

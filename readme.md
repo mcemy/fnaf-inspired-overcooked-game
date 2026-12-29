@@ -114,7 +114,7 @@ There are **10 levels**, plus **5 overtime levels**, and each one lasts until th
   <tr><td align="center"><b>15</b></td><td align="center">5:00</td><td align="center">8</td><td align="center">13</td><td align="center">16</td><td>Double shift: all of it at once</td></tr>
 </table>
 
-Level 10 is still an ending: the victory screen has an **OVERTIME** button that keeps the same run going into level 11. If you already beat level 10 before, level 11 is waiting for you.
+Level 10 is still an ending: the victory screen has an **OVERTIME** button that keeps the same run going into level 11. If you already beat level 10 before, level 11 is waiting for you. Level 15 has an ending of its own, and the management has a few words about how you worked.
 
 You need at least **one star** to reach the next level. Finish a shift with zero stars and Freddy comes to say hi.
 
