@@ -31,6 +31,9 @@ import {
   RIFF_PENALTY,
   INGREDIENT_ICONS,
   RECIPES,
+  MYSTERY,
+  MYSTERY_CHANCE,
+  recipeOf,
   LEVELS,
   levelSettings,
 } from "../config.js";
@@ -58,7 +61,7 @@ import { BELT, BEAM, BEAM_BIG } from "../sprites.js";
 import { box, drawBox, drawBar, drawFreddy, drawShade } from "../draw.js";
 import { sceneSprite, drawThemeAir } from "../themes.js";
 import { dressedScare } from "../costumes.js";
-import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare } from "../secrets.js";
+import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from "../secrets.js";
 import { addPhone } from "../phone.js";
 import {
   applyPetSnap,
@@ -239,6 +242,7 @@ function gameScene({
   // O host executa o efeito e repassa para a sala. O texto vai em português, com
   // os valores à parte, e cada aparelho traduz.
   const FX = {
+    secret: ({ id, x, y }) => discover(k.vec2(x, y), id),
     text: ({ text, vars, x, y, color, scale, duration, rise }) =>
       showFeedback(t(text, vars), k.vec2(x, y), { color, scale, duration, rise }),
     sfx: ({ name }) => playSfx(name),
@@ -883,11 +887,14 @@ function gameScene({
       (i) => RECIPES[i].from <= cfg.tier,
     );
     const only = RECIPES.indexOf(mod("only", null));
-    const recipeIndex = only >= 0 ? only : unlocked[Math.floor(Math.random() * unlocked.length)];
+    // O cliente "???": nunca dois de uma vez, e nem no pesadelo ou no infinito
+    const mystery =
+      only < 0 && !nightmare && !endless && cfg.tier >= MYSTERY.from && !orders.some((o) => o.recipeIndex < 0) && Math.random() < MYSTERY_CHANCE;
+    const recipeIndex = mystery ? -1 : only >= 0 ? only : unlocked[Math.floor(Math.random() * unlocked.length)];
     // O café é para os clientes: se alguém trouxe, vale para os pedidos do time
     const coffee = [...players.values()].some((p) => p.perks.has("coffee"));
     const patience = cfg.orderTimeFactor * (coffee ? 1.15 : 1);
-    const time = Math.round(RECIPES[recipeIndex].time * patience);
+    const time = Math.round(recipeOf(recipeIndex).time * patience);
     orders.push({ recipeIndex, timeLeft: time, maxTime: time });
   }
 
@@ -949,7 +956,8 @@ function gameScene({
         const compact = height < 78;
 
         orders.forEach((order, i) => {
-          const recipe = RECIPES[order.recipeIndex];
+          const recipe = recipeOf(order.recipeIndex);
+          const mystery = order.recipeIndex < 0;
           const y = top + i * step;
           const width = panelWidth - 14;
           const progress = Math.max(0, order.timeLeft / order.maxTime);
@@ -957,10 +965,18 @@ function gameScene({
           const barColor = progress > 0.5 ? GREEN : progress > 0.25 ? YELLOW : RED;
 
           drawBox(centerX, y + height / 2, width, height, {
-            fill: C.dusk,
-            border: urgent && frameAt(6, 2) ? RED : C.haze,
+            fill: mystery ? C.violet : C.dusk,
+            border: urgent && frameAt(6, 2) ? RED : mystery ? C.yellow : C.haze,
             line: PX,
           });
+          // Duas velinhas no cartão dela
+          if (mystery) {
+            [centerX - width / 2 + 14, centerX + width / 2 - 18].forEach((x, side) => {
+              box(snap(x), y + 18, PX * 2, PX * 7, C.pink);
+              box(snap(x), y + 12, PX * 2, PX * 3, C.yellow);
+              box(snap(x) + (frameAt(5, 2, side) ? PX : 0), y + 10, PX, PX, C.orange);
+            });
+          }
           const icons = recipe.ingredients.map((ing) => INGREDIENT_ICONS[ing]).join("");
           const barWidth = snap((width - 24) / 2) * 2;
           const barX = snap(centerX - barWidth / 2);
@@ -971,7 +987,7 @@ function gameScene({
             drawBar(barX, y + height - 8, barWidth, 4, progress, barColor);
             return;
           }
-          drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 16) });
+          drawText({ text: t(recipe.name), pos: k.vec2(centerX, y + 16), color: mystery ? YELLOW : WHITE });
           drawText({ text: icons, pos: k.vec2(centerX + 1, y + 42) });
           drawBar(barX, y + 60, barWidth, 6, progress, barColor);
           drawText({
@@ -1055,7 +1071,7 @@ function gameScene({
     const heldIng = [...item.ingredients].sort().join(",");
     const orderIndex = orders.findIndex(
       (order) =>
-        [...RECIPES[order.recipeIndex].ingredients].sort().join(",") ===
+        [...recipeOf(order.recipeIndex).ingredients].sort().join(",") ===
         heldIng,
     );
 
@@ -1067,7 +1083,10 @@ function gameScene({
       return;
     }
 
-    const base = RECIPES[orders[orderIndex].recipeIndex].points;
+    const mystery = orders[orderIndex].recipeIndex < 0;
+    // Achou o cliente "???": vale para quem entregou, no aparelho dela
+    if (mystery) fxFor(p, "secret", { id: "mystery", x: KITCHEN_RIGHT / 2, y: 330 });
+    const base = recipeOf(orders[orderIndex].recipeIndex).points;
     const pts = Math.round(base * cfg.pointsFactor * mod("points", 1)) + combo * 10;
     const starsBefore = starsFor(completedRecipes, cfg.thresholds);
     touch(item, p);

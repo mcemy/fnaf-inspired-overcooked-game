@@ -222,6 +222,19 @@ export const INGREDIENT_ICONS = {
 };
 
 // from: a partir de qual nível a pizza aparece nos pedidos
+// O cliente "???" (segredo): às vezes, a partir do nível com milho, chega um pedido sem
+// nome. É a Nina, e é sempre a mesma pizza de aniversário. Paga muito bem.
+// Nos pedidos ele tem o índice -1 (recipeOf).
+export const MYSTERY = {
+  name: "???",
+  ingredients: ["dough", "sauce", "cheese", "cheese", "corn"],
+  time: 60,
+  points: 500,
+  from: 2,
+};
+export const MYSTERY_CHANCE = 0.05;
+export const recipeOf = (index) => (index < 0 ? MYSTERY : RECIPES[index]);
+
 export const RECIPES = [
   {
     name: "Margherita",

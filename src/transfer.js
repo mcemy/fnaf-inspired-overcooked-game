@@ -71,7 +71,7 @@ function merge(data) {
   const scenes = [...new Set([...seenScenes(), ...list(data.scenes).filter(isSceneId)])].slice(0, 100);
   if (scenes.length) k.setData("scenes", scenes);
 
-  const secrets = ["shadow", "message", "golden", "nightmare", "phone"];
+  const secrets = ["shadow", "message", "golden", "nightmare", "phone", "mystery"];
   const found = union(k.getData("secrets", null) ?? [], data.secrets, secrets);
   if (found.length) k.setData("secrets", found);
 
