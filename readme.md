@@ -1,10 +1,8 @@
 <div align="center">
 
-<a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign" width="820"></a>
+<a href="https://fnaf-pizza.vercel.app"><img src="docs/art/banner.gif" alt="FNAF Pizza Kitchen: Freddy behind a conveyor belt full of pizzas, under a flickering neon sign. Click to play" width="820"></a>
 
 A co-op cooking game for 1 to 8 players, in English and Portuguese. Play it in the browser or [install it](#install) on your computer, phone or TV.
-
-<a href="https://fnaf-pizza.vercel.app"><img src="docs/art/button-play.png" alt="Play now" width="300"></a>
 
 [How to play](#how-to-play) · [Animatronics](#animatronics) · [Stars](#stars) · [Endless & shop](#shop) · [Same screen](#same-screen) · [Online co-op](#online) · [Install](#install) · [World ranking](#ranking) · [Controls](#controls) · [Run locally](#run) · [Tech stack](#tech)
 
@@ -241,7 +239,5 @@ A fan project made for learning, not affiliated with *Overcooked* or *Five Night
 <div align="center">
 
 <a href="https://fnaf-pizza.vercel.app"><img src="docs/art/continue.gif" alt="Continue? Press here to play" width="820"></a>
-
-<sub>Psst: try clicking Freddy's nose on the start screen. It's not the only secret in here. And if you see a golden plush in a corner, <b>don't</b> double-click it. The ★ button opens the album, with hints, cutscenes and certificates for how you play, good or terrible.</sub>
 
 </div>
