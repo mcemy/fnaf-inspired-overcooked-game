@@ -5,8 +5,9 @@ import { OPTIONS, hash, json, overLimit, redis, route, withDatabase } from "./_l
 // POST /api/ranking            -> registra a pontuação de uma partida
 //
 // Cada modo tem o próprio ranking. O número é o máximo de estrelas de uma partida:
-// no infinito não há último nível, então o teto é bem folgado.
-const MAX_STARS = { solo: 30, coop: 30, endless: 3000 };
+// 15 níveis com 3 estrelas cada (os 10 e mais 5 da hora extra). No infinito não há
+// último nível, então o teto é bem folgado.
+const MAX_STARS = { solo: 45, coop: 45, endless: 3000 };
 const MODES = new Set(Object.keys(MAX_STARS));
 const TOP = 10;
 // Guarda mais que o top 10 para poder dizer "você ficou em 37º"
