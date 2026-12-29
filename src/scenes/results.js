@@ -53,6 +53,7 @@ import { earnCoins } from "../shop.js";
 import { dressedFreddy } from "../costumes.js";
 import { recordLevel, recordNightmare, nightmareStars } from "../progress.js";
 import { recordStory, scenesAfter } from "../story.js";
+import { seenFlashbacks, nextFlashback } from "./flashback.js";
 import { isCalm } from "../settings.js";
 import { NIGHTMARE } from "../nightmare.js";
 import {
@@ -116,6 +117,12 @@ function saveRun(data, score, stars) {
 
 // Mais de uma pessoa jogando: na sala online ou na mesma tela
 const isCrew = (data) => Boolean(data.session || data.local);
+
+// Flashbacks (src/scenes/flashback.js), só no solo da História: às vezes depois de um
+// game over, e quem passou dos níveis 3, 6 e 9 sem ver o daquela parte vê ali
+const FLASH_CHANCE = 0.35;
+const FLASH_AT = { 3: 1, 6: 2, 9: 3 };
+const flashbackFits = (data) => data.story && !isCrew(data) && !data.nightmare && !data.endless;
 
 // O que a partida local leva de um nível para o outro. No online, quem leva é a sala.
 const localCrew = ({ local, roster }) => (local ? { local, roster } : {});
@@ -265,6 +272,11 @@ export function registerResultScenes() {
     if (data.nightmare) {
       playSfx("levelComplete");
       showNightmareResults(data);
+      return;
+    }
+    const owed = FLASH_AT[data.level];
+    if (flashbackFits(data) && owed && !data.flashed && !seenFlashbacks().includes(owed)) {
+      k.go("flashback", { id: owed, next: { scene: "levelcomplete", data: { ...data, flashed: true } } });
       return;
     }
     addBackdrop();
@@ -489,6 +501,11 @@ export function registerResultScenes() {
     // Depois de 1.6 segundos, tira o susto e mostra o resultado
     k.wait(1.6, () => {
       jumpscare.destroy();
+      const flash = flashbackFits(data) && Math.random() < FLASH_CHANCE ? nextFlashback() : null;
+      if (flash) {
+        k.go("flashback", { id: flash, next: { scene: "gameover", data: { ...data, settled: true } } });
+        return;
+      }
       if (data.nightmare) showNightmareResults(data);
       else showGameOverResults(data);
     });

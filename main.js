@@ -18,6 +18,7 @@ import { registerTransferScene } from "./src/scenes/transfer.js";
 import { registerModeScene } from "./src/scenes/mode.js";
 import { registerCutsceneScene } from "./src/scenes/cutscene.js";
 import { registerAlbumScene } from "./src/scenes/album.js";
+import { registerFlashbackScene } from "./src/scenes/flashback.js";
 import "./src/story/scenes.js";
 import "./src/story/dreams.js";
 import { syncGlobal } from "./src/ranking.js";
@@ -35,6 +36,7 @@ registerTransferScene();
 registerModeScene();
 registerCutsceneScene();
 registerAlbumScene();
+registerFlashbackScene();
 
 // ==================== START ====================
 initDevice();

@@ -233,6 +233,9 @@ const EN = {
   "Abertura": "Opening",
   "Sonho 1": "Dream 1",
   "SAÍDA": "EXIT",
+  // Flashbacks (src/scenes/flashback.js)
+  "MESAS {n}/3": "TABLES {n}/3",
+  "MESA: ???": "TABLE: ???",
   "Sonho 2": "Dream 2",
   "Sonho 3": "Dream 3",
   "Escolha uma cena para ver de novo.": "Pick a scene to watch again.",
