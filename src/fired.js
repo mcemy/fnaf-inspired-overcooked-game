@@ -3,7 +3,9 @@ import { Pix } from "./pixel.js";
 import { t } from "./i18n.js";
 import { ACTORS } from "./sprites.js";
 import { CUTSCENES } from "./story.js";
-import { newspaper, pinkSlip, stampMark, PHOTO, SCREEN } from "./papers.js";
+import { newspaper, pinkSlip, stampMark, overtimeCheck, PHOTO, SCREEN } from "./papers.js";
+import { ICON } from "./icons.js";
+import { getPlayerName } from "./ranking.js";
 import { freddy, big, picture } from "./story/kit.js";
 
 // ==================== FINAL DO NÍVEL 15: O JORNAL E A CARTA ====================
@@ -113,4 +115,38 @@ CUTSCENES.fired = {
       ...list.map((letter) => ({ art: () => picture(`fired-${key(letter)}`, () => fired(letter)), time: 5, sfx: "stamp", full: true })),
     ];
   },
+};
+
+// ==================== CHEQUE DE HORA EXTRA ====================
+// A primeira estrela no Pesadelo rende um cheque, como o da noite 6 de FNAF 1. É só
+// piada: as moedas da pessoa não mudam. Entra antes do resultado, uma vez só, e fica
+// no álbum.
+function check() {
+  const desk = new Pix(SCREEN.width, SCREEN.height).rect(0, 0, 499, 249, "K");
+  for (let y = 0; y < 250; y += 31) desk.rect(0, y, 499, y, "k");
+  for (let y = 0; y < 8; y++) desk.rect((y * 173 + 60) % 480, y * 31, (y * 173 + 60) % 480, y * 31 + 30, "k");
+  desk.shade(0, 0, 499, 249, "b", (x, y) => 0.75 - Math.hypot((x - 250) / 260, (y - 125) / 140));
+  desk.shade(0, 0, 499, 249, "k", (x, y) => Math.hypot((x - 250) / 300, (y - 125) / 160) - 0.55);
+  return drop(
+    desk,
+    overtimeCheck({
+      title: t("CHEQUE DE HORA EXTRA"),
+      number: "Nº 1987",
+      payLabel: t("Pague a"),
+      name: getPlayerName() || "FRED",
+      amountLabel: t("Valor"),
+      amount: t("3 moedas"),
+      extra: t("e uma fatia fria"),
+      memo: t("Desconto: aluguel da fantasia"),
+      stamp: `${ICON.coin} 3`,
+      signLabel: t("a gerência"),
+    }),
+    78,
+    42,
+  );
+}
+
+CUTSCENES.check = {
+  album: { name: "Hora extra paga", frame: 0 },
+  frames: () => [{ art: () => picture(`check-${getPlayerName()}`, check), time: 5, sfx: "coins", full: true }],
 };

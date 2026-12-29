@@ -282,6 +282,12 @@ export function registerResultScenes() {
     enterScene({ inGame: false, theme: data.nightmare ? NIGHTMARE : null });
     playMusic(null);
     if (data.nightmare) {
+      // A primeira estrela no Pesadelo rende o cheque de hora extra (src/fired.js)
+      const firstStar = starsFor(data.completedRecipes, data.thresholds) > 0 && (nightmareStars() ?? 0) < 1;
+      if (firstStar && !data.checked) {
+        k.go("cutscene", { ids: ["check"], next: { scene: "levelcomplete", data: { ...data, checked: true } } });
+        return;
+      }
       playSfx("levelComplete");
       showNightmareResults(data);
       return;
