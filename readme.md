@@ -24,7 +24,7 @@ Orders show up on the right. Build each pizza at the stations, starting with the
 - Deliver orders back to back to build a **combo** for bonus points.
 - The first time you play, a short **tutorial** guides you until you deliver your first pizza. In solo games the clock waits for you.
 
-When you play alone, on the same screen or in a room you create, you first pick **NORMAL** or **STORY**. Normal goes straight to the kitchen. Story plays cutscenes between levels and remembers where you stopped, once for solo games and once for group games. In an online room the host's choice counts for everyone, and the room shows it, like "STORY · LEVEL 3". Any button skips a cutscene. Online, everyone watches together, and a cutscene is skipped when more than half the room votes.
+When you play alone, on the same screen or in a room you create, you first pick **NORMAL** or **STORY**. Normal goes straight to the kitchen. Story plays cutscenes between levels and remembers where you stopped, once for solo games and once for group games. It starts with a cheerful pizzeria commercial that goes wrong: Freddy breaks down on stage, and a new employee has to put on his costume to serve the tables. In group games, everyone gets a costume of their own. In an online room the host's choice counts for everyone, and the room shows it, like "STORY · LEVEL 3". Any button skips a cutscene. Online, everyone watches together, and a cutscene is skipped when more than half the room votes.
 
 <h2 id="animatronics" align="center"><img src="docs/art/title-animatronics.png" alt="Animatronics" width="820"></h2>
 

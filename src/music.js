@@ -128,6 +128,39 @@ export const TRACKS = {
       },
     ],
   },
+
+  // Show da abertura (src/story/scenes.js): jingle de comercial, em dó maior.
+  // Na pane, a cutscene desafina e desacelera até parar (setMusicPitch, src/audio.js).
+  show: {
+    bpm: 132,
+    channels: [
+      {
+        wave: "pulse",
+        gain: 0.15,
+        steps: [
+          "C5 - E5 - G5 - E5 - C5 - E5 - G5 - - -",
+          "A5 - G5 - F5 - E5 - D5 - - - . . . .",
+          "B4 - D5 - F5 - D5 - B4 - D5 - F5 - - -",
+          "G5 - F5 - E5 - D5 - C5 - - - . . . .",
+        ],
+      },
+      {
+        wave: "triangle",
+        gain: 0.32,
+        steps: [
+          "C3 . G2 . C3 . G2 . C3 . G2 . C3 . G2 .",
+          "F2 . C3 . F2 . C3 . G2 . D3 . G2 . D3 .",
+          "G2 . D3 . G2 . D3 . G2 . D3 . G2 . D3 .",
+          "C3 . G2 . E2 . G2 . C3 . . . C3 . . .",
+        ],
+      },
+      {
+        wave: "noise",
+        gain: 0.18,
+        steps: [repeat("k . h . s . h . k . h . s . h h", 4)],
+      },
+    ],
+  },
 };
 
 const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

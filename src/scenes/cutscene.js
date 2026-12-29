@@ -1,6 +1,6 @@
 import { k, BLACK, GRAY, YELLOW, WHITE, drawText, drawSpriteAt, textHeight } from "../engine.js";
 import { t } from "../i18n.js";
-import { playSfx, playMusic } from "../audio.js";
+import { playSfx, playMusic, setMusicPitch, setMusicSpeed } from "../audio.js";
 import { onBack, takeOverPads } from "../nav.js";
 import { CUTSCENES, markSeen } from "../story.js";
 import { bindSession, enterScene, startLevelForAll } from "./common.js";
@@ -22,18 +22,22 @@ export function registerCutsceneScene() {
 
     const role = session ? session.role : "solo";
     const list = ids.filter((id) => CUTSCENES[id]);
+    // Com mais gente, algumas cenas mostram um funcionário para cada pessoa
+    const roster = session ? session.players : next.data?.roster;
+    const crew = roster?.length > 1 ? roster.map((p) => [p.skin ?? "classic", Math.max(0, p.color ?? 0)]) : null;
     let index = -1;
     let clock = 0;
     let frame = -1;
-    let sprite = null;
+    let all = [];
+    let sprites = [];
     let voted = false;
     let votes = 0;
     let done = false;
     // Host: quem já votou para pular a cena atual
     const voters = new Set();
 
-    const frames = () => CUTSCENES[list[index]]?.frames ?? [];
-    const length = () => frames().reduce((sum, f) => sum + f.time, 0);
+    const frames = () => all;
+    const length = () => all.reduce((sum, f) => sum + f.time, 0);
 
     function finish() {
       if (done) return;
@@ -63,6 +67,10 @@ export function registerCutsceneScene() {
         return;
       }
       markSeen(list[index]);
+      const def = CUTSCENES[list[index]];
+      all = typeof def.frames === "function" ? def.frames({ crew }) : def.frames;
+      // Os desenhos ficam prontos de uma vez, para a cena não engasgar no meio
+      sprites = all.map((f) => f.art?.() ?? null);
       if (role === "host") session.broadcast({ t: "scene", index });
     }
 
@@ -125,15 +133,22 @@ export function registerCutsceneScene() {
     k.onUpdate(() => {
       if (done || index >= list.length) return;
       clock += k.dt();
-      const all = frames();
       // Quadro de agora
       let at = 0;
       let i = 0;
       while (i < all.length - 1 && clock >= at + all[i].time) at += all[i++].time;
       if (i !== frame) {
+        // A música que estava desafinando para de vez
+        if (all[frame]?.windDown) playMusic(null);
         frame = i;
-        sprite = all[i]?.art() ?? null;
-        if (all[i]?.sfx) playSfx(all[i].sfx);
+        if ("music" in all[i]) playMusic(all[i].music);
+        if (all[i].sfx) playSfx(all[i].sfx);
+      }
+      // windDown: a música desafina e desacelera até o fim do quadro
+      if (all[i].windDown) {
+        const done = Math.min(1, (clock - at) / all[i].time);
+        setMusicPitch(1 - 0.45 * done);
+        setMusicSpeed(1 - 0.6 * done);
       }
       // Acabou sozinha. Online, quem não é host fica no último quadro até o host avisar.
       if (clock >= length() && role !== "client") show(index + 1);
@@ -146,7 +161,7 @@ export function registerCutsceneScene() {
           k.drawRect({ pos: k.vec2(0, 0), width: 1000, height: 500, color: BLACK });
           const now = frames()[frame];
           if (!now) return;
-          if (sprite) drawSpriteAt(sprite, 0, 0);
+          if (sprites[frame]) drawSpriteAt(sprites[frame], 0, 0);
           // Tarjas de cinema, com a fala embaixo
           k.drawRect({ pos: k.vec2(0, 0), width: 1000, height: 20, color: BLACK });
           k.drawRect({ pos: k.vec2(0, 424), width: 1000, height: 76, color: BLACK });

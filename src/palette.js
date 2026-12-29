@@ -1,4 +1,4 @@
-// ==================== PALETA (34 cores) ====================
+// ==================== PALETA (37 cores) ====================
 // Pizzaria dos anos 80 de madrugada. Tudo no jogo usa só estas cores.
 // A letra é como a cor aparece nos desenhos em texto (src/icons.js).
 export const PALETTE = {
@@ -43,6 +43,10 @@ export const PALETTE = {
   // só do Riff do pesadelo
   violet: ["V", "#4a1f86"],
   abyss: ["D", "#240e48"],
+  // dourados (o Freddy dourado e os olhos no escuro)
+  mustard: ["A", "#ba9828"],
+  oldgold: ["O", "#80641a"],
+  honey: ["L", "#e2c448"],
 };
 
 const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

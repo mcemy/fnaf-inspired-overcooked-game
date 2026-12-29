@@ -342,6 +342,7 @@ let track = null;
 let trackName = "";
 let trackBus = null;
 let speed = 1;
+let pitch = 1;
 let step = 0;
 let nextStepAt = 0;
 
@@ -363,7 +364,7 @@ function scheduleStep(at, stepLength) {
     }
     tone(trackBus, {
       at,
-      freq: frequency(hit.note),
+      freq: frequency(hit.note) * pitch,
       length: hit.length * stepLength * 0.95,
       gain,
       wave,
@@ -389,6 +390,7 @@ setInterval(pump, 60);
 // Pedir a trilha que já está tocando não recomeça ela; null para a música
 export function playMusic(name) {
   speed = 1;
+  pitch = 1;
   if (name === trackName) return;
   trackName = name;
   track = name ? parsed[name] : null;
@@ -406,6 +408,11 @@ export function playMusic(name) {
 
 export function setMusicSpeed(value) {
   speed = value;
+}
+
+// 1 é o tom normal; abaixo disso a música desafina para o grave
+export function setMusicPitch(value) {
+  pitch = value;
 }
 
 // O navegador só libera áudio depois de uma interação, então tentamos de novo a cada gesto

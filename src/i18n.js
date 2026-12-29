@@ -380,6 +380,16 @@ const EN = {
   "COMA PIZZA!": "EAT PIZZA!",
   "FECHADO": "CLOSED",
   "REABRIMOS!": "WE'RE BACK!",
+  "Boas notícias! A pizzaria mais divertida da cidade está de volta!": "Good news! The most fun pizzeria in town is back!",
+  "Bem-vindos à... à... à... à...": "Welcome to... to... to... to...",
+  "Cadê o Freddy?": "Where's Freddy?",
+  "\"O Freddy quebrou, a cozinha está sem ninguém e tem mesa esperando. Veste isso.\"": "\"Freddy's broken, the kitchen is empty and tables are waiting. Put this on.\"",
+  "A pizzaria não se responsabiliza por nada.": "The pizzeria is not responsible for anything.",
+  "DEPÓSITO": "STORAGE",
+  "Está meio velha, mas serve.": "It's a bit old, but it'll do.",
+  "Tem uma para cada um. Não briguem.": "There's one for each of you. No fighting.",
+  "É escuro aqui dentro. E tem cheiro de queijo.": "It's dark in here. And it smells like cheese.",
+  "\"O Freddy voltou!\"": "\"Freddy's back!\"",
 
   // Página, fora do jogo
   "VIRE O CELULAR!": "TURN YOUR PHONE!",
