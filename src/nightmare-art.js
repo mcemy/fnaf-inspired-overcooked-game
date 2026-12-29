@@ -133,7 +133,8 @@ export function cupcake() {
   [4, 7, 10, 13].forEach((x) => p.rect(x, 18, x + 1, 18, "w").px(x, 19, "w").rect(x + 1, 22, x + 2, 22, "w").px(x + 2, 21, "w"));
   return p.px(9, 8, "R").art(13, 8, RIP);
 }
-export function taylor(f = 0) {
+// withCupcake: false quando o cupcake está voando
+export function taylor(f = 0, withCupcake = true) {
   const p = paper(NIGHT), dy = bobOf(f);
   body(p, f, YELLOW, { feet: ORANGE, legs: ORANGE, hands: [true, false] });
   // Joelhos de metal, e a perna amarela em cima
@@ -156,7 +157,7 @@ export function taylor(f = 0) {
   // Braço esticado, com a bandeja na palma
   p.ball(32, 42, 41, 48, YELLOW);
   p.part((q) => q.rect(31, 41, 47, 42, "s")).rect(31, 41, 47, 41, "l");
-  p.stamp(cupcake(), 29, 15);
+  if (withCupcake) p.stamp(cupcake(), 29, 15);
   [36, 39, 42].forEach((x) => p.px(x, 40, "w").px(x, 41, "l").px(x, 42, "l"));
   return p;
 }

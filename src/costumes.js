@@ -88,7 +88,8 @@ const HATS = {
 // No pesadelo não tem festa: cada um aparece do jeito que o Freddy dourado lembra dele.
 // Para cada quadro de hoje, o quadro do nightmare (0-1 parado, 2-5 andando).
 const NIGHT_FRAMES = {
-  taylor: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.taylor(f)),
+  // Os dois últimos: parada, com a bandeja vazia enquanto o cupcake voa
+  taylor: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.taylor(f)).concat([0, 1].map((f) => NIGHTMARES.taylor(f, false))),
   gancho: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.gancho(f)),
   // Parado e andando, depois tocando
   riff: () => [0, 1, 2, 3, 4, 5].map((f) => NIGHTMARES.riff(f)).concat([0, 1, 2, 3].map((f) => NIGHTMARES.riff(f, true))),

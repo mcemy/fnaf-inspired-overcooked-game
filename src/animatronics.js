@@ -2,8 +2,9 @@ import { k, C, PX, RED, drawText, snap, drawSpriteAt, frameAt } from "./engine.j
 import { KITCHEN_RIGHT, STATION_SIZE } from "./config.js";
 import { ICON } from "./icons.js";
 import { box, drawCharacter, drawShade, drawShadow, walkFrame } from "./draw.js";
-import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO } from "./sprites.js";
+import { TAYLOR, CAIXINHA, TURBO, RIFF, WAVE, GANCHO, load } from "./sprites.js";
 import { dressed } from "./costumes.js";
+import { cupcake } from "./nightmare-art.js";
 import { activeTheme } from "./themes.js";
 import { NIGHTMARE } from "./nightmare.js";
 
@@ -29,6 +30,11 @@ const LUNGE_RANGE = 240;
 const LUNGE_SPEED = 520;
 const LUNGE_LENGTH = 270;
 const LUNGE_AIM = 0.75;
+// No pesadelo, em 1 de cada 3 investidas quem pula é o cupcake da bandeja: vai reto e volta
+const CUPCAKE_CHANCE = 1 / 3;
+// Onde a bandeja fica, a partir dos pés da Taylor
+const TRAY = { x: 14, y: -64 };
+load("nightmare-cupcake", cupcake());
 
 // Um pouco mais rápido que o Freddy, mas faz curva aberta: dá para driblar
 const HUNT_SPEED = 325;
@@ -176,9 +182,33 @@ function updateTaylor(a, dt, world) {
       a.facing = Math.cos(a.dir) < 0 ? -1 : 1;
     }
     if (a.timer <= 0) {
-      a.state = "lunge";
-      a.left = LUNGE_LENGTH;
+      if (activeTheme() === NIGHTMARE && Math.random() < CUPCAKE_CHANCE) {
+        a.state = "cupcake";
+        a.cup = 0;
+        a.cupBack = false;
+      } else {
+        a.state = "lunge";
+        a.left = LUNGE_LENGTH;
+      }
     }
+    return;
+  }
+
+  if (a.state === "cupcake") {
+    const step = LUNGE_SPEED * dt;
+    a.cup += a.cupBack ? -step : step;
+    const at = cupcakeFloor(a);
+    // Volta no fim do caminho ou na parede
+    if (!a.cupBack && (a.cup >= LUNGE_LENGTH || at.x < 30 || at.x > 755 || at.y < 100 || at.y > 470)) a.cupBack = true;
+    if (a.cupBack && a.cup <= 0) {
+      a.cup = 0;
+      a.state = "rest";
+      a.timer = 1;
+      return;
+    }
+    world.players().forEach((p) => {
+      if (p.hitCooldown <= 0 && p.pos.dist(at) < 26) world.hit(a, p);
+    });
     return;
   }
 
@@ -218,6 +248,9 @@ function updateTaylor(a, dt, world) {
     a.path = [];
   });
 }
+
+// Onde o cupcake voando está, no chão (a sombra dele)
+const cupcakeFloor = (a) => k.vec2(a.x + Math.cos(a.dir) * a.cup, a.y + Math.sin(a.dir) * a.cup);
 
 // A Taylor viu o Pablin (src/pets.js): fica parada, suspirando, sem bicar ninguém
 export function fallInLove(a, seconds, facing) {
@@ -499,10 +532,11 @@ export function animatronicSnap(a) {
     a.station,
     a.moving ? 1 : 0,
     Math.round(a.dir * 100) / 100,
+    Math.round(a.cup ?? 0),
   ];
 }
 
-export function applyAnimatronicSnap(a, [x, y, facing, state, station, moving, dir]) {
+export function applyAnimatronicSnap(a, [x, y, facing, state, station, moving, dir, cup = 0]) {
   // Teleporte (turbo entrando do outro lado): não desliza pela tela
   if (a.tx === null || Math.hypot(x - a.x, y - a.y) > 160) {
     a.x = x;
@@ -515,6 +549,7 @@ export function applyAnimatronicSnap(a, [x, y, facing, state, station, moving, d
   a.station = station;
   a.moving = !!moving;
   a.dir = dir;
+  a.cup = cup;
 }
 
 // Entre um pacote e outro, desliza até a última posição recebida
@@ -610,6 +645,15 @@ function drawActor(name, spec, frame, facing, offset) {
 function drawTaylor(a) {
   const aiming = a.state === "aim";
   drawShadow();
+  if (a.state === "cupcake") {
+    // Parada, com a bandeja vazia, e o cupcake voando com a sombra embaixo
+    drawActor("taylor", TAYLOR, 6 + frameAt(4, 2), a.facing);
+    const dx = snap(Math.cos(a.dir) * a.cup);
+    const dy = snap(Math.sin(a.dir) * a.cup);
+    if (a.cup > 30) drawShadow(dx, dy + 23);
+    drawSpriteAt("nightmare-cupcake", TRAY.x + dx, TRAY.y + dy + frameAt(10, 2) * PX);
+    return;
+  }
   const frame = aiming ? frameAt(14, 2) : walkFrame(a.moving, TAYLOR.idle, TAYLOR.walk);
   // Mirando ela treme no lugar
   drawActor("taylor", TAYLOR, frame, a.facing, { x: aiming ? frameAt(20, 2) * PX * 2 - PX : 0 });
