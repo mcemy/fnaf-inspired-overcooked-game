@@ -7,7 +7,7 @@ import { playSfx, playMusic } from "../audio.js";
 import { box, drawFreddy } from "../draw.js";
 import { drawAnimatronic, eyePositions } from "../animatronics.js";
 import { addBackdrop, addPanel, addLabel, addButton, showFeedback } from "../ui.js";
-import { onArrows, onBack, onConfirm } from "../nav.js";
+import { onArrows, onBack, onConfirm, onTabs } from "../nav.js";
 import { newRunId } from "../ranking.js";
 import { reachedLevel, bestStars, nightmareStars } from "../progress.js";
 import { nightmareSettings } from "../nightmare.js";
@@ -18,10 +18,19 @@ const CX = GAME_WIDTH / 2;
 const COLUMNS = 5;
 const ROWS = [176, 346];
 const CARD = { width: 138, height: 162, gap: 146 };
-// A fase secreta fica no fim, num cartão da altura das duas fileiras
+// A fase secreta fica fixa na direita, num cartão da altura das duas fileiras, em
+// todas as páginas
 const SECRET = LEVELS.length + 1;
-const SECRET_CARD = { width: CARD.width, height: ROWS[1] - ROWS[0] + CARD.height };
+const TALL = { width: CARD.width, height: ROWS[1] - ROWS[0] + CARD.height };
+const MIDDLE = (ROWS[0] + ROWS[1]) / 2;
 const cardX = (column) => CX + (column - COLUMNS / 2) * CARD.gap;
+// 10 níveis por página. Página com 5 ou menos: cartões altos, numa fileira só.
+const PAGE = COLUMNS * 2;
+const PAGES = Math.ceil(LEVELS.length / PAGE);
+const pageOf = (level) => Math.floor((level - 1) / PAGE);
+const levelsOf = (page) => LEVELS.map((_, i) => i + 1).filter((level) => pageOf(level) === page);
+// Arrastar o dedo mais que isso passa a página
+const SWIPE = 70;
 
 export function registerLevelsScene() {
   // ==================== ESCOLHER O NÍVEL (solo) ====================
@@ -35,13 +44,15 @@ export function registerLevelsScene() {
     addCoinCounter();
 
     const reached = reachedLevel();
-    // Já começa no último aberto. O tutorial é no nível 1.
+    // Já começa no último aberto, na página dele. O tutorial é no nível 1.
     let selected = settings.tutorialDone ? reached : 1;
+    let page = pageOf(selected);
 
     const secretFound = nightmareStars() !== null;
 
     const goTo = makeGoOnce();
     const play = (level) => {
+      if (level === null) return;
       playSfx("start");
       if (level === SECRET) goTo("game", { nightmare: true });
       else goTo("game", { level, totalScore: 0, stars: [], runId: newRunId() });
@@ -49,18 +60,38 @@ export function registerLevelsScene() {
     const isOpen = (level) => (level === SECRET ? secretFound : level >= 1 && level <= reached);
     const select = (level) => {
       if (level === selected || !isOpen(level)) return;
+      if (level !== SECRET && pageOf(level) !== page) showPage(pageOf(level), level);
       selected = level;
       playSfx("blip");
     };
-    // Do último nível aberto pula para a fase secreta, e volta
-    const next = () => select(isOpen(selected + 1) ? selected + 1 : SECRET);
-    const previous = () => select(selected === SECRET ? reached : selected - 1);
-    const jump = (rows) => selected !== SECRET && selected + rows * COLUMNS < SECRET && select(selected + rows * COLUMNS);
 
-    LEVELS.forEach(({ host }, i) => {
-      const level = i + 1;
+    // ---------- Páginas ----------
+    // Os cartões de cada página ficam numa camada que é trocada inteira
+    let layer = null;
+    function showPage(next, choose = null) {
+      layer?.destroy();
+      page = next;
+      layer = k.add([k.pos(0, 0), k.z(20)]);
+      const levels = levelsOf(page);
+      const tall = levels.length <= COLUMNS && page > 0;
+      // Na página nova vale o último aberto dela (ou o pedido, ou a fase secreta)
+      const open = levels.filter((level) => isOpen(level));
+      selected = choose ?? (selected === SECRET ? SECRET : open.at(-1) ?? (secretFound ? SECRET : null));
+      levels.forEach((level, i) => {
+        const pos = tall ? k.vec2(cardX(i), MIDDLE) : k.vec2(cardX(i % COLUMNS), ROWS[Math.floor(i / COLUMNS)]);
+        addLevelCard({ level, pos, size: tall ? TALL : CARD, tall });
+      });
+    }
+    const flip = (step) => {
+      const next = page + step;
+      if (next < 0 || next >= PAGES) return;
+      playSfx("blip");
+      showPage(next);
+    };
+
+    function addLevelCard({ level, pos, size, tall }) {
+      const { host } = LEVELS[level - 1];
       const locked = level > reached;
-      const pos = k.vec2(cardX(i % COLUMNS), ROWS[Math.floor(i / COLUMNS)]);
       const press = () => {
         if (!locked) {
           play(level);
@@ -72,14 +103,50 @@ export function registerLevelsScene() {
           duration: 1.4,
         });
       };
-      const card = addButton("", pos, press, { ...CARD, tone: "dim", first: level === selected });
+      const card = addButton("", pos, () => tap(press), { ...size, tone: "dim", first: level === selected, parent: layer });
       card.onHover(() => select(level));
       card.onFocus = () => select(level);
       card.onUpdate(() => (card.tone = level === selected ? "green" : "dim"));
-      addCardArt({ card, pos, level, host, locked, isSelected: () => level === selected });
+      addCardArt({ parent: layer, card, pos, level, host, locked, size, tall, isSelected: () => level === selected });
+    }
+
+    // ---------- Teclado: as setas andam pelos cartões e passam a página nas pontas ----------
+    const next = () => {
+      if (selected === SECRET || selected === null) {
+        if (page < PAGES - 1) flip(1);
+        return;
+      }
+      const after = selected + 1;
+      select(isOpen(after) && pageOf(after) === page ? after : SECRET);
+    };
+    const previous = () => {
+      const open = levelsOf(page).filter((level) => isOpen(level));
+      if (selected === SECRET || selected === null) select(open.at(-1) ?? null);
+      else if (selected > 1) select(selected - 1);
+    };
+    const jump = (rows) => {
+      if (selected === SECRET || selected === null) return;
+      const to = selected + rows * COLUMNS;
+      if (pageOf(to) === page && to >= 1 && to < SECRET) select(to);
+    };
+
+    // ---------- Toque: arrastar para o lado passa a página ----------
+    // Um toque que vira arrasto não aperta o cartão onde começou
+    let downAt = null;
+    let pending = null;
+    const tap = (fn) => (k.isMouseDown() ? (pending = fn) : fn());
+    k.onMousePress(() => (downAt = k.mousePos()));
+    k.onMouseRelease(() => {
+      const dx = downAt ? k.mousePos().x - downAt.x : 0;
+      const fn = pending;
+      [downAt, pending] = [null, null];
+      if (Math.abs(dx) > SWIPE) flip(dx < 0 ? 1 : -1);
+      else fn?.();
     });
 
-    const secretPos = k.vec2(cardX(COLUMNS), (ROWS[0] + ROWS[1]) / 2);
+    showPage(page, selected);
+
+    const secretPos = k.vec2(cardX(COLUMNS), MIDDLE);
     const pressSecret = () => {
       if (secretFound) {
         play(SECRET);
@@ -92,16 +159,49 @@ export function registerLevelsScene() {
         rise: false,
       });
     };
-    const secretCard = addButton("", secretPos, pressSecret, { ...SECRET_CARD, tone: "dim" });
+    const secretCard = addButton("", secretPos, () => tap(pressSecret), { ...TALL, tone: "dim" });
     secretCard.onHover(() => select(SECRET));
     secretCard.onFocus = () => select(SECRET);
     secretCard.onUpdate(() => (secretCard.tone = selected === SECRET ? "green" : "dim"));
     addSecretArt({ card: secretCard, pos: secretPos, found: secretFound });
 
+    // Setas dos lados e bolinhas das páginas (só com mais de uma)
+    if (PAGES > 1) {
+      [-1, 1].forEach((step) => {
+        const arrow = addButton("", k.vec2(CX + step * 454, MIDDLE), () => flip(step), { width: 36, height: 84, tone: "dim" });
+        arrow.onUpdate(() => (arrow.tone = page + step >= 0 && page + step < PAGES ? "orange" : "dim"));
+        k.add([
+          k.z(21),
+          {
+            draw() {
+              const usable = arrow.tone === "orange";
+              const x = arrow.pos.x - step * 6;
+              const y = arrow.pos.y + (arrow.pressed ? 4 : 0);
+              k.drawTriangle({
+                p1: k.vec2(x - step * 8, y - 14),
+                p2: k.vec2(x - step * 8, y + 14),
+                p3: k.vec2(x + step * 10, y),
+                color: usable ? C.white : C.haze,
+              });
+            },
+          },
+        ]);
+      });
+      k.add([
+        k.z(11),
+        {
+          draw() {
+            for (let i = 0; i < PAGES; i++) box(686 + i * 22, 62, 8, 8, i === page ? YELLOW : C.haze);
+          },
+        },
+      ]);
+    }
+
     k.add([
       k.z(11),
       {
         draw() {
+          if (selected === null) return;
           const secret = selected === SECRET;
           const { maxTime, thresholds } = secret ? nightmareSettings() : levelSettings(selected, 1);
           const clock = `${Math.floor(maxTime / 60)}:${String(maxTime % 60).padStart(2, "0")}`;
@@ -130,6 +230,10 @@ export function registerLevelsScene() {
     k.onKeyPress("d", arrows.right);
     k.onKeyPress("w", arrows.up);
     k.onKeyPress("s", arrows.down);
+    k.onKeyPress(["q", "pageup"], () => flip(-1));
+    k.onKeyPress(["e", "pagedown"], () => flip(1));
+    // L1 e R1 no controle
+    onTabs(flip);
     onConfirm(() => play(selected));
     onBack(back);
   });
@@ -137,12 +241,13 @@ export function registerLevelsScene() {
 
 // Aberto: número, quem espera lá dentro e as melhores estrelas.
 // Trancado: tudo escuro, só com os olhos brilhando.
-function addCardArt({ card, pos, level, host, locked, isSelected }) {
+function addCardArt({ parent, card, pos, level, host, locked, size, tall, isSelected }) {
   const freddy = host === "freddy";
   const actor = { type: host, x: 0, y: 0, dir: 1, facing: 1, state: "walk", moving: false };
   const eyes = freddy ? [k.vec2(-6, -20), k.vec2(8, -20)] : eyePositions(actor);
 
-  k.add([
+  const { width, height } = size;
+  parent.add([
     k.z(21),
     {
       draw() {
@@ -151,21 +256,21 @@ function addCardArt({ card, pos, level, host, locked, isSelected }) {
           k.pushTransform();
           k.pushTranslate(pos.x, pos.y + sink);
           if (locked) {
-            box(-CARD.width / 2 + 4, -CARD.height / 2 + 4, CARD.width - 8, CARD.height - 8, C.ink);
+            box(-width / 2 + 4, -height / 2 + 4, width - 8, height - 8, C.ink);
             // Piscam cada um no seu tempo
             if (frameAt(4, 18, level * 5)) eyes.forEach((eye) => drawEye(eye.x, eye.y + 14));
-            drawText({ text: ICON.lock, pos: k.vec2(0, 58) });
+            drawText({ text: ICON.lock, pos: k.vec2(0, height / 2 - 23) });
           } else {
             k.pushTransform();
             k.pushTranslate(0, 14);
             if (freddy) drawFreddy({ skin: "shadow", moving: isSelected() });
             else drawAnimatronic({ ...actor, moving: isSelected() });
             k.popTransform();
-            drawText({ text: starRow(bestStars(level)), pos: k.vec2(0, 58), outline: true });
+            drawText({ text: starRow(bestStars(level)), pos: k.vec2(0, height / 2 - 23), outline: true });
           }
           drawText({
             text: level,
-            pos: k.vec2(-58, -58),
+            pos: k.vec2(-58, -height / 2 + 23),
             scale: 2,
             anchor: "left",
             color: locked ? GRAY : undefined,
@@ -183,7 +288,7 @@ const MARKS = [[-36, -122, 3], [30, -134, 2], [6, -84, 6], [-44, -42, 2], [42, -
 
 // Escondida: só interrogações. Achada: a pelúcia, de olho no mouse.
 function addSecretArt({ card, pos, found }) {
-  const { width, height } = SECRET_CARD;
+  const { width, height } = TALL;
   k.add([
     k.z(21),
     {
