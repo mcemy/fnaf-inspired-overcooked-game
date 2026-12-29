@@ -17,7 +17,7 @@ import { showFeedback } from "./ui.js";
 // O primeiro encontro com cada uma dá moedas.
 export const ITS_ME = "IT'S ME";
 // A lista se repete em src/transfer.js: segredo novo entra nos dois
-const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery"];
+const SECRETS = ["shadow", "message", "golden", "nightmare", "phone", "mystery", "name"];
 const REWARD = 30;
 const KEY = "secrets";
 
@@ -122,6 +122,16 @@ function flashGolden() {
   flash((jump) => {
     drawSpriteAt("golden-scare", GAME_WIDTH / 2 - 120 + jump * 6, GAME_HEIGHT / 2 - 150 - jump * 4);
   }, true);
+}
+
+// Nome secreto: quem digita o ano da festa no lugar do nome leva um susto (src/scenes/menu.js)
+export const SECRET_NAME = "1987";
+export function nameScare(pos) {
+  playScreech(0.7);
+  flash((jump) => {
+    drawSpriteAt("golden-scare", GAME_WIDTH / 2 - 120 + jump * 6, GAME_HEIGHT / 2 - 150 - jump * 4);
+  }, false, 0.8);
+  discover(pos, "name");
 }
 
 // ==================== NA COZINHA ====================

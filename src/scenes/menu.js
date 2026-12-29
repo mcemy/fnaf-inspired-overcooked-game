@@ -27,7 +27,7 @@ import {
 } from "../ui.js";
 import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
-import { addMenuSecrets } from "../secrets.js";
+import { addMenuSecrets, SECRET_NAME, nameScare } from "../secrets.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
 import { joinRoom, normalizeCode, CODE_CHARS, CODE_LENGTH } from "../net.js";
 import { enterScene, makeGoOnce } from "./common.js";
@@ -283,6 +283,12 @@ export function registerMenuScenes() {
     const confirm = (value) => {
       if (!value) {
         error.text = t("Escolhe pelo menos 1 letra");
+        return;
+      }
+      // O ano da festa: um susto, e o nome não fica salvo. Digitar de novo apaga ele.
+      if (value === SECRET_NAME) {
+        nameScare(k.vec2(CX, 180));
+        input.focus(true);
         return;
       }
       setPlayerName(value);
