@@ -10,7 +10,7 @@ import "../pets.js";
 import "../apparitions.js";
 
 // ==================== A FESTA ====================
-// O final secreto (src/door.js): depois do flashback da festa (src/scenes/flashback.js,
+// O final secreto (src/finale.js): depois do flashback da festa (src/scenes/flashback.js,
 // com party), o salão de novo, agora com a Nina e um convidado para cada segredo.
 
 // ---------- A Nina ----------
@@ -92,7 +92,7 @@ function light() {
   return p;
 }
 
-// Sem before/after: só entra pela porta (e depois no álbum)
+// Sem before/after: só no final secreto (e depois no álbum)
 CUTSCENES.party = {
   album: { name: "A festa", frame: 0 },
   frames: [

@@ -28,7 +28,7 @@ import {
 import { isModalOpen, onBack, onConfirm } from "../nav.js";
 import { dressedFreddy } from "../costumes.js";
 import { addMenuSecrets, SECRET_NAME, nameScare, RIFF_NAME, riffPasses, noseSound, addKonami } from "../secrets.js";
-import { partyDone } from "../door.js";
+import { partyDone, partyReady, finishParty } from "../finale.js";
 import { addWindowWatcher, addComeBack } from "../eggs.js";
 import { isFriday13 } from "../dates.js";
 import { getPlayerName, setPlayerName, newRunId } from "../ranking.js";
@@ -82,6 +82,14 @@ export function registerMenuScenes() {
       return;
     }
 
+    // Achou tudo: o final secreto começa aqui (src/finale.js)
+    if (partyReady()) {
+      finishParty();
+      const party = { scene: "cutscene", data: { ids: ["party"], next: { scene: "menu" } } };
+      k.go("flashback", { id: 2, party: true, next: party });
+      return;
+    }
+
     addBackdrop("spotlight");
     // Quem fica parado muito tempo vê uma sombra no canto (src/eggs.js)
     addWindowWatcher();
@@ -99,7 +107,7 @@ export function registerMenuScenes() {
           const color = !isCalm() && k.time() % 7 > 6.6 && frameAt(18, 2) === 0 ? C.wood : ORANGE;
           drawText({ text: "FNAF", pos: k.vec2(TX, 92), scale: 4, color, outline: true });
           drawText({ text: "PIZZA KITCHEN", pos: k.vec2(TX, 150), scale: 3, color, outline: true });
-          // A estrela dourada de quem levou a pizza até a festa (src/door.js)
+          // A estrela dourada de quem levou a pizza até a festa (src/finale.js)
           if (gold) [500, 784].forEach((x) => drawSpriteAt("star-big", x, 48));
         },
       },

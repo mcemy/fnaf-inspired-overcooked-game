@@ -64,7 +64,7 @@ import { dressedScare } from "../costumes.js";
 import { ITS_ME, addKitchenSecrets, flashItsMe, unlockNightmare, discover } from "../secrets.js";
 import { addPhone } from "../phone.js";
 import { addNews, NEWS_AT } from "../news.js";
-import { addStaffDoor, partyDone, finishParty } from "../door.js";
+import { partyDone } from "../finale.js";
 import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
 import { noMisdeeds, addMisdeeds } from "../fired.js";
 import { dailySettings } from "../daily.js";
@@ -849,20 +849,6 @@ function gameScene({
   addPhone({ level, people: locals, isFrozen: () => paused || levelOver || introLeft > 0, nightmare });
   // E o quadro de pedidos que vira jornal (src/news.js)
   const news = addNews({ nightmare, isFrozen: () => paused || levelOver || introLeft > 0 });
-  // A porta dos funcionários, só no solo (src/door.js): aberta, ela leva para a festa
-  if (!crew && !nightmare && !endless && !daily) {
-    addStaffDoor({
-      people: locals,
-      isFrozen: () => paused || levelOver || introLeft > 0,
-      onEnter() {
-        levelOver = true;
-        finishParty();
-        const party = { scene: "cutscene", data: { ids: ["party"], next: { scene: "menu" } } };
-        k.wait(0.6, () => k.go("flashback", { id: 2, party: true, next: party }));
-      },
-    });
-  }
-
   function fallAsleep() {
     levelOver = true;
     const thisLevel = { level, totalScore, stars, runId, perks: broughtPerks, story };
