@@ -294,7 +294,7 @@ const EN = {
   "Escolha uma cena para ver de novo.": "Pick a scene to watch again.",
   "Você achou todos os segredos!": "You found every secret!",
   "Dica: às vezes tem uma sombra no canto da cozinha. Encoste nela.": "Hint: sometimes there's a shadow in a kitchen corner. Touch it.",
-  "Dica: de vez em quando aparece um recado no chão. Chegue perto.": "Hint: now and then a message shows up on the floor. Get close.",
+  "Dica: de vez em quando aparece uma placa na cozinha. Chegue perto.": "Hint: now and then a sign shows up in the kitchen. Get close.",
   "Dica: aperte o nariz do Freddy na tela inicial. Muitas vezes.": "Hint: press Freddy's nose on the start screen. Many times.",
   "Dica: se a pelúcia dourada aparecer, clique duas vezes nela.": "Hint: if the golden plush shows up, double-click it.",
   "Dica: nos primeiros níveis, atenda o telefone.": "Hint: in the first levels, answer the phone.",

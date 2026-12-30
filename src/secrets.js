@@ -2,6 +2,9 @@ import { k, C, PX, YELLOW, WHITE, drawText, drawSpriteAt, frameAt, snap } from "
 import { t } from "./i18n.js";
 import { GAME_WIDTH, GAME_HEIGHT, KITCHEN_RIGHT } from "./config.js";
 import { load, goldenFreddy } from "./sprites.js";
+import { Pix } from "./pixel.js";
+import { textPix } from "./font.js";
+import { isMidnight } from "./dates.js";
 import { RIFF_SHADOW, PLUSH, drawPlush, drawFallen } from "./apparitions.js";
 import { box, drawCharacter, drawShade } from "./draw.js";
 import { playSfx, playScreech, playMusic } from "./audio.js";
@@ -35,9 +38,14 @@ const APPARITION_AT = [15, 60];
 const APPARITION_TIME = 10;
 // Dois cliques na pelúcia em menos deste tempo (segundos) levam para o pesadelo
 const DOUBLE_CLICK = 0.6;
-// O recado também é só em alguns níveis: uma vez, num momento sorteado (segundos). Depois ele
-// fica um tempo escrito no chão, ou até a luz voltar se cair num apagão.
+// O recado também é só em alguns níveis (à meia-noite, em todos): uma vez, num momento
+// sorteado (segundos). É uma plaquinha fincada num lugar qualquer do chão, que fica um tempo,
+// ou até a luz voltar se cair num apagão.
 const MESSAGE_CHANCE = 0.3;
+// Onde a placa pode aparecer (pés, em pixels do jogo), longe de quem está jogando
+const MESSAGE_X = [70, 640];
+const MESSAGE_Y = [430, 475];
+const MESSAGE_AWAY = 120;
 const MESSAGE_AT = [15, 75];
 const MESSAGE_TIME = 7;
 // No pesadelo ele não para de voltar, mesmo no escuro
@@ -152,14 +160,28 @@ function drawRiffShadow({ x, y }) {
   drawCharacter("riff-shadow", RIFF_SHADOW, frame, x < KITCHEN_RIGHT / 2 ? 1 : -1, { x, y });
 }
 
-// Escrito às pressas: cada letra num lugar, e a tinta escorrendo
-const LETTER_Y = [0, 6, -4, 2, 0, -4, 4];
-const DRIPS = [[-104, 16], [-70, 26], [6, 12], [74, 30], [112, 14]];
+// Plaquinha velha num cabo, escrita à mão (também a foto do álbum)
+export function itsMeSign() {
+  const text = textPix(ITS_ME, "k");
+  const w = text.width + 6;
+  const h = text.height + 6;
+  const p = new Pix(w + 2, h + 18);
+  const cx = Math.floor((w + 2) / 2);
+  // Cabo
+  p.rect(cx - 1, h, cx, h + 17, "s").rect(cx, h, cx, h + 17, "h").rect(cx - 1, h, cx, h + 1, "h");
+  // Placa branca, suja só perto das bordas
+  p.rect(1, 1, w, h, "l").rect(2, 2, w - 1, h - 1, "w");
+  p.shade(2, 2, w - 1, h - 1, "l", (x, y) => ((x * 7 + y * 5) % 6 === 0 && (y >= h - 2 || x <= 3 || x >= w - 2) ? 1 : 0), ["w"]);
+  p.px(w - 3, h - 1, "s").px(3, h - 1, "s").px(w - 1, 3, "s");
+  return p.stamp(text, 4, 4).outlined("k");
+}
+const SIGN = itsMeSign();
+load("its-me-sign", SIGN);
+
+// pos: os pés do cabo
 function drawMessage({ x, y }) {
-  [...ITS_ME].forEach((text, i) => {
-    drawText({ text, pos: k.vec2(x + (i - 3) * 36, y + LETTER_Y[i]), scale: 3, color: C.red });
-  });
-  DRIPS.forEach(([dx, length]) => box(x + dx, y + 16, PX, length, C.wine));
+  k.drawEllipse({ pos: k.vec2(x, y), radiusX: 16, radiusY: 5, color: C.ink, opacity: 0.45 });
+  drawSpriteAt("its-me-sign", snap(x - (SIGN.width * PX) / 2), y - SIGN.height * PX + PX);
 }
 
 function pickGhost() {
@@ -181,11 +203,24 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
   let plushButton = null;
   const ghostId = settings.tutorialDone && !asleep ? pickGhost() : null;
   let ghostIn = ghostId ? k.rand(...APPARITION_AT) : Infinity;
-  let messageIn = settings.tutorialDone && k.chance(MESSAGE_CHANCE) ? k.rand(...MESSAGE_AT) : Infinity;
+  const messageToday = isMidnight() || k.chance(MESSAGE_CHANCE);
+  let messageIn = settings.tutorialDone && messageToday ? k.rand(...MESSAGE_AT) : Infinity;
   if (asleep) messageIn = k.rand(...NIGHTMARE_MESSAGE_EVERY);
   let message = null;
   let fallen = null;
   let wasDark = false;
+
+  // Um lugar qualquer do chão, longe de todo mundo (se der)
+  function messageSpot() {
+    let best = null;
+    for (let i = 0; i < 8; i++) {
+      const pos = k.vec2(snap(k.rand(...MESSAGE_X)), snap(k.rand(...MESSAGE_Y)));
+      const away = Math.min(...people.map((p) => p.pos.dist(pos)));
+      if (!best || away > best.away) best = { pos, away };
+      if (away > MESSAGE_AWAY) break;
+    }
+    return best.pos;
+  }
 
   // O canto da cozinha mais longe das pessoas
   function farCorner() {
@@ -266,7 +301,8 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
     if (messageIn <= 0) {
       messageIn = asleep ? k.rand(...NIGHTMARE_MESSAGE_EVERY) : Infinity;
       if (!dark || asleep) flashItsMe({ seeThrough: true });
-      message = { pos: k.vec2(snap(k.rand(250, 560)), 430), timeLeft: dark ? Infinity : MESSAGE_TIME };
+      message = { pos: messageSpot(), timeLeft: dark ? Infinity : MESSAGE_TIME };
+      sign.z = 10 + message.pos.y / 20;
       if (!asleep && !ghost && k.chance(FALLEN_CHANCE)) fallen = { pos: farCorner() };
     }
     if (message && (message.timeLeft -= dt) <= 0) message = null;
@@ -289,6 +325,13 @@ export function addKitchenSecrets({ people, lights, isFrozen, onNightmare = null
         updateGhost(k.dt());
         updateMessage(k.dt());
       },
+    },
+  ]);
+
+  // A placa fica em pé, na frente ou atrás de quem passa
+  const sign = k.add([
+    k.z(10),
+    {
       draw() {
         if (message) drawMessage(message.pos);
       },

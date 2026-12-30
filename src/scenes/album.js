@@ -5,7 +5,7 @@ import { Pix } from "../pixel.js";
 import { ACTORS, PIX } from "../sprites.js";
 import { addBackdrop, addPanel, addButton } from "../ui.js";
 import { onBack, onTabs } from "../nav.js";
-import { SECRETS, foundSecrets } from "../secrets.js";
+import { SECRETS, foundSecrets, itsMeSign } from "../secrets.js";
 import { CUTSCENES, seenScenes } from "../story.js";
 import { fredbear } from "../nightmare-art.js";
 import { put, crop, label, picture, glow } from "../story/kit.js";
@@ -38,9 +38,9 @@ const PHOTOS = {
     glow(q, 48, 17, "w", "l");
   }, "Dica: às vezes tem uma sombra no canto da cozinha. Encoste nela."],
   message: ["IT'S ME", (q) => {
-    q.rect(0, 0, 84, 50, "m");
-    label(q, "IT'S ME", 42, 24, { by: 2, c: "t" });
-  }, "Dica: de vez em quando aparece um recado no chão. Chegue perto."],
+    q.rect(0, 0, 84, 50, "u").rect(0, 38, 84, 50, "p");
+    put(q, itsMeSign(), 42, 46);
+  }, "Dica: de vez em quando aparece uma placa na cozinha. Chegue perto."],
   golden: ["O dourado", (q) => {
     q.rect(0, 0, 84, 50, "p");
     put(q, crop(one(PIX["golden-fallen"]), 0, 0, 49, 40), 42, 50);

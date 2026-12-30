@@ -68,7 +68,7 @@ import { addStaffDoor, partyDone, finishParty } from "../door.js";
 import { isOvertime, overtimeMods, swapsAt, promoAt, dizzyAt, swappedKitchen } from "../overtime.js";
 import { noMisdeeds, addMisdeeds } from "../fired.js";
 import { dailySettings } from "../daily.js";
-import { addWallPictures, brokenAt, brokenName, brokenColor, drawGlitch, BROKEN_TIME } from "../eggs.js";
+import { brokenAt, brokenName, brokenColor, drawGlitch, BROKEN_TIME } from "../eggs.js";
 import {
   applyPetSnap,
   createPet,
@@ -588,9 +588,6 @@ function gameScene({
       lightTimer = cfg.blackout.every ? k.rand(...cfg.blackout.every) : Infinity;
     }
   }
-
-  // Quadrinhos na parede, que mudam depois de cada apagão (src/eggs.js)
-  if (!nightmare) addWallPictures({ lights: () => lights });
 
   if (cfg.blackout) {
     const kitchen = {

@@ -1,9 +1,9 @@
 import { k, C, PX, drawSpriteAt, frameAt } from "./engine.js";
 import { GAME_WIDTH, GAME_HEIGHT } from "./config.js";
 import { Pix } from "./pixel.js";
-import { ACTORS, load } from "./sprites.js";
+import { load } from "./sprites.js";
 import { fredbear } from "./nightmare-art.js";
-import { freddy, crop, label, glow, range, big } from "./story/kit.js";
+import { glow, range, big } from "./story/kit.js";
 import { isModalOpen } from "./nav.js";
 import { isCalm } from "./settings.js";
 import { burstStatic } from "./crt.js";
@@ -11,71 +11,6 @@ import { playSfx } from "./audio.js";
 import { box } from "./draw.js";
 import { t } from "./i18n.js";
 import { isMidnight, isFriday13 } from "./dates.js";
-
-// ==================== QUADROS NA PAREDE ====================
-// Cinco quadrinhos entre as estações de cima. A cada apagão eles mudam: primeiro os
-// rostos de sempre, depois chorando, depois o recado. E volta ao começo.
-const GAPS = [71, 138.5, 206, 273.5, 338.5];
-const FRAME_BG = ["B", "g", "i", "V", "N"];
-const MESSAGE = ["IT'S", "ME", "IT'S", "ME", "?"];
-const CRY_DARK = { w: "k", B: "k", Y: "k", C: "k" };
-const CRY_DIM = { d: "b", y: "a", v: "V", R: "v", r: "i", t: "i", o: "d", S: "T", T: "d", l: "s" };
-
-function framePic(kind, i) {
-  const p = new Pix(26, 26)
-    .rect(0, 0, 25, 25, "k")
-    .rect(1, 1, 24, 24, "a")
-    .rect(3, 3, 22, 22, "d")
-    .rect(4, 4, 21, 21, kind === 2 ? "m" : FRAME_BG[i]);
-  const inner = new Pix(18, 18);
-  const faces = [
-    () => crop(freddy("classic", 0), 5, 4, 22, 21),
-    () => crop(ACTORS.taylor[0], 11, 0, 28, 17),
-    () => crop(ACTORS.riff[0], 8, 9, 25, 26),
-    () => crop(ACTORS.turbo[0], 22, 4, 39, 21),
-    () => crop(ACTORS.gancho[0], 14, 5, 31, 22),
-  ];
-  if (kind < 2) inner.stamp(faces[i](), 0, 0);
-  if (kind === 1) {
-    inner.data = inner.data.map((c) => (c ? CRY_DARK[c] ?? CRY_DIM[c] ?? c : "k"));
-    // Olhos vazios e as lágrimas escorrendo
-    [[5, 9], [11, 9]].forEach(([x, y]) =>
-      inner.rect(x, y - 1, x + 2, y + 1, "k").px(x + 1, y, "w").rect(x + 1, y + 2, x + 1, 17, "C"),
-    );
-  }
-  if (kind === 2) label(inner, MESSAGE[i], 9, 9, { c: "t" });
-  return p.stamp(inner, 4, 4);
-}
-
-const picName = (kind) => `wall-pics-${kind}`;
-let picsReady = false;
-function loadPics() {
-  if (picsReady) return;
-  picsReady = true;
-  range(3).forEach((kind) => load(picName(kind), range(5).map((i) => framePic(kind, i))));
-}
-
-// lights(): "on" / "warn" / "dark", o mesmo estado do apagão da partida
-export function addWallPictures({ lights }) {
-  loadPics();
-  // À meia-noite já começam com o recado
-  let blackouts = isMidnight() ? 2 : 0;
-  let last = lights();
-  return k.add([
-    k.z(1),
-    {
-      update() {
-        const now = lights();
-        if (last === "dark" && now !== "dark") blackouts++;
-        last = now;
-      },
-      draw() {
-        const kind = blackouts % 3;
-        GAPS.forEach((x, i) => drawSpriteAt(picName(kind), Math.round(x - 13) * PX, 54, { frame: i }));
-      },
-    },
-  ]);
-}
 
 // ==================== A SOMBRA NO CANTO ====================
 // Quem fica parado muito tempo no menu vê uma sombra aparecer devagar no canto da
