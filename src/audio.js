@@ -112,6 +112,71 @@ function jingle(at, notes, { wave = "pulse", gain = 0.2 } = {}) {
   });
 }
 
+// ---------- Cena da TV (src/story/tv.js) ----------
+// Alto-falante pequeno de TV velha: corta os graves e os agudos. Um por som, que some sozinho.
+function tvSpeaker(low, high, length) {
+  const cut = ctx.createBiquadFilter();
+  cut.type = "highpass";
+  cut.frequency.value = low;
+  const muffle = ctx.createBiquadFilter();
+  muffle.type = "lowpass";
+  muffle.frequency.value = high;
+  cut.connect(muffle).connect(sfxBus);
+  setTimeout(() => muffle.disconnect(), (length + 1) * 1000);
+  return cut;
+}
+// Como jingle(), mas para um alto-falante
+function melody(bus, at, notes, { wave, gain }) {
+  notes.forEach(([note, length]) => {
+    if (note !== ".") tone(bus, { at, freq: frequency(note), length: length * 1.05, gain, wave });
+    at += length;
+  });
+}
+const beats = (notes, beat) => notes.map(([note, n]) => [note, n * beat]);
+
+// Musiquinha do comercial da pizzaria, alegre como propaganda dos anos 80
+function tvJingle(at) {
+  const speaker = tvSpeaker(260, 3200, 4.5);
+  const lead = [["C5", 1], ["E5", 1], ["G5", 1], ["C6", 2], [".", 1], ["A5", 1], ["G5", 2], ["E5", 1], ["G5", 1], ["F5", 1], ["D5", 2], [".", 1],
+    ["D5", 1], ["F5", 1], ["A5", 1], ["D6", 2], [".", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["C6", 6]];
+  const bass = [["C3", 2], ["G3", 2], ["C3", 2], ["G3", 2], ["F3", 2], ["C3", 2], ["G3", 2], ["G3", 2], ["D3", 2], ["A3", 2], ["G3", 2], ["D3", 2], ["G3", 2], ["G3", 2], ["C3", 4]];
+  melody(speaker, at, beats(lead, 0.15), { wave: "pulse", gain: 0.2 });
+  melody(speaker, at, beats(bass, 0.15), { wave: "triangle", gain: 0.3 });
+  // Palminhas no tempo
+  for (let i = 0; i < 24; i += 2) noise(speaker, { at: at + i * 0.15, length: 0.05, gain: 0.1, highpass: 1500 });
+}
+
+// Plantão do jornal: a vinheta e uma voz abafada, que não dá para entender
+function tvNews(at) {
+  const speaker = tvSpeaker(250, 2400, 5);
+  melody(speaker, at, [["G4", 0.1], ["C5", 0.1], ["G5", 0.35]], { wave: "sawtooth", gain: 0.12 });
+  melody(speaker, at, [["E4", 0.1], ["G4", 0.1], ["E5", 0.35]], { wave: "sawtooth", gain: 0.09 });
+  // A voz, como atrás de uma parede: só os médios
+  const voice = tvSpeaker(180, 750, 5);
+  // Sempre as mesmas "palavras": de 2 a 5 sílabas, com pausas entre elas
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let t = 0.75;
+  while (t < 4.3) {
+    const syllables = 2 + Math.floor(rand() * 4);
+    for (let s = 0; s < syllables && t < 4.3; s++) {
+      const length = 0.07 + rand() * 0.12;
+      const freq = 105 + rand() * 45;
+      tone(voice, { at: at + t, freq, to: freq * 0.85, length, gain: 0.34, wave: "sawtooth" });
+      tone(voice, { at: at + t, freq: freq * 2, to: freq * 1.7, length, gain: 0.12, wave: "pulse" });
+      t += length + 0.015;
+    }
+    t += 0.12 + rand() * 0.18;
+  }
+}
+
+// A TV sai do ar: chiado e um zumbido descendo
+function tvStatic(at) {
+  const speaker = tvSpeaker(120, 6000, 3);
+  noise(speaker, { at, length: 2.5, gain: 0.22 });
+  tone(speaker, { at, freq: 92, to: 46, length: 0.7, gain: 0.25, wave: "sawtooth" });
+}
+
 let noseSound = null;
 fetch("/audio/freddy-nose.mp3")
   .then((res) => res.arrayBuffer())
@@ -279,6 +344,9 @@ const SFX = {
       ["C5", 0.1], ["E5", 0.1], ["G5", 0.1], ["C6", 0.2],
       ["A5", 0.1], ["C6", 0.1], ["E6", 0.45],
     ]),
+  tvJingle,
+  tvNews,
+  tvStatic,
   victory: (at) =>
     jingle(at, [
       ["G5", 0.12], ["G5", 0.12], ["G5", 0.12], ["C6", 0.36], ["G5", 0.24], ["A5", 0.12],

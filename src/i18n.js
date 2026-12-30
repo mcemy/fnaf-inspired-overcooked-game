@@ -238,6 +238,8 @@ const EN = {
   '"Você trouxe!"': '"You brought it!"',
   "Pedido entregue.": "Order delivered.",
   "A festa": "The party",
+  "A TV": "The TV",
+  "SUMIÇOS": "MISSING",
   PATINS: "SKATES",
   "PROMOÇÃO": "SPECIAL",
   "COZINHA\nMALUCA": "CRAZY\nKITCHEN",

@@ -20,7 +20,7 @@ const CX = 500;
 const PAGE = 12;
 const TABS = [["secrets", "SEGREDOS"], ["scenes", "CENAS"], ["certificates", "CERTIFICADOS"]];
 // A ordem da história; as que não estão aqui vão para o fim
-const ORDER = ["opening", "arrival-taylor", "arrival-caixinha", "arrival-riff", "arrival-turbo", "arrival-gancho", "dream-1", "dream-2", "dream-3", "ending-10", "overtime", "check", "fired", "party", "rain", "sign"];
+const ORDER = ["opening", "arrival-taylor", "arrival-caixinha", "arrival-riff", "arrival-turbo", "arrival-gancho", "dream-1", "dream-2", "dream-3", "ending-10", "overtime", "check", "fired", "tv", "party", "rain", "sign"];
 const rank = (id) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 const one = (art) => (Array.isArray(art) ? art[0] : art);
 const scenePic = (draw, bg = "u") => {

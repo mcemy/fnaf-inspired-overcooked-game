@@ -85,8 +85,9 @@ export function registerMenuScenes() {
     // Achou tudo: o final secreto começa aqui (src/finale.js)
     if (partyReady()) {
       finishParty();
+      // A Nina vendo TV, o flashback da festa chegando e a festa
       const party = { scene: "cutscene", data: { ids: ["party"], next: { scene: "menu" } } };
-      k.go("flashback", { id: 2, party: true, next: party });
+      k.go("cutscene", { ids: ["tv"], next: { scene: "flashback", data: { id: 2, party: true, next: party } } });
       return;
     }
 
