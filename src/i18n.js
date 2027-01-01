@@ -169,7 +169,7 @@ const EN = {
   "Chama pelo menos mais 1 pessoa! {players}": "Invite at least 1 more person! {players}",
 
   // Erros de conexão
-  "Sala não encontrada. Confere o código?": "Room not found. Is the ID right?",
+  "Sala não encontrada. Quem criou está com o jogo aberto?": "Room not found. Does the host have the game open?",
   "Esse navegador não suporta o modo online.": "This browser can't play online.",
   "Sem conexão com o servidor de salas. Verifica a internet.": "Can't reach the room server. Check your internet.",
   "Não deu pra criar a sala. Tenta de novo.": "Couldn't create the room. Try again.",

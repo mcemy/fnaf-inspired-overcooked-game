@@ -24,12 +24,21 @@ export const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const CODE_LENGTH = 5;
 
 const CONNECT_TIMEOUT = 15000;
+// Entrar pode demorar mais: o celular do host some do servidor de salas quando a pessoa
+// sai do jogo (para mandar o código, por exemplo) e só volta quando ela volta
+const JOIN_TIMEOUT = 35000;
+const SEARCH_TIME = 20000;
+const SEARCH_RETRY_DELAY = 1000;
 // O servidor gratuito às vezes engasga (timeout, queda): tenta de novo antes de mostrar erro
 const SERVER_RETRIES = 2;
 const RETRY_DELAY = 800;
 const RETRYABLE = new Set(["network", "server-error", "socket-error", "socket-closed"]);
 const HEARTBEAT_EVERY = 2000;
 const HEARTBEAT_TIMEOUT = 10000;
+// Na sala de espera dá para sair um pouco do jogo sem cair
+const LOBBY_TIMEOUT = 60000;
+// Entre duas batidas passou muito mais que o normal: o celular tinha congelado o jogo
+const FROZEN_AFTER = HEARTBEAT_EVERY * 3;
 
 // Sessão aberta, para avisar os outros quando a página fecha
 let current = null;
@@ -61,7 +70,7 @@ function cleanName(name = "") {
 function friendlyError(err) {
   switch (err?.type) {
     case "peer-unavailable":
-      return t("Sala não encontrada. Confere o código?");
+      return t("Sala não encontrada. Quem criou está com o jogo aberto?");
     case "browser-incompatible":
       return t("Esse navegador não suporta o modo online.");
     case "network":
@@ -101,6 +110,20 @@ class Session {
   }
 }
 
+// Chama onFrozen se o jogo ficou congelado desde a última batida: nesse tempo ninguém
+// foi ouvido, então não dá para dizer que os outros caíram
+function startHeartbeat(onFrozen, beat) {
+  let last = Date.now();
+  return setInterval(() => {
+    const now = Date.now();
+    if (now - last > FROZEN_AFTER) onFrozen(now);
+    last = now;
+    beat(now);
+  }, HEARTBEAT_EVERY);
+}
+
+const silenceLimit = (s) => (s.inGame ? HEARTBEAT_TIMEOUT : LOBBY_TIMEOUT);
+
 // ==================== HOST ====================
 export function createRoom({ name, mobile }) {
   return new Promise((resolve, reject) => {
@@ -121,7 +144,9 @@ export function createRoom({ name, mobile }) {
       const peer = new Peer(ID_PREFIX + code, { debug: 1 });
       pending = peer;
 
-      peer.on("open", () => {
+      // Só na primeira vez: "open" se repete quando a sala volta ao servidor depois de uma
+      // queda, e aí o código abaixo destruiria a sala aberta
+      peer.once("open", () => {
         if (settled) {
           peer.destroy();
           return;
@@ -267,25 +292,39 @@ function startHost(peer, code, { name, mobile }) {
 
   // Cair do servidor de salas não derruba quem já entrou, só impede gente nova:
   // tenta voltar sozinho
-  peer.on("disconnected", () => {
-    setTimeout(() => {
-      if (!s.closed && !peer.destroyed && peer.disconnected) peer.reconnect();
-    }, 1500);
-  });
+  const reconnect = () => {
+    if (!s.closed && !peer.destroyed && peer.disconnected) peer.reconnect();
+  };
+  peer.on("disconnected", () => setTimeout(reconnect, 1500));
+
+  // Ao voltar para o jogo ou trocar de rede, a conexão com o servidor pode ter morrido sem
+  // o navegador avisar, e a sala não seria encontrada: abre outra, com o mesmo código.
+  // Quem já está na sala não é afetado.
+  const refresh = () => {
+    if (document.hidden || s.closed || peer.destroyed) return;
+    peer.disconnect();
+    reconnect();
+  };
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("online", refresh);
   peer.on("error", (err) => console.warn("[sala]", err.type, err));
 
-  s.heartbeat = setInterval(() => {
-    const now = Date.now();
-    conns.forEach((entry, id) => {
-      if (now - entry.lastSeen > HEARTBEAT_TIMEOUT) drop(id);
-    });
-    s.broadcast({ t: "ping" });
-  }, HEARTBEAT_EVERY);
+  s.heartbeat = startHeartbeat(
+    (now) => conns.forEach((entry) => (entry.lastSeen = now)),
+    (now) => {
+      conns.forEach((entry, id) => {
+        if (now - entry.lastSeen > silenceLimit(s)) drop(id);
+      });
+      s.broadcast({ t: "ping" });
+    },
+  );
 
   s.close = () => {
     if (s.closed) return;
     s.closed = true;
     clearInterval(s.heartbeat);
+    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("online", refresh);
     conns.forEach(({ conn }) => conn.close());
     conns.clear();
     peer.destroy();
@@ -313,8 +352,17 @@ export function joinRoom(code, { name, mobile }) {
 
     const timer = setTimeout(
       () => fail(t("A sala não respondeu. Confere o código e tenta de novo.")),
-      CONNECT_TIMEOUT,
+      JOIN_TIMEOUT,
     );
+    const searchUntil = Date.now() + SEARCH_TIME;
+
+    function searchAgain(oldPeer) {
+      if (Date.now() >= searchUntil) return false;
+      peer = null;
+      oldPeer.destroy();
+      setTimeout(() => !settled && attempt(), SEARCH_RETRY_DELAY);
+      return true;
+    }
 
     function attempt() {
       const attemptPeer = new Peer({ debug: 1 });
@@ -331,6 +379,8 @@ export function joinRoom(code, { name, mobile }) {
           setTimeout(() => !settled && attempt(), RETRY_DELAY);
           return;
         }
+        // O host pode estar voltando para o jogo: procura mais um pouco
+        if (err.type === "peer-unavailable" && searchAgain(attemptPeer)) return;
         fail(friendlyError(err));
       });
 
@@ -366,7 +416,9 @@ export function joinRoom(code, { name, mobile }) {
 
         const lost = () => {
           if (session) session.lost(t("O host encerrou a sala."));
-          else fail(t("A sala fechou a conexão."));
+          else if (attemptPeer !== peer) return;
+          // As redes às vezes não se acham de primeira
+          else if (!searchAgain(attemptPeer)) fail(t("A sala fechou a conexão."));
         };
         conn.on("close", lost);
         conn.on("error", lost);
@@ -407,6 +459,9 @@ function startClient(peer, conn, code, welcome) {
       s.mode = msg.mode;
       return;
     }
+    // Na partida, quem some cai mais rápido do que na sala de espera
+    if (msg.t === "start" || msg.t === "go") s.inGame = true;
+    else if (msg.t === "lobby") s.inGame = false;
     s.emit("message", msg);
   };
 
@@ -416,13 +471,13 @@ function startClient(peer, conn, code, welcome) {
     s.emit("closed", reason);
   };
 
-  s.heartbeat = setInterval(() => {
-    if (Date.now() - lastSeen > HEARTBEAT_TIMEOUT) {
-      s.lost(t("Perdemos a conexão com a sala."));
-    } else {
-      s.send({ t: "ping" });
-    }
-  }, HEARTBEAT_EVERY);
+  s.heartbeat = startHeartbeat(
+    (now) => (lastSeen = now),
+    (now) => {
+      if (now - lastSeen > silenceLimit(s)) s.lost(t("Perdemos a conexão com a sala."));
+      else s.send({ t: "ping" });
+    },
+  );
 
   s.close = () => {
     if (s.closed) return;
