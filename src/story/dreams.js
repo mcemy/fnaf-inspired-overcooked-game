@@ -28,11 +28,11 @@ function nightHall() {
   [[96, 160, 70], [190, 176, 80], [300, 168, 74], [420, 188, 90]].forEach(([x, y, w]) => put(p, night(table({ width: w, pizza: false })), x, y));
   return p;
 }
-// Olhos acesos num boneco já desenhado: spots em pixels do boneco
+// Olhos vermelhos acesos num boneco já desenhado: spots em pixels do boneco
 const eyes = (p, art, x, foot, spots, flip = false) =>
   spots.forEach(([a, b]) => {
     const left = Math.round(x - art.width / 2);
-    glow(p, left + (flip ? art.width - 2 - a * 2 : a * 2 + 1), foot - art.height + 1 + b * 2 + 1);
+    glow(p, left + (flip ? art.width - 2 - a * 2 : a * 2 + 1), foot - art.height + 1 + b * 2 + 1, "t", "r");
   });
 
 // 1. O salão vazio, chiado e "ERR"
