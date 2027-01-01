@@ -10,7 +10,7 @@ export const json = (body, status = 200) =>
 
 export const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
-function database() {
+export function database() {
   const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
   return url && token ? { url, token } : null;

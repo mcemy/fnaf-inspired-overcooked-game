@@ -222,7 +222,7 @@ On Vercel, create an **Upstash for Redis** database under **Storage**, connect i
 <h2 id="tech" align="center"><img src="docs/art/title-tech.png" alt="Tech stack" width="820"></h2>
 
 - **[Kaplay](https://kaplayjs.com)**: game engine (scenes, input, drawing, audio)
-- **[PeerJS](https://peerjs.com)**: online rooms. The browsers connect straight to each other (WebRTC), so there is no game server
+- **[PeerJS](https://peerjs.com)**: online rooms. The browsers connect straight to each other (WebRTC). When the networks don't allow it, as on most mobile data, the match goes through a relay on the site (`api/relay.js`)
 - **[Vite](https://vite.dev)**: dev server and build
 - **[Electron](https://www.electronjs.org)** and **[Capacitor](https://capacitorjs.com)**: computer and Android apps
 - **[Vercel](https://vercel.com)**: hosting, plus the functions for the ranking and for moving your progress

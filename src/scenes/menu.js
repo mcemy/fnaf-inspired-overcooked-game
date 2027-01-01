@@ -404,7 +404,13 @@ export function registerMenuScenes() {
       status.text = t("Conectando...");
       status.color = YELLOW;
 
-      joinRoom(roomCode, { name, mobile: isMobile })
+      joinRoom(roomCode, {
+        name,
+        mobile: isMobile,
+        onAway() {
+          if (!left) status.text = t("Achamos a sala! Esperando quem criou voltar pro jogo...");
+        },
+      })
         .then((session) => {
           if (left) {
             session.close();

@@ -7,12 +7,13 @@ import {
 } from "./config.js";
 import { t } from "./i18n.js";
 import { currentSkin, isSkin } from "./shop.js";
-import { isApp, siteUrl } from "./platform.js";
+import { hostRelay, joinRelay } from "./relay.js";
 
 // ==================== SALAS ONLINE (PeerJS) ====================
 // Quem cria a sala é o "host": o jogo roda no navegador dele e os outros se
 // conectam direto nele (WebRTC). O servidor público e gratuito do PeerJS só
-// apresenta os navegadores um ao outro; a partida não passa por ele.
+// apresenta os navegadores um ao outro; a partida não passa por ele. Se a rede não deixa
+// os dois se ligarem direto (4G/5G, por exemplo), a partida passa pelo site (src/relay.js).
 //
 // O código da sala vira o ID do host no PeerJS, com um prefixo para não
 // misturar com outros apps que usam o mesmo servidor.
@@ -30,6 +31,12 @@ const CONNECT_TIMEOUT = 15000;
 const JOIN_TIMEOUT = 35000;
 const SEARCH_TIME = 20000;
 const SEARCH_RETRY_DELAY = 1000;
+// A sala existe, mas quem criou ainda está fora do jogo: espera mais
+const AWAY_TIMEOUT = 90000;
+// Direto é mais rápido: a ponte só entra se isso demorar
+const RELAY_AFTER = 2500;
+// Sem resposta nesse tempo, chama de novo (o host podia estar com o jogo congelado)
+const ATTEMPT_TIMEOUT = 10000;
 // O servidor gratuito às vezes engasga (timeout, queda): tenta de novo antes de mostrar erro
 const SERVER_RETRIES = 2;
 const RETRY_DELAY = 800;
@@ -41,24 +48,12 @@ const LOBBY_TIMEOUT = 60000;
 // Entre duas batidas passou muito mais que o normal: o celular tinha congelado o jogo
 const FROZEN_AFTER = HEARTBEAT_EVERY * 3;
 
-// Em muitas redes de celular os aparelhos não conseguem se ligar direto: o site dá o
-// endereço de um servidor que passa a partida de um para o outro (api/turn.js). Sem
-// resposta, fica o padrão do PeerJS.
-const TURN_API = isApp ? siteUrl("/api/turn") : "/api/turn";
-const TURN_TIMEOUT = 6000;
-
-async function peerOptions() {
-  try {
-    const res = await fetch(TURN_API, { signal: AbortSignal.timeout(TURN_TIMEOUT) });
-    if (!res.ok) throw new Error(`o site respondeu ${res.status}`);
-    const { iceServers } = await res.json();
-    if (!Array.isArray(iceServers) || !iceServers.length) throw new Error("lista vazia");
-    return { debug: 1, config: { iceServers } };
-  } catch (err) {
-    console.warn("[sala] sem servidor de ponte:", err.message);
-    return { debug: 1 };
-  }
-}
+// Só para os aparelhos descobrirem o próprio endereço. Os servidores que passavam a partida
+// de um para o outro, no padrão do PeerJS, saíram do ar: esse papel é do src/relay.js.
+const PEER_OPTIONS = {
+  debug: 1,
+  config: { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }] },
+};
 
 // Sessão aberta, para avisar os outros quando a página fecha
 let current = null;
@@ -110,7 +105,7 @@ class Session {
     this.role = role;
     this.peer = peer;
     this.code = "";
-    this.selfId = peer.id;
+    this.selfId = peer?.id ?? "";
     this.players = [];
     // Cada cena troca os handlers: { players, message, left, closed }
     this.handlers = {};
@@ -145,8 +140,7 @@ function startHeartbeat(onFrozen, beat) {
 const silenceLimit = (s) => (s.inGame ? HEARTBEAT_TIMEOUT : LOBBY_TIMEOUT);
 
 // ==================== HOST ====================
-export async function createRoom({ name, mobile }) {
-  const options = await peerOptions();
+export function createRoom({ name, mobile }) {
   return new Promise((resolve, reject) => {
     let attempts = 0;
     let serverRetries = SERVER_RETRIES;
@@ -162,7 +156,7 @@ export async function createRoom({ name, mobile }) {
 
     function attempt() {
       const code = randomCode();
-      const peer = new Peer(ID_PREFIX + code, options);
+      const peer = new Peer(ID_PREFIX + code, PEER_OPTIONS);
       pending = peer;
 
       // Só na primeira vez: "open" se repete quando a sala volta ao servidor depois de uma
@@ -295,7 +289,8 @@ function startHost(peer, code, { name, mobile }) {
     publishPlayers();
   }
 
-  peer.on("connection", (conn) => {
+  // Chegou direto ou pela ponte: daqui em diante é igual
+  const attend = (conn) => {
     conn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
       const entry = conns.get(conn.peer);
@@ -309,7 +304,9 @@ function startHost(peer, code, { name, mobile }) {
     });
     conn.on("close", () => drop(conn.peer));
     conn.on("error", () => drop(conn.peer));
-  });
+  };
+  peer.on("connection", attend);
+  const relay = hostRelay(code, attend);
 
   // Cair do servidor de salas não derruba quem já entrou, só impede gente nova:
   // tenta voltar sozinho
@@ -348,6 +345,7 @@ function startHost(peer, code, { name, mobile }) {
     window.removeEventListener("online", refresh);
     conns.forEach(({ conn }) => conn.close());
     conns.clear();
+    relay.close();
     peer.destroy();
     if (current === s) current = null;
   };
@@ -356,33 +354,102 @@ function startHost(peer, code, { name, mobile }) {
 }
 
 // ==================== CLIENTE ====================
-export async function joinRoom(code, { name, mobile }) {
-  const options = await peerOptions();
+// Tenta direto e, se demorar, também pela ponte: vale a que abrir primeiro.
+// onAway: a sala existe, mas quem criou está fora do jogo
+export function joinRoom(code, { name, mobile, onAway = () => {} }) {
   return new Promise((resolve, reject) => {
     let peer = null;
+    let relay = null;
+    let chosen = null;
     let settled = false;
     let session = null;
+    let away = false;
     let serverRetries = SERVER_RETRIES;
+    let searchUntil = Date.now() + SEARCH_TIME;
+
+    function finish() {
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(relayTimer);
+    }
 
     function fail(message) {
       if (settled) return;
-      settled = true;
-      clearTimeout(timer);
+      finish();
       peer?.destroy();
+      relay?.close();
       reject(new Error(message));
     }
 
-    // O host respondeu, mas os dois aparelhos não conseguiram se ligar
-    let found = false;
-    let lastConn = null;
-    const noAnswer = (message) =>
-      t(found || lastConn?.peerConnection?.remoteDescription ? "Achamos a sala, mas a rede não deixou conectar. Tentem no mesmo Wi-Fi." : message);
+    const timeUp = () =>
+      fail(
+        t(
+          away
+            ? "Quem criou a sala saiu do jogo. Pede pra abrir o jogo de novo."
+            : "A sala não respondeu. Confere o código e tenta de novo.",
+        ),
+      );
+    let timer = setTimeout(timeUp, JOIN_TIMEOUT);
 
-    const timer = setTimeout(
-      () => fail(noAnswer("A sala não respondeu. Confere o código e tenta de novo.")),
-      JOIN_TIMEOUT,
-    );
-    const searchUntil = Date.now() + SEARCH_TIME;
+    const relayTimer = setTimeout(() => {
+      relay = joinRelay(code, {
+        onAway() {
+          if (away || settled) return;
+          away = true;
+          searchUntil = Date.now() + AWAY_TIMEOUT;
+          clearTimeout(timer);
+          timer = setTimeout(timeUp, AWAY_TIMEOUT);
+          onAway();
+        },
+      });
+      // Se a ponte fechar antes de entrar, a ligação direta continua tentando
+      use(relay, null, () => {});
+    }, RELAY_AFTER);
+
+    // owner: o Peer dono da ligação direta (a ponte não tem)
+    function use(conn, owner, onLost) {
+      conn.on("open", () => {
+        if (settled || chosen) {
+          conn.close();
+          return;
+        }
+        chosen = conn;
+        conn.send({
+          t: "hello",
+          name: cleanName(name),
+          skin: currentSkin(),
+          mobile: !!mobile,
+          v: PROTOCOL,
+        });
+      });
+
+      conn.on("data", (msg) => {
+        if (!msg || typeof msg !== "object" || conn !== chosen) return;
+        if (session) {
+          session.receive(msg);
+        } else if (msg.t === "welcome") {
+          if (settled) return;
+          finish();
+          if (owner) relay?.close();
+          else peer?.destroy();
+          session = startClient(owner, conn, code, msg);
+          resolve(session);
+        } else if (msg.t === "reject") {
+          fail(t(msg.reason, { max: MAX_PLAYERS }));
+        }
+      });
+
+      const lost = () => {
+        if (session) {
+          if (conn === chosen) session.lost(t("O host encerrou a sala."));
+          return;
+        }
+        if (conn === chosen) chosen = null;
+        if (!settled) onLost();
+      };
+      conn.on("close", lost);
+      conn.on("error", lost);
+    }
 
     function searchAgain(oldPeer) {
       if (Date.now() >= searchUntil) return false;
@@ -393,7 +460,7 @@ export async function joinRoom(code, { name, mobile }) {
     }
 
     function attempt() {
-      const attemptPeer = new Peer(options);
+      const attemptPeer = new Peer(PEER_OPTIONS);
       peer = attemptPeer;
 
       attemptPeer.on("error", (err) => {
@@ -401,15 +468,20 @@ export async function joinRoom(code, { name, mobile }) {
           console.warn("[sala]", err.type, err);
           return;
         }
-        if (attemptPeer !== peer) return;
+        // A ponte já abriu, ou esta tentativa foi trocada por outra
+        if (attemptPeer !== peer || chosen) return;
         if (RETRYABLE.has(err.type) && serverRetries-- > 0) {
           attemptPeer.destroy();
           setTimeout(() => !settled && attempt(), RETRY_DELAY);
           return;
         }
         // O host pode estar voltando para o jogo: procura mais um pouco
-        if (err.type === "peer-unavailable" && searchAgain(attemptPeer)) return;
-        fail(friendlyError(err));
+        if (err.type === "peer-unavailable") {
+          if (!searchAgain(attemptPeer)) fail(friendlyError(err));
+          return;
+        }
+        // Sem o servidor de salas ainda dá para entrar pela ponte, até o tempo acabar
+        console.warn("[sala] sem ligação direta:", err.type);
       });
 
       attemptPeer.on("open", () => {
@@ -417,44 +489,11 @@ export async function joinRoom(code, { name, mobile }) {
           reliable: true,
           serialization: "json",
         });
-
-        lastConn = conn;
-        conn.on("iceStateChanged", (state) => {
-          if (state === "checking") found = true;
-        });
-
-        conn.on("open", () => {
-          conn.send({
-            t: "hello",
-            name: cleanName(name),
-            skin: currentSkin(),
-            mobile: !!mobile,
-            v: PROTOCOL,
-          });
-        });
-
-        conn.on("data", (msg) => {
-          if (!msg || typeof msg !== "object") return;
-          if (session) {
-            session.receive(msg);
-          } else if (msg.t === "welcome") {
-            settled = true;
-            clearTimeout(timer);
-            session = startClient(attemptPeer, conn, code, msg);
-            resolve(session);
-          } else if (msg.t === "reject") {
-            fail(t(msg.reason, { max: MAX_PLAYERS }));
-          }
-        });
-
-        const lost = () => {
-          if (session) session.lost(t("O host encerrou a sala."));
-          else if (attemptPeer !== peer) return;
-          // As redes às vezes não se acham de primeira
-          else if (!searchAgain(attemptPeer)) fail(noAnswer("A sala fechou a conexão."));
+        const again = () => {
+          if (!settled && !chosen && attemptPeer === peer) searchAgain(attemptPeer);
         };
-        conn.on("close", lost);
-        conn.on("error", lost);
+        setTimeout(again, ATTEMPT_TIMEOUT);
+        use(conn, attemptPeer, again);
       });
     }
 
@@ -517,7 +556,8 @@ function startClient(peer, conn, code, welcome) {
     s.closed = true;
     clearInterval(s.heartbeat);
     conn.close();
-    peer.destroy();
+    // Pela ponte não tem Peer
+    peer?.destroy();
     if (current === s) current = null;
   };
 

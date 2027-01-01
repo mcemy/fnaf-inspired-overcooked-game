@@ -181,7 +181,8 @@ const EN = {
   "Sala cheia ({max} jogadores).": "Room full ({max} players).",
   "A sala não respondeu. Confere o código e tenta de novo.": "The room didn't answer. Check the ID and try again.",
   "O host encerrou a sala.": "The host closed the room.",
-  "Achamos a sala, mas a rede não deixou conectar. Tentem no mesmo Wi-Fi.": "Found the room, but the network blocked it. Try the same Wi-Fi.",
+  "Quem criou a sala saiu do jogo. Pede pra abrir o jogo de novo.": "The host left the game. Ask them to open it again.",
+  "Achamos a sala! Esperando quem criou voltar pro jogo...": "Found the room! Waiting for the host to come back...",
   "A sala fechou a conexão.": "The room closed the connection.",
   "Perdemos a conexão com a sala.": "We lost the connection to the room.",
 
