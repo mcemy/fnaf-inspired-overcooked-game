@@ -15,6 +15,27 @@ import { bindSession, enterScene, startLevelForAll } from "./common.js";
 // acaba quando mais da metade votar (com 2 pessoas, as duas). Quem sai da sala não conta.
 const SETTLE = 0.4;
 
+// Tempo para ler uma fala: um instante para ver o desenho, mais o texto sem pressa
+const LOOK_TIME = 2;
+const LETTERS_PER_SECOND = 12;
+const readingTime = ({ text, small }) =>
+  text || small ? LOOK_TIME + (t(text ?? "").length + t(small ?? "").length) / LETTERS_PER_SECOND : 0;
+
+// O time de cada quadro é o mínimo: se não dá para ler a fala, ela fica mais. Quadros
+// seguidos com a mesma fala contam juntos, e quem espera é o último.
+function paced(frames) {
+  const list = frames.map((f) => ({ ...f }));
+  let shown = 0;
+  list.forEach((f, i) => {
+    shown += f.time;
+    const next = list[i + 1];
+    if (next && next.text === f.text && next.small === f.small) return;
+    f.time += Math.max(0, readingTime(f) - shown);
+    shown = 0;
+  });
+  return list;
+}
+
 export function registerCutsceneScene() {
   k.scene("cutscene", ({ ids = [], next = { scene: "menu" }, session = null } = {}) => {
     enterScene({ inGame: false });
@@ -68,7 +89,7 @@ export function registerCutsceneScene() {
       }
       markSeen(list[index]);
       const def = CUTSCENES[list[index]];
-      all = typeof def.frames === "function" ? def.frames({ crew }) : def.frames;
+      all = paced(typeof def.frames === "function" ? def.frames({ crew }) : def.frames);
       // Os desenhos ficam prontos de uma vez, para a cena não engasgar no meio
       sprites = all.map((f) => f.art?.() ?? null);
       if (role === "host") session.broadcast({ t: "scene", index });

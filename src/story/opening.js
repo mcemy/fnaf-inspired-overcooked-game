@@ -322,7 +322,8 @@ export function stare() {
   dark(q, [[250, 110, 150, 75], [92, 186, 50, 40]], { soft: 1.5 });
   shadow(q, 92, 204, 16);
   put(q, freddy("classic", 0, "none"), 92, 205);
-  eyes.forEach(([x, y]) => glow(q, x, y));
+  // Vermelhos, encarando
+  eyes.forEach(([x, y]) => glow(q, x, y, "t", "r"));
   // O Gancho espia pela cortina
   glow(q, 442, 78, "y", "a");
   return q;
