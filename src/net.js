@@ -7,6 +7,7 @@ import {
 } from "./config.js";
 import { t } from "./i18n.js";
 import { currentSkin, isSkin } from "./shop.js";
+import { isApp, siteUrl } from "./platform.js";
 
 // ==================== SALAS ONLINE (PeerJS) ====================
 // Quem cria a sala é o "host": o jogo roda no navegador dele e os outros se
@@ -39,6 +40,25 @@ const HEARTBEAT_TIMEOUT = 10000;
 const LOBBY_TIMEOUT = 60000;
 // Entre duas batidas passou muito mais que o normal: o celular tinha congelado o jogo
 const FROZEN_AFTER = HEARTBEAT_EVERY * 3;
+
+// Em muitas redes de celular os aparelhos não conseguem se ligar direto: o site dá o
+// endereço de um servidor que passa a partida de um para o outro (api/turn.js). Sem
+// resposta, fica o padrão do PeerJS.
+const TURN_API = isApp ? siteUrl("/api/turn") : "/api/turn";
+const TURN_TIMEOUT = 6000;
+
+async function peerOptions() {
+  try {
+    const res = await fetch(TURN_API, { signal: AbortSignal.timeout(TURN_TIMEOUT) });
+    if (!res.ok) throw new Error(`o site respondeu ${res.status}`);
+    const { iceServers } = await res.json();
+    if (!Array.isArray(iceServers) || !iceServers.length) throw new Error("lista vazia");
+    return { debug: 1, config: { iceServers } };
+  } catch (err) {
+    console.warn("[sala] sem servidor de ponte:", err.message);
+    return { debug: 1 };
+  }
+}
 
 // Sessão aberta, para avisar os outros quando a página fecha
 let current = null;
@@ -125,7 +145,8 @@ function startHeartbeat(onFrozen, beat) {
 const silenceLimit = (s) => (s.inGame ? HEARTBEAT_TIMEOUT : LOBBY_TIMEOUT);
 
 // ==================== HOST ====================
-export function createRoom({ name, mobile }) {
+export async function createRoom({ name, mobile }) {
+  const options = await peerOptions();
   return new Promise((resolve, reject) => {
     let attempts = 0;
     let serverRetries = SERVER_RETRIES;
@@ -141,7 +162,7 @@ export function createRoom({ name, mobile }) {
 
     function attempt() {
       const code = randomCode();
-      const peer = new Peer(ID_PREFIX + code, { debug: 1 });
+      const peer = new Peer(ID_PREFIX + code, options);
       pending = peer;
 
       // Só na primeira vez: "open" se repete quando a sala volta ao servidor depois de uma
@@ -335,7 +356,8 @@ function startHost(peer, code, { name, mobile }) {
 }
 
 // ==================== CLIENTE ====================
-export function joinRoom(code, { name, mobile }) {
+export async function joinRoom(code, { name, mobile }) {
+  const options = await peerOptions();
   return new Promise((resolve, reject) => {
     let peer = null;
     let settled = false;
@@ -350,8 +372,14 @@ export function joinRoom(code, { name, mobile }) {
       reject(new Error(message));
     }
 
+    // O host respondeu, mas os dois aparelhos não conseguiram se ligar
+    let found = false;
+    let lastConn = null;
+    const noAnswer = (message) =>
+      t(found || lastConn?.peerConnection?.remoteDescription ? "Achamos a sala, mas a rede não deixou conectar. Tentem no mesmo Wi-Fi." : message);
+
     const timer = setTimeout(
-      () => fail(t("A sala não respondeu. Confere o código e tenta de novo.")),
+      () => fail(noAnswer("A sala não respondeu. Confere o código e tenta de novo.")),
       JOIN_TIMEOUT,
     );
     const searchUntil = Date.now() + SEARCH_TIME;
@@ -365,7 +393,7 @@ export function joinRoom(code, { name, mobile }) {
     }
 
     function attempt() {
-      const attemptPeer = new Peer({ debug: 1 });
+      const attemptPeer = new Peer(options);
       peer = attemptPeer;
 
       attemptPeer.on("error", (err) => {
@@ -388,6 +416,11 @@ export function joinRoom(code, { name, mobile }) {
         const conn = attemptPeer.connect(ID_PREFIX + code, {
           reliable: true,
           serialization: "json",
+        });
+
+        lastConn = conn;
+        conn.on("iceStateChanged", (state) => {
+          if (state === "checking") found = true;
         });
 
         conn.on("open", () => {
@@ -418,7 +451,7 @@ export function joinRoom(code, { name, mobile }) {
           if (session) session.lost(t("O host encerrou a sala."));
           else if (attemptPeer !== peer) return;
           // As redes às vezes não se acham de primeira
-          else if (!searchAgain(attemptPeer)) fail(t("A sala fechou a conexão."));
+          else if (!searchAgain(attemptPeer)) fail(noAnswer("A sala fechou a conexão."));
         };
         conn.on("close", lost);
         conn.on("error", lost);
